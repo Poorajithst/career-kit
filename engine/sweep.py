@@ -105,7 +105,7 @@ def fetch_lever(src):
 
 def fetch_workday(src):
     base = f"https://{src['host']}/wday/cxs/{src['tenant']}/{src['site']}/jobs"
-    for q in src.get("queries", ["program manager"]):
+    for q in src.get("queries") or [""]:   # search terms come from the user's sources.yaml; "" lists all
         d = http_json(base, {"limit": 20, "offset": 0, "searchText": q, "appliedFacets": {}})
         for j in d.get("jobPostings", []):
             yield (j["title"], f"https://{src['host']}/{src['site']}{j['externalPath']}", j.get("locationsText", ""),
@@ -188,8 +188,19 @@ def sweep(cfg, dry_run=False, fetchers=FETCHERS, connect=ct.connect, actor="clau
     return "\n".join(report)
 
 
+def load_sources() -> dict:
+    """me/sources.yaml (the job feeds to sweep); a missing file is named, with how to create it."""
+    path = ct.paths.sources()
+    if not path.is_file():
+        raise FileNotFoundError(f"{path} not found: your job sources are written by setup. Run /setup (sweep step).")
+    return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+
+
 def main(argv):
-    cfg = yaml.safe_load(ct.paths.sources().read_text(encoding="utf-8"))
+    try:
+        cfg = load_sources()
+    except FileNotFoundError as e:
+        raise SystemExit(str(e)) from None
     return sweep(cfg, dry_run="--dry-run" in argv)
 
 

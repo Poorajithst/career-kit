@@ -51,8 +51,8 @@ class ApiBase(unittest.TestCase):
         self.client = self.app.test_client()
         self.token = self.app.config["API_TOKEN"]
         self.bodies = []
-        self.emp = self.repo.create("employers", {"name": "Anthropic"})
-        self.post = self.repo.create("postings", {"employer_id": self.emp["id"], "title": "TPM, Security", "url": GH_URL})
+        self.emp = self.repo.create("employers", {"name": "Example Co"})
+        self.post = self.repo.create("postings", {"employer_id": self.emp["id"], "title": "Analyst, Data", "url": GH_URL})
         (self.out / "resume.pdf").write_bytes(PDF)
         self.jd = d / "jd.txt"
         self.jd.write_text("JD", encoding="utf-8")
@@ -131,7 +131,7 @@ class AutofillApiTest(ApiBase):
         self.assert_no_token()
 
     def test_match_200_shape(self):
-        pk = self.save(answers={"standard": {"salaryMin": "150966"},
+        pk = self.save(answers={"standard": {"salaryMin": "98000"},
                                 "custom": [{"match": "Are you open to working in-person", "answer": "Yes"}]})
         r = self.match(GH_URL_2)
         self.assertEqual(r.status_code, 200, r.get_json())
@@ -139,14 +139,14 @@ class AutofillApiTest(ApiBase):
         self.assertEqual(set(data), {"packet", "profile", "answers"})
         self.assertEqual(data["packet"], {
             "id": pk["id"], "posting_id": self.post["id"], "status": "ready", "ats": "greenhouse", "generic": False,
-            "employer": "Anthropic", "title": "TPM, Security", "apply_url": GH_URL,
-            "match_key": "greenhouse/4989788008", "account_email": None, "prepared_at": pk["prepared_at"],
+            "employer": "Example Co", "title": "Analyst, Data", "apply_url": GH_URL,
+            "match_key": "greenhouse/1234500001", "account_email": None, "prepared_at": pk["prepared_at"],
             "prefilled_at": None, "resume": {"filename": "resume.pdf", "sha256": PDF_SHA, "size": 13,
                                              "url": f"/api/v1/packets/{pk['id']}/resume"}})
         for key in ("approved", "version", "standard", "custom"):
             self.assertNotIn(key, data["profile"])
         self.assertEqual(data["profile"]["education"], PROFILE["education"])
-        self.assertEqual(data["answers"]["standard"], {**PROFILE["standard"], "salaryMin": "150966"})
+        self.assertEqual(data["answers"]["standard"], {**PROFILE["standard"], "salaryMin": "98000"})
         self.assertEqual(data["answers"]["custom"], [{"match": "are you open to working in-person", "answer": "Yes"}])
         self.assert_no_token()
 
@@ -161,7 +161,7 @@ class AutofillApiTest(ApiBase):
 
     def test_match_ambiguous_and_pick(self):
         first = self.save()
-        other = self.repo.create("postings", {"employer_id": self.emp["id"], "title": "TPM, Security (Seattle)"})
+        other = self.repo.create("postings", {"employer_id": self.emp["id"], "title": "Analyst, Data (Seattle)"})
         second = self.save(other["id"], url=GH_URL_2)
         self.repo.mark_prefilled(second["id"], REPORT)
         r = self.match(GH_URL)

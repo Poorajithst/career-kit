@@ -183,7 +183,7 @@ def _standard_value(key, value):
     if kind == "bool" and not isinstance(value, bool):
         raise ValidationError(f"{where}: expected true or false")
     if kind == "digits" and not (isinstance(value, str) and _DIGITS.match(value)):
-        raise ValidationError(f"{where}: expected a string of digits (USD per year), e.g. \"150966\"")
+        raise ValidationError(f"{where}: expected a string of digits (USD per year), e.g. \"98000\"")
     if kind == "int" and not (_is_int(value) and allowed[0] <= value <= allowed[1]):
         raise ValidationError(f"{where}: expected a whole number from {allowed[0]} to {allowed[1]}")
     if kind == "label" and value not in allowed:

@@ -236,6 +236,15 @@ class Repo(PacketsMixin):
         self._meta.clear()
         return f"initialised {self.db_path}"
 
+    def _check_track(self, table, clean) -> None:
+        """employers.track must be one of the user's tracks; say which, and where tracks come from."""
+        if table != "employers" or clean.get("track") is None:
+            return
+        with self.connect() as con:
+            if con.execute("SELECT 1 FROM tracks WHERE id = ?", (clean["track"],)).fetchone() is None:
+                raise ValidationError(f"unknown track {clean['track']}: tracks come from settings.yaml (tracks); add it "
+                                      f"there, then reload a page or run python3 engine/ct.py init")
+
     def sync_tracks(self, tracks: dict[int, str]) -> None:
         """Write the user's role tracks (id -> name, from settings.yaml) into the tracks table."""
         with self.connect() as con:
@@ -399,6 +408,7 @@ class Repo(PacketsMixin):
             # Generic notes are by claude (contract 2) and stamped by the server: body actor and ts are ignored.
             data = {**{k: v for k, v in data.items() if k not in ("actor", "ts")}, "actor": "claude"}
         clean = self.clean(table, data, creating=True)
+        self._check_track(table, clean)
         if table == "events" and clean.get("kind") not in GENERIC_EVENT_KINDS:
             raise ValidationError("events: only kind 'note' can be added here; the tracker writes the other kinds "
                                   "itself", code="event_kind_not_allowed")
@@ -419,7 +429,9 @@ class Repo(PacketsMixin):
         _require_table(table)
         _guard_write(table, "update")
         row_id = self._id(row_id)
-        self._update_tx(table, row_id, self._clean_update(table, data), actor)
+        clean = self._clean_update(table, data)
+        self._check_track(table, clean)
+        self._update_tx(table, row_id, clean, actor)
         return self.get(table, row_id)
 
     def _clean_update(self, table, data) -> dict:

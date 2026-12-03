@@ -143,13 +143,13 @@ class CliDirsTest(unittest.TestCase):
 
 
 
-GH_URL = "https://job-boards.greenhouse.io/anthropic/jobs/4989788008"      # contract 6, row 1
-GH_URL_2 = "https://boards.greenhouse.io/anthropic/jobs/4989788008?gh_src=abc#app"   # row 2, same key
+GH_URL = "https://job-boards.greenhouse.io/exampleco/jobs/1234500001"      # contract 6, row 1
+GH_URL_2 = "https://boards.greenhouse.io/exampleco/jobs/1234500001?gh_src=abc#app"   # row 2, same key
 PDF = b"%PDF-1.4 test"
 PDF_SHA = hashlib.sha256(PDF).hexdigest()
 REPORT = {"url": GH_URL,
           "filled": [{"label": "First Name", "category": "firstName", "value": "Jordan", "source": "static-map"}],
-          "unmatched": [{"label": "Why Anthropic?", "category": None, "reason": "no-value"}]}
+          "unmatched": [{"label": "Why Example Co?", "category": None, "reason": "no-value"}]}
 
 
 class PacketBase(unittest.TestCase):
@@ -163,8 +163,8 @@ class PacketBase(unittest.TestCase):
         self.repo = repo.Repo(self.dir / "t.db", sent_dir=self.dir / "sent", packets_dir=self.dir / "packets",
                               jd_dir=self.dir / "jd", out_dir=self.out)
         init_repo(self.repo)
-        self.emp = self.repo.create("employers", {"name": "Anthropic"})
-        self.post = self.repo.create("postings", {"employer_id": self.emp["id"], "title": "TPM, Security",
+        self.emp = self.repo.create("employers", {"name": "Example Co"})
+        self.post = self.repo.create("postings", {"employer_id": self.emp["id"], "title": "Analyst, Data",
                                                   "url": GH_URL, "status": "tailoring"})
         self.pdf = self.out / "r.pdf"
         self.pdf.write_bytes(PDF)
@@ -194,8 +194,8 @@ class PacketRepoTest(PacketBase):
                                         "url": f"/api/v1/packets/{pk['id']}/resume"})
         self.assertEqual(pk["resume_file"], "out/r.pdf")
         self.assertEqual(self.repo.get("postings", self.post["id"])["status"], "ready")
-        self.assertEqual((pk["match_key"], pk["ats"], pk["status"]), ("greenhouse/4989788008", "greenhouse", "ready"))
-        self.assertEqual((pk["employer"], pk["title"]), ("Anthropic", "TPM, Security"))
+        self.assertEqual((pk["match_key"], pk["ats"], pk["status"]), ("greenhouse/1234500001", "greenhouse", "ready"))
+        self.assertEqual((pk["employer"], pk["title"]), ("Example Co", "Analyst, Data"))
         self.assertEqual(pk["answers"], {"standard": {}, "custom": []})
         self.assertIsNone(pk["last_run"])
         self.assertRegex(pk["prepared_at"], TS)
@@ -206,7 +206,7 @@ class PacketRepoTest(PacketBase):
         self.assertIsNone(self.repo.packet_for_posting(999))
 
     def test_save_validates_answers_and_fields(self):
-        pk = self.save(answers={"standard": {"salaryMin": "150966"}, "custom": [{"match": "In-Person?", "answer": "Yes"}]},
+        pk = self.save(answers={"standard": {"salaryMin": "98000"}, "custom": [{"match": "In-Person?", "answer": "Yes"}]},
                        account_email="me@example.com", applicant_count=12, source="linkedin", notes="n")
         self.assertEqual(pk["answers"]["custom"], [{"match": "in-person?", "answer": "Yes"}])
         cases = {"eeo answer": {"answers": {"standard": {"gender": "x"}, "custom": []}},
@@ -223,7 +223,7 @@ class PacketRepoTest(PacketBase):
         self.assertEqual(self.repo.get("postings", other["id"])["status"], "found")   # only ready sets the posting
         kept = self.save(notes=None, answers=None)                     # an update keeps what is not given again
         self.assertEqual((kept["notes"], kept["account_email"], kept["applicant_count"]), ("n", "me@example.com", 12))
-        self.assertEqual(kept["answers"]["standard"], {"salaryMin": "150966"})
+        self.assertEqual(kept["answers"]["standard"], {"salaryMin": "98000"})
 
     def test_rebuild_in_out_does_not_change_packet(self):
         pk = self.save()
@@ -418,10 +418,10 @@ class PacketRepoTest(PacketBase):
 
     def test_match_packets_returns_all_with_key(self):
         a = self.save()
-        other = self.repo.create("postings", {"employer_id": self.emp["id"], "title": "TPM, Security (Seattle)"})
+        other = self.repo.create("postings", {"employer_id": self.emp["id"], "title": "Analyst, Data (Seattle)"})
         with mock.patch.object(repo_packets, "utc_now", return_value="2099-01-01T00:00:00Z"):
             b = self.save(other["id"], apply_url=GH_URL_2)
-        rows = self.repo.match_packets("https://www.anthropic.com/careers/jobs?gh_jid=4989788008")
+        rows = self.repo.match_packets("https://www.exampleco.com/careers/jobs?gh_jid=1234500001")
         self.assertEqual([r["id"] for r in rows], [b["id"], a["id"]])          # newest first
         self.assertEqual(self.repo.match_packets("https://jobs.lever.co/x/y"), [])
         with self.assertRaises(repo.ValidationError):
@@ -436,12 +436,12 @@ class PacketCliTest(PacketBase):
     def test_cli_packet_create_show_submitted(self):
         import ct
         answers = self.dir / "a.json"
-        answers.write_text(json.dumps({"standard": {"salaryMin": "150966"}, "custom": []}), encoding="utf-8")
+        answers.write_text(json.dumps({"standard": {"salaryMin": "98000"}, "custom": []}), encoding="utf-8")
         with mock.patch.object(ct, "REPO", self.repo):
             out = ct.packet([str(self.post["id"]), str(self.pdf), "--url", GH_URL, "--answers", str(answers),
                              "--jd", str(self.jd), "--applicants", "40", "--source", "linkedin"])
             self.assertEqual(out, f"packets #1 ready for posting #{self.post['id']} (greenhouse, key "
-                                  f"greenhouse/4989788008), resume sha256 {PDF_SHA[:12]}, "
+                                  f"greenhouse/1234500001), resume sha256 {PDF_SHA[:12]}, "
                                   f"JD jd/{self.post['id']}-{repo.local_today()}.txt")
             shown = ct.packet([str(self.post["id"]), "show"])
             self.assertIn(PDF_SHA[:12], shown)

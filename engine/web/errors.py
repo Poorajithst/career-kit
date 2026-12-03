@@ -160,11 +160,20 @@ def missing_settings(e):
     return render_template("error.html", title="Setup needed", message=message, active=None), 503
 
 
+def bad_settings(e):
+    """me/settings.yaml exists but cannot be read: name the file and the problem, instead of a 500."""
+    message = f"Your settings file has a problem: {e}"
+    if security._is_api():
+        return security.api_error(503, "settings_invalid", message)
+    return render_template("error.html", title="Settings need fixing", message=message, active=None), 503
+
+
 def install(app):
     app.jinja_env.globals["draft"] = draft
     app.register_error_handler(HTTPException, http_error)
     app.register_error_handler(repo.RepoError, repo_error)
     app.register_error_handler(person.MissingSettings, missing_settings)
+    app.register_error_handler(person.SettingsError, bad_settings)
 
     @app.errorhandler(Exception)
     def unexpected(e):

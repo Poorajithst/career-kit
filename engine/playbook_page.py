@@ -25,7 +25,7 @@ SECTIONS = [  # (anchor, nav label, file)
     ("truth", "Truth gate", SKILL / "references" / "truth-gate.md"),
     ("comms", "Communications", SKILL / "references" / "communications.md"),
     ("campaign", "Campaign", SKILL / "references" / "campaign.md"),
-    ("review", "Corporate review", SKILL / "references" / "corporate-reviewer.md"),
+    ("review", "Reviewer check", SKILL / "references" / "reviewer.md"),
 ]
 
 
@@ -100,16 +100,25 @@ def _master_link() -> str:
     return f"<a href='out/pdf/{html.escape(str(stem))}.pdf'>Master resume (PDF)</a>"
 
 
+def _goal() -> str:
+    import person
+    try:
+        return person.load().goal
+    except (person.MissingSettings, person.SettingsError):
+        return "Your search"
+
+
 def build():
     stamp = dt.datetime.now().strftime("%Y-%m-%d %H:%M")
-    nav = "".join(f"<a href='#{a}'>{html.escape(label)}</a>" for a, label, _ in [("now", "This week", None)] + SECTIONS)
+    sections = [(a, label, f) for a, label, f in SECTIONS if f.is_file()]
+    nav = "".join(f"<a href='#{a}'>{html.escape(label)}</a>" for a, label, _ in [("now", "This week", None)] + sections)
     nav += f"<div class='ext'><a href='dashboard.html'>Tracker dashboard</a>{_master_link()}</div>"
     body = f"<section id='now'><h2>This week</h2>{live_blocks()}</section>"
-    body += "".join(f"<section id='{a}'>{md_to_html(f)}</section>" for a, _, f in SECTIONS)
+    body += "".join(f"<section id='{a}'>{md_to_html(f)}</section>" for a, _, f in sections)
     page = (f"<!doctype html><html lang='en'><head><meta charset='utf-8'>"
-            f"<meta name='viewport' content='width=device-width,initial-scale=1'><title>Resume Finesse Playbook</title>"
-            f"<style>{CSS}</style></head><body><header><h1>Resume Finesse Playbook</h1>"
-            f"<p>Corporate H-1B cap-lottery campaign · local only · generated {stamp}</p></header>"
+            f"<meta name='viewport' content='width=device-width,initial-scale=1'><title>Career playbook</title>"
+            f"<style>{CSS}</style></head><body><header><h1>Career playbook</h1>"
+            f"<p>{html.escape(_goal())} · local only · generated {stamp}</p></header>"
             f"<div class='layout'><nav>{nav}</nav><main>{body}</main></div></body></html>")
     (paths.home() / "playbook.html").write_text(page, encoding="utf-8")
     return "wrote me/playbook.html"

@@ -21,8 +21,8 @@ from test_autofill_api import UNAUTHORIZED, ApiBase  # noqa: E402
 from test_packets import GH_URL, REPORT  # noqa: E402
 from web import create_app  # noqa: E402
 
-EVIL = "https://evil-phish.example/apply?gh_jid=4989788008"
-EX3 = "https://www.anthropic.com/careers/jobs?gh_jid=4989788008"                       # contract 6, example 3
+EVIL = "https://evil-phish.example/apply?gh_jid=1234500001"
+EX3 = "https://www.exampleco.com/careers/jobs?gh_jid=1234500001"                       # contract 6, example 3
 EX7 = "https://openai.com/careers/x?ashby_jid=c414f15f-60c4-40b5-a896-d2ad6c7f4415"     # example 7
 ASHBY = "https://jobs.ashbyhq.com/openai/c414f15f-60c4-40b5-a896-d2ad6c7f4415/application"
 
@@ -41,7 +41,7 @@ class QueryIdHostTest(ApiBase):
     def test_evil_phish_page_needs_a_pick(self):
         pk = self.save()
         self.assert_confirm_needed(EVIL, pk["id"])
-        self.assert_confirm_needed("http://evil-phish.example/x?gh_jid=4989788008", pk["id"])
+        self.assert_confirm_needed("http://evil-phish.example/x?gh_jid=1234500001", pk["id"])
         self.assertIn("evil-phish.example", self.match(EVIL).get_json()["error"]["message"])
 
     def test_contract_examples_3_and_7_on_ats_apply_urls(self):
@@ -53,8 +53,8 @@ class QueryIdHostTest(ApiBase):
 
     def test_same_host_or_ats_host_is_200(self):
         pk = self.save(url=EX3)                       # the packet's apply_url is on the employer's own site
-        for url in (EX3, "https://anthropic.com/careers/jobs?gh_jid=4989788008&src=x",
-                    "https://boards.greenhouse.io/embed/job_board?gh_jid=4989788008", GH_URL):
+        for url in (EX3, "https://exampleco.com/careers/jobs?gh_jid=1234500001&src=x",
+                    "https://boards.greenhouse.io/embed/job_board?gh_jid=1234500001", GH_URL):
             with self.subTest(url=url):
                 r = self.match(url)
                 self.assertEqual((r.status_code, r.get_json()["data"]["packet"]["id"]), (200, pk["id"]))

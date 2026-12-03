@@ -67,7 +67,11 @@ def sweep_run(dry_run: bool, fetchers=None, cfg=None, repo_=None, actor="claude"
     event by `actor`. Returns {ok, report, added}."""
     import ct
     import sweep
-    cfg = cfg or yaml.safe_load(ct.paths.sources().read_text(encoding="utf-8"))
+    if cfg is None:
+        try:
+            cfg = sweep.load_sources()
+        except FileNotFoundError as e:
+            raise repo.ValidationError(str(e)) from None
     kw = {"connect": repo_.raw_connection} if repo_ is not None else {}
     text = sweep.sweep(cfg, dry_run=dry_run, fetchers=fetchers or sweep.FETCHERS, actor=actor, **kw)
     report = text.splitlines()

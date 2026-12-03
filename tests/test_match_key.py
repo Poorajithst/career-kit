@@ -15,10 +15,10 @@ from match_key import detect_ats, match_key  # noqa: E402
 
 # Contract section 6, rows 1-16 (row 17 is the ValueError case).
 ROWS = {
-    1: ("https://job-boards.greenhouse.io/anthropic/jobs/4989788008", "greenhouse/4989788008"),
-    2: ("https://boards.greenhouse.io/anthropic/jobs/4989788008?gh_src=abc#app", "greenhouse/4989788008"),
-    3: ("https://www.anthropic.com/careers/jobs?gh_jid=4989788008", "greenhouse/4989788008"),
-    4: ("https://boards.greenhouse.io/embed/job_app?for=anthropic&token=4989788008", "greenhouse/4989788008"),
+    1: ("https://job-boards.greenhouse.io/exampleco/jobs/1234500001", "greenhouse/1234500001"),
+    2: ("https://boards.greenhouse.io/exampleco/jobs/1234500001?gh_src=abc#app", "greenhouse/1234500001"),
+    3: ("https://www.exampleco.com/careers/jobs?gh_jid=1234500001", "greenhouse/1234500001"),
+    4: ("https://boards.greenhouse.io/embed/job_app?for=exampleco&token=1234500001", "greenhouse/1234500001"),
     5: ("https://jobs.ashbyhq.com/openai/c414f15f-60c4-40b5-a896-d2ad6c7f4415/application",
         "ashby/c414f15f-60c4-40b5-a896-d2ad6c7f4415"),
     6: ("https://jobs.ashbyhq.com/openai/6fd50ace-941b-4559-992f-e53f9b76c9a0",
@@ -63,12 +63,12 @@ class MatchKeyTest(unittest.TestCase):
         for url in (ROWS[5][0] + "/", ROWS[5][0].replace("openai", "OpenAI")):
             with self.subTest(url=url):
                 self.assertEqual(match_key(url), ashby)
-        self.assertEqual(match_key("https://job-boards.greenhouse.io/anthropic/jobs/4989788008/"),
-                         "greenhouse/4989788008")
+        self.assertEqual(match_key("https://job-boards.greenhouse.io/exampleco/jobs/1234500001/"),
+                         "greenhouse/1234500001")
 
     def test_more_variants(self):
         cases = [
-            ("https://job-boards.greenhouse.io//anthropic//jobs/4989788008#app", "greenhouse/4989788008"),
+            ("https://job-boards.greenhouse.io//exampleco//jobs/1234500001#app", "greenhouse/1234500001"),
             ("https://www.amazon.jobs/en-gb/jobs/10614365/some-title?cmpid=x", "amazon.jobs/jobs/10614365"),
             ("https://careers.eightfold.ai/careers?pid=123456&domain=x", "careers.eightfold.ai/job/123456"),
             ("https://jobs.lever.co/acme/abc/apply/application/", "jobs.lever.co/acme/abc"),

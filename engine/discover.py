@@ -1,8 +1,11 @@
-"""Rank H-1B sponsors of program/project-manager roles at wage Level III-IV from DOL LCA disclosure files.
+"""Rank H-1B sponsors from DOL LCA disclosure files (in me/data/lca/).
+
+The title, job-code and relevance filters below are still the original program-manager defaults; the profession
+pack replaces them with the user's own field (Plan 2).
 
 Usage (from the kit folder):
     python3 engine/discover.py                       # all xlsx in DATA_DIR, min 3 filings
-    python3 engine/discover.py --min 5 --states MA,NY,CT,RI,NH,NJ
+    python3 engine/discover.py --min 5 --states <two-letter codes, comma-separated>
 Outputs out/sponsor-discovery.csv (all employers) and out/sponsor-discovery.md (top 150).
 Only employer-level counts leave the source files; contact names and emails are never read into outputs.
 The first run caches the matching rows to DATA_DIR/pm_rows.csv; delete it to re-read the xlsx files.

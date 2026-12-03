@@ -46,9 +46,9 @@ MATCH_200 = json.loads("""
 {
   "packet": {
     "id": 12, "posting_id": 36, "status": "ready", "ats": "greenhouse", "generic": false,
-    "employer": "Anthropic", "title": "TPM, Security",
-    "apply_url": "https://job-boards.greenhouse.io/anthropic/jobs/4989788008",
-    "match_key": "greenhouse/4989788008", "account_email": null,
+    "employer": "Example Co", "title": "Analyst, Data",
+    "apply_url": "https://job-boards.greenhouse.io/exampleco/jobs/1234500001",
+    "match_key": "greenhouse/1234500001", "account_email": null,
     "prepared_at": "2026-11-29T21:04:05Z", "prefilled_at": null,
     "resume": {"filename": "resume.pdf",
                "sha256": "3e1c5e8b0d8a2b0c1b9b6c2a1f1d7f0f6b8e2c5d4a3b2c1d0e9f8a7b6c5d4e3f",
@@ -66,7 +66,7 @@ MATCH_200 = json.loads("""
   },
   "answers": {
     "standard": {"workAuthorization": true, "sponsorshipNeeded": true, "willingToRelocate": true,
-                 "workArrangement": ["Hybrid", "On-site"], "visaType": "OPT", "salaryMin": "150966"},
+                 "workArrangement": ["Hybrid", "On-site"], "visaType": "OPT", "salaryMin": "98000"},
     "custom": [{"match": "are you open to working in-person", "answer": "Yes"}]
   }
 }
@@ -75,13 +75,13 @@ MATCH_200 = json.loads("""
 # Contract section 3.4 request body, verbatim.
 REPORT = json.loads("""
 {
-  "url": "https://job-boards.greenhouse.io/anthropic/jobs/4989788008",
+  "url": "https://job-boards.greenhouse.io/exampleco/jobs/1234500001",
   "filled": [
     {"label": "First Name", "category": "firstName", "value": "Jordan", "source": "static-map"},
     {"label": "Resume/CV", "category": "resume", "value": "Jordan_Example_Resume_Data_Analyst.pdf", "source": "static-map"}
   ],
   "unmatched": [
-    {"label": "Why Anthropic?", "category": null, "reason": "no-value"},
+    {"label": "Why Example Co?", "category": null, "reason": "no-value"},
     {"label": "Gender", "category": "gender", "reason": "no-value"}
   ]
 }
@@ -90,9 +90,9 @@ REPORT = json.loads("""
 
 def packet_row(ats="greenhouse", answers=None):
     """A joined packet row as T6 builds it: the packets columns plus employer, title and a resume sub-dict."""
-    return {"id": 12, "posting_id": 36, "status": "ready", "ats": ats, "employer": "Anthropic",
-            "title": "TPM, Security", "apply_url": "https://job-boards.greenhouse.io/anthropic/jobs/4989788008",
-            "match_key": "greenhouse/4989788008", "account_email": None, "prepared_at": "2026-11-29T21:04:05Z",
+    return {"id": 12, "posting_id": 36, "status": "ready", "ats": ats, "employer": "Example Co",
+            "title": "Analyst, Data", "apply_url": "https://job-boards.greenhouse.io/exampleco/jobs/1234500001",
+            "match_key": "greenhouse/1234500001", "account_email": None, "prepared_at": "2026-11-29T21:04:05Z",
             "prefilled_at": None, "resume_file": "out/resume.pdf", "resume_sha256": "f" * 64, "notes": "x",
             "answers_json": json.dumps(answers or {"standard": {}, "custom": []}),
             "resume": {"filename": "resume.pdf", "sha256": "f" * 64, "size": 13}}
@@ -112,7 +112,7 @@ class AnswersTest(unittest.TestCase):
     def test_validate_answers_accepts_every_standard_key(self):
         standard = {"workAuthorization": True, "sponsorshipNeeded": True, "willingToRelocate": False,
                     "needsRelocationAssistance": False, "willingToTravel": True, "workArrangement": ["Remote"],
-                    "salaryMin": "150966", "salaryMax": "180000", "earliestStartMonth": 1, "earliestStartYear": 2027,
+                    "salaryMin": "98000", "salaryMax": "180000", "earliestStartMonth": 1, "earliestStartYear": 2027,
                     "noticePeriod": "2 weeks", "visaType": "H-1B", "securityClearance": "None"}
         self.assertEqual(set(standard), set(autofill.STANDARD_KEYS))
         self.assertEqual(autofill.validate_answers({"standard": standard, "custom": []})["standard"], standard)
@@ -216,8 +216,8 @@ class ProfileTest(unittest.TestCase):
 
     def test_phone_device_type_and_languages(self):
         """Workday "Phone Device Type*" and "Language*/Level*" (decided 30 Nov 2026: Mobile; English fluent,
-        Tamil native)."""
-        langs = [{"language": "English", "proficiency": "Fluent"}, {"language": "Tamil", "proficiency": "Native"}]
+        Spanish native)."""
+        langs = [{"language": "English", "proficiency": "Fluent"}, {"language": "Spanish", "proficiency": "Native"}]
         self.write({**PROFILE, "phoneDeviceType": "Mobile", "languages": langs})
         loaded = autofill.load_profile(self.path)
         self.assertEqual((loaded["phoneDeviceType"], loaded["languages"]), ("Mobile", langs))
@@ -285,11 +285,11 @@ class EeoTextTest(unittest.TestCase):
             with self.subTest(text=text):
                 with self.assertRaisesRegex(repo.ValidationError, "3-200 characters"):
                     autofill.validate_custom([{"match": text, "answer": "x"}])
-        self.assertEqual(autofill.validate_custom([{"match": "Ｗｈｙ  Anthropic", "answer": "x"}])[0]["match"],
-                         "why anthropic")                                          # stored in NFKC form
+        self.assertEqual(autofill.validate_custom([{"match": "Ｗｈｙ  Example Co", "answer": "x"}])[0]["match"],
+                         "why example co")                                          # stored in NFKC form
 
     def test_ordinary_questions_pass(self):
-        for text in ("why anthropic", "are you open to working in-person", "years of experience with Jira",
+        for text in ("why example co", "are you open to working in-person", "years of experience with Jira",
                      "do you live in Essex or Sussex", "what is your notice period"):
             with self.subTest(text=text):
                 self.assertFalse(autofill.is_eeo_text(text))
@@ -308,10 +308,10 @@ class MergeTest(unittest.TestCase):
     def test_merge_packet_wins_and_custom_order(self):
         profile = {**PROFILE, "standard": {"workAuthorization": True, "salaryMin": "1"},
                    "custom": [{"match": "why this team", "answer": "profile"}]}
-        pkt = packet_row(answers={"standard": {"salaryMin": "150966"},
+        pkt = packet_row(answers={"standard": {"salaryMin": "98000"},
                                   "custom": [{"match": "why this team", "answer": "packet"}]})
         out = autofill.merge_for_match(profile, pkt)
-        self.assertEqual(out["answers"]["standard"], {"workAuthorization": True, "salaryMin": "150966"})
+        self.assertEqual(out["answers"]["standard"], {"workAuthorization": True, "salaryMin": "98000"})
         self.assertEqual([c["answer"] for c in out["answers"]["custom"]], ["packet", "profile"])
         for key in ("approved", "version", "standard", "custom"):
             self.assertNotIn(key, out["profile"])
@@ -322,7 +322,7 @@ class MergeTest(unittest.TestCase):
     def test_merge_matches_contract_fixture_shape(self):
         profile = copy.deepcopy(PROFILE)
         profile["education"] = profile["education"][:1]
-        pkt = packet_row(answers={"standard": {"salaryMin": "150966"},
+        pkt = packet_row(answers={"standard": {"salaryMin": "98000"},
                                   "custom": [{"match": "are you open to working in-person", "answer": "Yes"}]})
         pkt["resume"] = {"filename": "resume.pdf", "sha256": MATCH_200["packet"]["resume"]["sha256"], "size": 13}
         self.assertEqual(autofill.merge_for_match(profile, pkt), MATCH_200)

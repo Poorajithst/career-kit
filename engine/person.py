@@ -26,6 +26,14 @@ class MissingSettings(FileNotFoundError):
                          f"/setup to create it.")
 
 
+class SettingsError(ValueError):
+    """settings.yaml exists but cannot be used (bad YAML, wrong shape, a bad value). The message names the file."""
+
+    def __init__(self, path: Path, problem: str):
+        self.path = Path(path)
+        super().__init__(f"{self.path.name} at {self.path}: {problem}. Fix the file, or run /setup to rewrite it.")
+
+
 class Milestone(NamedTuple):
     label: str
     date: dt.date
@@ -67,13 +75,35 @@ def load(path: Path | None = None) -> Person:
     path = Path(path) if path else paths.settings()
     if not path.is_file():
         raise MissingSettings(path)
-    raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    try:
+        raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except yaml.YAMLError as e:
+        raise SettingsError(path, f"not valid YAML ({str(e).splitlines()[0]})") from None
+    if not isinstance(raw, dict):
+        raise SettingsError(path, "expected keys such as owner, goal and route, not a list or a single value")
+    try:
+        return _parse(raw)
+    except SettingsError:
+        raise
+    except (ValueError, TypeError, KeyError, AttributeError) as e:
+        raise SettingsError(path, str(e).removeprefix("settings.yaml: ") or type(e).__name__) from None
+
+
+def _tracks(raw) -> dict[int, str]:
+    if not isinstance(raw or [], list):
+        raise ValueError("tracks must be a list of {id, name} entries")
+    return {int(t["id"]): str(t["name"]) for t in raw or []}
+
+
+def _parse(raw: dict) -> Person:
     missing = [k for k in KEYS if k not in raw]
     if missing:
         raise ValueError(f"settings.yaml is missing: {', '.join(missing)}. Run /setup to fill it in.")
     if raw["route"] not in ROUTES:
         raise ValueError(f"settings.yaml: route must be one of {', '.join(ROUTES)}, got {raw['route']!r}")
     target = raw["weekly_target"] or {}
+    if not isinstance(target, dict):
+        raise ValueError("weekly_target must have applications and outreach numbers")
     return Person(
         owner=str(raw["owner"]),
         goal=str(raw["goal"]),
@@ -81,6 +111,6 @@ def load(path: Path | None = None) -> Person:
         milestones=tuple(_milestone(m, i) for i, m in enumerate(raw["milestones"] or [])),
         weekly_target={"applications": int(target.get("applications", 0)), "outreach": int(target.get("outreach", 0))},
         pace_start=_date(raw["pace_start"], "pace_start"),
-        tracks={int(t["id"]): str(t["name"]) for t in raw["tracks"] or []},
+        tracks=_tracks(raw["tracks"]),
         default_soc=str(raw["default_soc"]),
     )

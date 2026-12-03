@@ -1,7 +1,7 @@
 {# The runway: week ticks from this week (or the first week of the search) to the end milestone (the registration
    when there is one), drawn to scale, then a run-on to the fallback year. Positions are percentages from campaign.runway(); text keeps its size at any width.
    The <ol> after it carries the same dates for screen readers, phones and no-CSS. #}
-{% set target = pace.targets.applications + pace.targets.outreach %}
+{% set target = [pace.targets.applications + pace.targets.outreach, 1]|max %}
 {% set ahead = runway.weeks|rejectattr('past')|rejectattr('current')|list|length %}
 {% macro anchor(x) %}{{ 'start' if x < 4 else ('end' if x > 96 else 'middle') }}{% endmacro %}
 {% macro short(m) %}{% if m.kind == 'later' %}{{ m.date.strftime('%b %Y') }}{% elif m.kind == 'registration' %}{{ m.date.strftime('%-d %b') }}, est.{% else %}{{ m.date.strftime('%-d %b') }}{% endif %}{% endmacro %}

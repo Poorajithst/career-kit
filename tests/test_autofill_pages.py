@@ -41,8 +41,8 @@ class PacketPagesTest(unittest.TestCase):
         self.app = create_app(db_path=self.repo.db_path, testing=True, port=5057, profile_path=d / "profile.yaml",
                               **dirs)
         self.client = self.app.test_client()
-        self.emp = self.repo.create("employers", {"name": "Anthropic"})
-        self.post = self.repo.create("postings", {"employer_id": self.emp["id"], "title": "TPM, Security", "url": GH_URL})
+        self.emp = self.repo.create("employers", {"name": "Example Co"})
+        self.post = self.repo.create("postings", {"employer_id": self.emp["id"], "title": "Analyst, Data", "url": GH_URL})
         (self.out / "resume.pdf").write_bytes(PDF)
         self.jd = d / "jd.txt"
         self.jd.write_text("The job description", encoding="utf-8")
@@ -69,12 +69,12 @@ class PacketPagesTest(unittest.TestCase):
         page = full[full.index('id="finish-h"'):]
         page = page[:page.index("</section>")]                       # only the Finish and submit panel
         self.assertIn("Finish and submit", page)
-        self.assertIn("TPM, Security", page)
+        self.assertIn("Analyst, Data", page)
         self.assertNotIn("Ready Only Role", page)                       # ready, not prefilled
         self.assertNotIn(XSS, full)
         self.assertIn(f'href="{GH_URL}" target="_blank" rel="noopener noreferrer">Open the form', page)
         self.assertIn("Prefilled ", page)
-        self.assertIn("Fill these yourself: Why Anthropic?, &lt;script&gt;", page)
+        self.assertIn("Fill these yourself: Why Example Co?, &lt;script&gt;", page)
         self.assertNotIn(XSS, page)
         self.assertNotIn("Nothing waiting. Prefilled packets appear here.", page)
 
@@ -87,8 +87,8 @@ class PacketPagesTest(unittest.TestCase):
         self.assertIn('<h2 id="packet-h">Packet</h2>', page)
         self.assertIn("No packet yet. Claude creates one with ct.py packet.", page)
         pk = self.save(answers={"standard": {"willingToRelocate": True, "workArrangement": ["Hybrid", "On-site"],
-                                             "salaryMin": "150966"},
-                                "custom": [{"match": "why anthropic", "answer": XSS}]},
+                                             "salaryMin": "98000"},
+                                "custom": [{"match": "why example co", "answer": XSS}]},
                        account_email="me@example.com")
         page = self.html(f"/postings/{self.post['id']}")
         self.assertNotIn("No packet yet", page)
@@ -98,10 +98,10 @@ class PacketPagesTest(unittest.TestCase):
         self.assertIn(f'href="/files/packets/{pk["id"]}/resume.pdf"', page)
         self.assertIn(f"sha256 {PDF_SHA[:12]}", page)
         self.assertIn(f'href="/files/jd/{self.post["id"]}-{repo.local_today()}.txt"', page)
-        for text in ("willingToRelocate", "Yes", "Hybrid, On-site", "150966", "why anthropic",
-                     "Sign in with: me@example.com", "greenhouse/4989788008"):
+        for text in ("willingToRelocate", "Yes", "Hybrid, On-site", "98000", "why example co",
+                     "Sign in with: me@example.com", "greenhouse/1234500001"):
             self.assertIn(text, page)
-        self.assertLess(page.index("salaryMin"), page.index("why anthropic"))         # standard, then custom
+        self.assertLess(page.index("salaryMin"), page.index("why example co"))         # standard, then custom
         self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", page)
         self.assertNotIn(XSS, page)
         other = self.repo.create("postings", {"employer_id": self.emp["id"], "title": "Generic"})
@@ -127,7 +127,7 @@ class PacketPagesTest(unittest.TestCase):
         self.assertIn("12:30", page)
         self.assertIn("today&#39;s note", page)
         self.assertIn(f'href="/postings/{self.post["id"]}"', page)
-        self.assertIn("Anthropic", page)
+        self.assertIn("Example Co", page)
         self.assertNotIn("ten days ago", page)
         self.assertNotIn(XSS, page)
         self.assertIn("&lt;script&gt;", page)

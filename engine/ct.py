@@ -73,7 +73,7 @@ def init():
     msg = REPO.init()
     try:
         me = person.load()
-    except person.MissingSettings as e:
+    except (person.MissingSettings, person.SettingsError) as e:
         return f"{msg}; no tracks loaded ({e})"
     REPO.sync_tracks(me.tracks)
     return f"{msg}; {len(me.tracks)} track(s) from settings.yaml"

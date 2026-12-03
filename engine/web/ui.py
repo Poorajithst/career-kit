@@ -120,7 +120,7 @@ def _person_or_none():
     from . import me
     try:
         return me.get()
-    except person.MissingSettings:
+    except (person.MissingSettings, person.SettingsError):
         return None
 
 
