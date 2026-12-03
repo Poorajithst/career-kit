@@ -23,6 +23,7 @@
   python3 engine/ct.py pack show [PATH]              the pack's vocabulary, credentials, sites and visa notes
   python3 engine/ct.py autofill-token [--rotate | --show]  scoped token for the autofill extension (me/.autofill_token)
   python3 engine/ct.py doctor                        check Python, packages, Chrome or Edge, and poppler
+  python3 engine/ct.py mira check [--code]           check Mira: extension build, tracker, token, connection, profile
   python3 engine/ct.py data check                    are the downloaded DOL files in me/data/ and loaded?
   python3 engine/ct.py resume-text FILE              print a PDF, DOCX or text resume as text
 
@@ -470,6 +471,28 @@ def doctor():
     return text
 
 
+def mira_check(rest):
+    """`ct.py mira check [--code]`: read-only; exit 1 with the rows when any is not ok. Needs no database."""
+    import deps
+    if rest not in ([], ["--code"]):
+        raise SystemExit("usage: python3 engine/ct.py mira check [--code]")
+    home = paths.home()
+    rows = mira.check(home, code=bool(rest))
+    lines = [deps.format_rows(rows)]
+    try:
+        import yaml
+        saved = yaml.safe_load((home / "settings.yaml").read_text(encoding="utf-8"))
+        choice = saved.get("mira") if isinstance(saved, dict) else None
+    except Exception:  # an unreadable settings file just means no switch lines
+        choice = None
+    if isinstance(choice, dict):
+        lines += mira.switch_lines(choice)
+    text = "\n".join(lines)
+    if not all(r.ok for r in rows):
+        raise SystemExit(text)
+    return text
+
+
 def data_check():
     """`ct.py data check`: one line per DOL data item; exit 1 with the lines when any is missing. Needs no database."""
     import datacheck
@@ -515,6 +538,8 @@ def main(argv):
         return lint_file(rest)
     if cmd == "doctor":
         return doctor()
+    if cmd == "mira" and rest[:1] == ["check"]:
+        return mira_check(rest[1:])
     if cmd == "data" and rest[:1] == ["check"]:
         return data_check()
     if cmd == "resume-text":

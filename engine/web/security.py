@@ -172,6 +172,7 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' 
 def security_headers(resp):
     resp.headers.setdefault("Content-Security-Policy", CSP)
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("X-Career-Kit", "1")  # `ct.py mira check` tells the tracker from another program
     resp.headers.setdefault("X-Frame-Options", "DENY")
     # same-origin, not no-referrer: with no-referrer, browsers send "Origin: null" on a plain form POST, which the
     # CSRF check (rightly) refuses. Cross-site requests still get no referrer.

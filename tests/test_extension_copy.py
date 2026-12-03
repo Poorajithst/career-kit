@@ -1,7 +1,6 @@
 """Pins the copy of the Mira extension that lives in extension/: licence and credit, the prebuilt dist/, the build
 stamp, no builder paths, no nested git or hooks, portable scripts, and a contract fixture that is a valid profile.
 Reads files only; no Node, no network."""
-import hashlib
 import json
 import re
 import sys
@@ -11,36 +10,16 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _root  # noqa: E402  (engine/ on sys.path)
 import autofill  # noqa: E402
+import mira  # noqa: E402
 
 ROOT = _root.ROOT
 
 EXT = ROOT / "extension"
 SKIP_TOP = {"node_modules", ".wxt", ".output"}   # git-ignored, never shipped
-STAMP_TREES = ("src", "public")
-STAMP_FILES = ("wxt.config.ts", "package.json", "pnpm-lock.yaml", "scripts/postbuild.cjs")
 
 
 def _read(path: Path) -> str:
     return path.read_text(encoding="utf-8")
-
-
-def _source_stamp() -> tuple[str, int]:
-    """The rule in extension/scripts/stamp.cjs, re-implemented here."""
-    found = []
-    for tree in STAMP_TREES:
-        found += [p for p in (EXT / tree).rglob("*") if p.is_file() and not p.is_symlink()]
-    found += [EXT / rel for rel in STAMP_FILES]
-    files = {}
-    for p in found:
-        rel = p.relative_to(EXT).as_posix()
-        parts = rel.split("/")
-        if "__tests__" in parts or rel.startswith("src/test/") or any(s.startswith(".") for s in parts):
-            continue
-        files[rel] = p
-    digest = hashlib.sha256()
-    for rel in sorted(files, key=lambda r: r.encode("utf-8")):
-        digest.update(rel.encode("utf-8") + b"\0" + files[rel].read_bytes() + b"\0")
-    return digest.hexdigest(), len(files)
 
 
 class ExtensionCopyTest(unittest.TestCase):
@@ -61,7 +40,7 @@ class ExtensionCopyTest(unittest.TestCase):
 
     def test_build_stamp_matches_source(self):
         stamp = json.loads(_read(EXT / "dist/kit-build.json"))
-        digest, count = _source_stamp()
+        digest, count = mira.source_hash(EXT)
         self.assertEqual(stamp["source_sha256"], digest)
         self.assertEqual(stamp["files"], count)
 
