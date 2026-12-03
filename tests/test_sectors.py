@@ -47,7 +47,7 @@ class SectorTemplateTest(unittest.TestCase):
                 self.assertTrue(t["sources_cited"])
                 for c in t["sources_cited"]:
                     self.assertTrue(c["fact"] and c["url"].startswith("https://"))
-                    self.assertEqual(str(c["date"]), "2026-12-02")
+                    self.assertIn(str(c["date"]), ("2026-12-02", "2026-12-03"))
 
     def test_researched_sites_are_cited(self):
         for stem in ("academia", "healthcare", "research"):
@@ -65,6 +65,18 @@ class SectorTemplateTest(unittest.TestCase):
         self.assertIsNone(p.resume.max_pages)
         self.assertIn("research_statement", p.packet_documents)
         self.assertIsNone(p.level_rule.blank_level_floor)
+
+    def test_academia_research_default_acwia(self):
+        self.assertEqual(pack.load(PACKS / "academia_cv.yaml").wage_source, "acwia")
+        self.assertEqual(pack.load(PACKS / "research.yaml").wage_source, "acwia")
+        self.assertEqual(pack.load(A).wage_source, "alc")
+        raw = yaml.safe_load(A.read_text(encoding="utf-8"))
+        raw["wage_source"] = "oes"
+        path = self.tmp / "pack.yaml"
+        path.write_text(yaml.safe_dump(raw, sort_keys=False), encoding="utf-8")
+        with self.assertRaises(pack.PackError) as cm:
+            pack.load(path)
+        self.assertIn("wage_source", str(cm.exception))
 
     def test_research_fixture(self):
         p = pack.load(PACKS / "research.yaml")

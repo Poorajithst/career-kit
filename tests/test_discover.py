@@ -73,17 +73,20 @@ class KeepTest(unittest.TestCase):
 class SignalTest(unittest.TestCase):
     def test_signal(self):
         self.assertEqual(discover.cap_exempt_signal("Some Institute", "611310"),
-                         "likely: NAICS 6113 (colleges and universities)")
-        self.assertEqual(discover.cap_exempt_signal("Example State University", "541511"),
-                         "likely: name says university or college")
-        self.assertEqual(discover.cap_exempt_signal("Springfield College, Inc.", ""),
-                         "likely: name says university or college")
-        self.assertEqual(discover.cap_exempt_signal("Acme Analytics Inc.", "541511"), "")
-        self.assertEqual(discover.cap_exempt_signal("Collegeville Foods", "311"), "")
+                         ("likely: NAICS 6113 (colleges and universities)", True))
+        weak = ("possibly: name says university or college; confirm", False)
+        self.assertEqual(discover.cap_exempt_signal("Example State University", "541511"), weak)
+        self.assertEqual(discover.cap_exempt_signal("Springfield College, Inc.", ""), weak)
+        self.assertEqual(discover.cap_exempt_signal("Acme Analytics Inc.", "541511"), ("", False))
+        self.assertEqual(discover.cap_exempt_signal("Collegeville Foods", "311"), ("", False))
 
 
 def three(name, level, naics="541511"):
     return [row(EMPLOYER_NAME=name, PW_WAGE_LEVEL=level, NAICS_CODE=naics)] * 3
+
+
+def four(name, level, naics="541511"):
+    return [row(EMPLOYER_NAME=name, PW_WAGE_LEVEL=level, NAICS_CODE=naics)] * 4
 
 
 class RunTest(unittest.TestCase):
@@ -100,6 +103,23 @@ class RunTest(unittest.TestCase):
         self.assertEqual(self.names(res.cap_subject), ["Beta Data LLC"])
         self.assertEqual(res.cap_subject[0]["cap_exempt"], "")
         self.assertEqual(res.omitted, 0)
+
+    def test_name_only_signal_stays_cap_subject(self):
+        rows = (four("Example College of Business LLC", "II", "541611")
+                + four("Example State University", "II", "611310"))
+        res = discover.run(rows, A, "both", {})
+        college = "Example College of Business LLC"
+        self.assertEqual(sorted(self.names(res.cap_exempt)), [college, "Example State University"])
+        self.assertEqual(self.names(res.cap_subject), [college])
+        labels = {e["employer"]: e["cap_exempt"] for e in res.cap_exempt}
+        self.assertTrue(labels[college].startswith("possibly:"))
+        self.assertTrue(labels["Example State University"].startswith("likely: NAICS 6113"))
+        self.assertEqual(res.cap_subject[0]["cap_exempt"], labels[college])
+
+    def test_name_only_signal_level_rule_applies_in_subject_list(self):
+        res = discover.run(four("Example College of Business LLC", "I", "541611"), A, "both", {})
+        self.assertEqual(len(res.cap_exempt), 1)
+        self.assertEqual(res.cap_subject, [])
 
     def test_route_cap_exempt_omits_cap_subject(self):
         res = discover.run(self.rows, A, "cap_exempt", {})

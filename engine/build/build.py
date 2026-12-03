@@ -283,6 +283,10 @@ def evaluate(text, pages, data, rules):
         problems.append(f"Pages: {pages} over the limit of {rules.max_pages}")
     if not contact_ok:
         problems.append("contact details are not extractable from the PDF text")
+    for e in data.get("experience") or []:
+        employer = e.get("employer") if isinstance(e, dict) else None
+        if employer and squash(str(employer)) not in flat:
+            problems.append(f"employer missing from the text: {employer}")
     return Report(pages=pages, page_limit=rules.max_pages, words=len(text.split()), contact_ok=contact_ok,
                   keywords=found, missing=[k for k, n in found.items() if n == 0],
                   hits=lint.run(text, rules.lints, rules.custom_lints), problems=problems)

@@ -30,6 +30,7 @@ BUILTIN_LINTS = ("filler", "first_person")
 REQUIRED = ("pack_version", "name", "sector", "occupations", "titles_include", "visa_notes", "sources_cited")
 FORMATS = ("resume", "cv")
 H1B_FITS = ("common", "possible", "rare")
+WAGE_SOURCES = ("alc", "acwia")
 SOC_RE = re.compile(r"^\d{2}-\d{4}(\.\d{2})?$")
 DEFAULT_LEVEL_RULE = (LEVELS, None)
 
@@ -124,6 +125,7 @@ class Pack:
     visa_notes: VisaNotes
     area_aliases: dict[tuple[str, str], str] = field(hash=False)
     packet_documents: tuple[str, ...]
+    wage_source: str = "alc"
     # compiled once at construction; title_ok and relevance run per LCA row over very large files
     _include: re.Pattern | None = field(init=False, repr=False, compare=False, hash=False, default=None)
     _exclude: re.Pattern | None = field(init=False, repr=False, compare=False, hash=False, default=None)
@@ -292,6 +294,8 @@ def _check_rest(raw: dict, problems: list[str]) -> None:
         problems.append("credentials: must be a list of {name, required, note}")
     if "pack_version" in raw and (isinstance(raw["pack_version"], bool) or raw["pack_version"] != 1):
         problems.append(f"pack_version: must be 1, got {raw['pack_version']!r}")
+    if raw.get("wage_source") is not None and raw["wage_source"] not in WAGE_SOURCES:
+        problems.append(f"wage_source: must be one of {', '.join(WAGE_SOURCES)}, got {raw['wage_source']!r}")
     if raw.get("packet_documents") is not None and not _is_str_list(raw["packet_documents"]):
         problems.append("packet_documents: must be a list of text values")
 
@@ -357,6 +361,7 @@ def _build(m: dict) -> Pack:
                              str(visa.get("cap_exempt") or ""), tuple(visa.get("pitfalls") or ())),
         area_aliases={(str(a["city"]), str(a["state"])): str(a["area"]) for a in m.get("area_aliases") or ()},
         packet_documents=tuple(m.get("packet_documents") or ()),
+        wage_source=m.get("wage_source") or "alc",
     )
 
 

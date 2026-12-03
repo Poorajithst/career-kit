@@ -64,13 +64,14 @@ def level_ok(r: dict, rule: LevelRule) -> bool:
     return False
 
 
-def cap_exempt_signal(name: str, naics: str) -> str:
-    """A hint that an employer may be cap-exempt. Never 'yes': the employer or a DSO/attorney has to confirm."""
+def cap_exempt_signal(name: str, naics: str) -> tuple[str, bool]:
+    """(label, strong): a hint that an employer may be cap-exempt. Never 'yes': the employer or a DSO/attorney has to
+    confirm. Strong is the industry code; a name alone is weak, so the employer also stays on the cap-subject list."""
     if str(naics or "").startswith("6113"):
-        return "likely: NAICS 6113 (colleges and universities)"
+        return "likely: NAICS 6113 (colleges and universities)", True
     if {"university", "college"} & set(norm(name).split()):
-        return "likely: name says university or college"
-    return ""
+        return "possibly: name says university or college; confirm", False
+    return "", False
 
 
 def norm(name) -> str:
@@ -202,7 +203,7 @@ def run(rows, pk: Pack, route: str, tracked: dict, min_filings: int = 3) -> Resu
     by_key = defaultdict(list)
     for r in rows:
         by_key[norm(r["EMPLOYER_NAME"])].append(r)
-    labels, tracker_verdict = {}, {}
+    labels, weak, tracker_verdict = {}, set(), {}
     for key, rs in by_key.items():
         near = tracker_entry(key, tracked)
         tracker_verdict[key] = (near[0] or "tracked") if near else ""
@@ -210,17 +211,20 @@ def run(rows, pk: Pack, route: str, tracked: dict, min_filings: int = 3) -> Resu
         if entry and entry[1] in ("yes", "likely"):
             labels[key] = f"tracker: {entry[1]}"
         elif not (entry and entry[1] == "no"):
-            sig = cap_exempt_signal(rs[0]["EMPLOYER_NAME"], rs[0].get("NAICS_CODE"))
+            sig, strong = cap_exempt_signal(rs[0]["EMPLOYER_NAME"], rs[0].get("NAICS_CODE"))
             if sig:
                 labels[key] = sig
+                if not strong:
+                    weak.add(key)
     exempt_rows = [r for k, rs in by_key.items() if k in labels for r in rs]
-    subject_rows = [r for k, rs in by_key.items() if k not in labels for r in rs if level_ok(r, pk.level_rule)]
+    subject_rows = [r for k, rs in by_key.items() if k not in labels or k in weak for r in rs
+                    if level_ok(r, pk.level_rule)]
     exempt, subject = rank(exempt_rows, pk, min_filings), rank(subject_rows, pk, min_filings)
     for e in exempt:
         e["cap_exempt"] = labels[e["key"]]
         e["in_tracker"] = tracker_verdict[e["key"]]
     for e in subject:
-        e["cap_exempt"] = ""
+        e["cap_exempt"] = labels.get(e["key"], "") if e["key"] in weak else ""
         e["in_tracker"] = tracker_verdict[e["key"]]
     if route == "cap_exempt":
         return Result([], exempt, len(subject))

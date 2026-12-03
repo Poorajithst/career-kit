@@ -1,6 +1,6 @@
 """Read the DOL OFLC wage files for the pack's job codes. Standard library only.
 
-ALC_Export.csv has one row per (area, job code) with hourly wages for levels 1-4; Geography.csv names the areas.
+ALC_Export.csv (or EDC_Export.csv, the ACWIA wages, with the same columns) has one row per (area, job code) with hourly wages for levels 1-4; Geography.csv names the areas.
 Annual wage = hourly x 2080, rounded.
 """
 from __future__ import annotations
@@ -9,7 +9,8 @@ import csv
 from collections.abc import Sequence
 from pathlib import Path
 
-ALC, GEO = "ALC_Export.csv", "Geography.csv"
+ALC, EDC, GEO = "ALC_Export.csv", "EDC_Export.csv", "Geography.csv"
+SOURCE_FILES = {"alc": ALC, "acwia": EDC}
 HOURS = 2080
 LEVEL_COLS = ("Level1", "Level2", "Level3", "Level4")
 
@@ -40,12 +41,13 @@ def _annual(hourly: str) -> int | None:
         return None
 
 
-def read_oflc(folder: Path, socs: Sequence[str]) -> list[tuple]:
+def read_oflc(folder: Path, socs: Sequence[str], source: str = "alc") -> list[tuple]:
     """(area, area_name, soc, level1..level4 annual) for rows of the given job codes; blank-everywhere rows skipped."""
     folder = Path(folder)
-    alc, geo = folder / ALC, folder / GEO
+    wage_file = SOURCE_FILES[source]
+    alc, geo = folder / wage_file, folder / GEO
     if not alc.is_file() or not geo.is_file():
-        raise FileNotFoundError(f"need {ALC} and {GEO} in {folder}")
+        raise FileNotFoundError(f"need {wage_file} and {GEO} in {folder}")
     wanted = {s[:7] for s in socs}
     names: dict[str, str] = {}
     for area, name in _read(geo, ("Area", "AreaName")):

@@ -7,6 +7,7 @@ sector: research
 label: Research
 requires: []
 defaults:
+  wage_source: acwia
   level_rule: {accept_levels: [I, II, III, IV], blank_level_floor: null}
   resume:
     format: cv
@@ -29,3 +30,4 @@ sources_cited:
   - {fact: "LLNL careers points to its Find Your Job page and postdoc programs", url: "https://www.llnl.gov/join-our-team/careers", date: 2026-12-02}
   - {fact: "BNL careers covers scientist, postdoc and fellowship roles and links to its own job site", url: "https://www.bnl.gov/careers/", date: 2026-12-02}
   - {fact: "RTI International is a nonprofit research institute that hires only through its own application process", url: "https://www.rti.org/careers", date: 2026-12-02}
+  - {fact: "ACWIA wage rule: institutions of higher education, their affiliated nonprofits and nonprofit or government research organizations may use the lower ACWIA prevailing wage (the EDC wage file)", url: "https://flag.dol.gov/wage-data/wage-data-downloads", date: 2026-12-03}

@@ -342,7 +342,8 @@ def pack_check(rest):
         raise SystemExit(str(e)) from None
     pages = p.resume.max_pages if p.resume.max_pages is not None else "no cap"
     lines = [f"Pack: {p.name} ({p.sector})", f"Job codes: {', '.join(p.socs)}",
-             f"Accepted levels: {', '.join(p.level_rule.accept_levels)}", f"Page cap: {pages}"]
+             f"Accepted levels: {', '.join(p.level_rule.accept_levels)}", f"Page cap: {pages}",
+             f"Wage source: {_wage_source_label(p.wage_source)}"]
     if p.visa_notes.h1b_fit == "rare":
         lines.append("WARNING: this profession is rarely sponsored for H-1B (visa_notes.h1b_fit: rare). "
                      "Read visa_notes before going further.")
@@ -381,6 +382,11 @@ def lint_file(rest):
     raise SystemExit("\n".join(f"{h.rule}:{h.line_no}: {h.line}" for h in hits))
 
 
+def _wage_source_label(source: str) -> str:
+    import wages_load as loader
+    return f"{source.upper()} ({loader.SOURCE_FILES[source]})"
+
+
 @cli_errors
 def wages_load(rest):
     """`ct.py wages-load [FOLDER]`: read ALC_Export.csv and Geography.csv from FOLDER for the pack's job codes."""
@@ -389,12 +395,13 @@ def wages_load(rest):
         raise SystemExit("usage: ct.py wages-load [FOLDER]")
     folder = pathlib.Path(rest[0]) if rest else paths.data() / "oflc"
     try:
-        socs = pack_mod.load().socs
-        rows = loader.read_oflc(folder, socs)
+        pk = pack_mod.load()
+        socs = pk.socs
+        rows = loader.read_oflc(folder, socs, pk.wage_source)
     except (pack_mod.MissingPack, pack_mod.PackError, FileNotFoundError, ValueError) as e:
         raise SystemExit(str(e)) from None
     REPO.replace_wages(socs, rows)
-    lines = []
+    lines = [f"source: {_wage_source_label(pk.wage_source)}"]
     for soc in socs:
         n = sum(1 for r in rows if r[2] == soc[:7])
         lines.append(f"loaded {n} areas for SOC {soc[:7]}" if n else f"no rows for SOC {soc[:7]}: check the code")

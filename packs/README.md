@@ -56,8 +56,13 @@ visa_notes:
   pitfalls: []
 area_aliases: [{city: "...", state: "XX", area: "..."}]   # optional: city to wage-area name (a part of it is enough)
 packet_documents: [cover_letter]         # documents in an application packet
+wage_source: alc                         # alc (ALC_Export.csv) | acwia (EDC_Export.csv); academia and research default to acwia
 sources_cited: [{fact: "...", url: "https://...", date: 2026-12-02}]   # at least one
 ```
+
+`wage_source` says which DOL wage file `wages-load` reads. ACWIA is the lower prevailing wage that institutions of
+higher education, their affiliated nonprofits and nonprofit or government research organizations may use; a pack aimed
+at cap-subject employers should keep `alc`.
 
 ## Job sweep sources
 

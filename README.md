@@ -60,11 +60,17 @@ by hand (the DOL site blocks scripts): `ALC_Export.csv` and `Geography.csv`. Put
 python3 engine/ct.py wages-load           # or: ct.py wages-load FOLDER
 ```
 
+The pack's `wage_source` picks the file: `alc` (the default) reads `ALC_Export.csv`; `acwia` reads `EDC_Export.csv`.
+ACWIA is the lower prevailing wage that institutions of higher education, their affiliated nonprofits and nonprofit or
+government research organizations may use. The academia and research templates default to it; a pack aimed at
+cap-subject employers should keep `alc`. `pack check` shows which source the pack uses.
+
 **Sponsor search.** Put the LCA disclosure `.xlsx` files from the DOL in `me/data/lca/`, then run
 `python3 engine/discover.py`. It writes `me/out/sponsor-discovery.md` and `.csv` with two lists: cap-subject employers
 (the lottery route; the pack's level rule applies) and cap-exempt employers (no level filter). If your route in
 `me/settings.yaml` is cap-exempt, only the cap-exempt list is shown. Cap-exempt is a likely signal: confirm with the
-employer before relying on it.
+employer before relying on it. A name that only says university or college is a weaker signal (`possibly:`): that
+employer is listed in both lists.
 
 **Job sweep.** The sweep reads the feeds in `me/sources.yaml`; the pack's title words decide what is kept. Its
 `min_relevance` now defaults to 0, so relevance words only rank postings. RSS and Atom feed fields are described in

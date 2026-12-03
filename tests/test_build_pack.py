@@ -98,7 +98,7 @@ class EvaluateTest(unittest.TestCase):
     def setUp(self):
         self.data = master(A)
         self.rules = rules(A / "pack.yaml")
-        self.text = "Jordan Example\njordan@example.com  +1 555 555 0100  Springfield, IL\nTableau"
+        self.text = "Jordan Example\njordan@example.com  +1 555 555 0100  Springfield, IL\nTableau\nAcme Analytics"
 
     def test_good_report(self):
         rep = build.evaluate(self.text, 2, self.data, self.rules)
@@ -130,8 +130,21 @@ class EvaluateTest(unittest.TestCase):
         self.assertTrue(rep.contact_ok)
 
     def test_persona_b_email_only_contact(self):
-        rep = build.evaluate("Riley Sample riley@example.org", 1, master(B), rules(B / "pack.yaml"))
+        rep = build.evaluate("Riley Sample riley@example.org Example Health", 1, master(B), rules(B / "pack.yaml"))
         self.assertTrue(rep.contact_ok)
+
+    def test_missing_employer_is_a_problem(self):
+        text = "Jordan Example\njordan@example.com  +1 555 555 0100  Springfield, IL\nTableau"
+        rep = build.evaluate(text, 2, self.data, self.rules)
+        self.assertIn("employer missing from the text: Acme Analytics", rep.problems)
+        self.assertFalse(rep.ok)
+        rep = build.evaluate(text + "\nAcme\n  Analytics", 2, self.data, self.rules)
+        self.assertFalse([p for p in rep.problems if "employer missing" in p])
+
+    def test_entry_without_employer_is_skipped(self):
+        data = {**self.data, "experience": [{"title": "Volunteer"}]}
+        rep = build.evaluate(self.text, 2, data, self.rules)
+        self.assertFalse([p for p in rep.problems if "employer missing" in p])
 
     def test_lint_hits_fail_report(self):
         rep = build.evaluate(self.text + "\nI helped the team", 2, self.data, self.rules)
@@ -140,7 +153,7 @@ class EvaluateTest(unittest.TestCase):
         self.assertTrue(any("filler:" in l for l in rep.lines()))
 
     def test_custom_lint_from_pack(self):
-        rep = build.evaluate("Riley Sample riley@example.org\nMRN 55", 1, master(B), rules(B / "pack.yaml"))
+        rep = build.evaluate("Riley Sample riley@example.org\nExample Health\nMRN 55", 1, master(B), rules(B / "pack.yaml"))
         self.assertEqual([h.rule for h in rep.hits], ["patient-identifiers"])
 
 
