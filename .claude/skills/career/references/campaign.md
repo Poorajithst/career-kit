@@ -23,7 +23,7 @@ Truthful, short, and by route (`route` in `me/settings.yaml`). The user's own an
 | Are you authorized to work in the US? | Answer from the user's current status: yes when they are authorized now |
 | Will you now or in the future require sponsorship? | Yes. Always yes for a user who needs H-1B; never shade it |
 | Cap-subject route, if they ask more | "I will need H-1B sponsorship through the registration." |
-| Cap-exempt route, if they ask more | "I will need H-1B sponsorship; as a cap-exempt employer you can file without the registration. Please confirm your status." |
+| Cap-exempt route, if they ask more | "I will need H-1B sponsorship. If your organization is cap-exempt, the petition can be filed without the registration. Could you confirm?" |
 | Visa type | The user's current status as stated in their profile |
 
 ## Application-form rules
