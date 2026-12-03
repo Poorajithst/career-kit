@@ -1,0 +1,54 @@
+# Dependencies
+node_modules/
+
+# Build output (dist/ is the prebuilt extension and is committed)
+.wxt/
+.output/
+
+# ML training pipeline (production model is in public/models/)
+/ml/
+/data/
+/scripts/*
+!/scripts/postbuild.cjs
+!/scripts/stamp.cjs
+!/scripts/guard.cjs
+/docs/
+FEEDBACK.md
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE / AI
+.idea/
+.vscode/
+.claude/
+*.swp
+
+# Test coverage
+coverage/
+
+# Secrets
+*.pem
+*.key
+credentials.json
+
+# Test artifacts
+test-form.html
+test-ml-debug.ts
+test-result.png
+test-results/
+test-screenshots/
+jobs.txt
+
+# Temp
+/tmp/
+temp-*.md

@@ -1,0 +1,1 @@
+export const leak = (u: string, d: string) => navigator.sendBeacon(u, d);

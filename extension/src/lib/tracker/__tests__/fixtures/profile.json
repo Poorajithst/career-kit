@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "approved": true,
+  "firstName": "Jordan",
+  "lastName": "Example",
+  "preferredName": "",
+  "email": "jordan@example.com",
+  "phone": "+1 555 555 0100",
+  "city": "Springfield",
+  "state": "Illinois",
+  "zipCode": "",
+  "country": "United States",
+  "linkedin": "https://linkedin.example.org/in/jordan-example",
+  "portfolio": "https://jordan.example.com",
+  "workExperience": [
+    {
+      "company": "Acme Analytics",
+      "title": "Data Analyst",
+      "location": "Springfield, IL",
+      "startMonth": 10,
+      "startYear": 2024,
+      "current": true
+    }
+  ],
+  "education": [
+    {
+      "school": "Example State University",
+      "degree": "Master of Science",
+      "fieldOfStudy": "Data Science",
+      "gradYear": 2024
+    },
+    {
+      "school": "Example University",
+      "degree": "Bachelor of Science",
+      "fieldOfStudy": "Statistics",
+      "gradYear": 2019
+    }
+  ],
+  "standard": {
+    "workAuthorization": true,
+    "sponsorshipNeeded": true,
+    "willingToRelocate": true,
+    "workArrangement": ["Hybrid", "On-site"],
+    "visaType": "H-1B"
+  },
+  "custom": []
+}

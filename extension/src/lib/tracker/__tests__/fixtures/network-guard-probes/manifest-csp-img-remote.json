@@ -1,0 +1,5 @@
+{
+  "content_security_policy": {
+    "extension_pages": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; connect-src 'self' http://127.0.0.1:5057; img-src 'self' https:; font-src 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self'; frame-src 'none'; child-src 'none'; form-action 'none'; base-uri 'none';"
+  }
+}

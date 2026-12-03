@@ -1,0 +1,21 @@
+{
+  "url": "https://job-boards.greenhouse.io/example-research/jobs/1234500001",
+  "filled": [
+    {
+      "label": "First Name",
+      "category": "firstName",
+      "value": "Jordan",
+      "source": "static-map"
+    },
+    {
+      "label": "Resume/CV",
+      "category": "resume",
+      "value": "Jordan_Example_Resume.pdf",
+      "source": "static-map"
+    }
+  ],
+  "unmatched": [
+    { "label": "Why Example Research Institute?", "category": null, "reason": "no-value" },
+    { "label": "Gender", "category": "gender", "reason": "no-value" }
+  ]
+}

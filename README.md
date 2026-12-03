@@ -118,7 +118,7 @@ Windows machine.
 
 ## Credits
 
-Autofill extension: a fork of [Mira](https://github.com/hyunwoo312/mira) (MIT). *(Added in Plan 4.)*
+Autofill extension: a fork of [Mira](https://github.com/hyunwoo312/mira) (MIT).
 
 ## Licence
 

