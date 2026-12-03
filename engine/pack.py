@@ -124,20 +124,27 @@ class Pack:
     visa_notes: VisaNotes
     area_aliases: dict[tuple[str, str], str] = field(hash=False)
     packet_documents: tuple[str, ...]
+    # compiled once at construction; title_ok and relevance run per LCA row over very large files
+    _include: re.Pattern | None = field(init=False, repr=False, compare=False, hash=False, default=None)
+    _exclude: re.Pattern | None = field(init=False, repr=False, compare=False, hash=False, default=None)
+    _relevance: tuple[re.Pattern, ...] = field(init=False, repr=False, compare=False, hash=False, default=())
+
+    def __post_init__(self):
+        object.__setattr__(self, "_include", terms_pattern(self.titles_include))
+        object.__setattr__(self, "_exclude", terms_pattern(self.titles_exclude))
+        object.__setattr__(self, "_relevance", tuple(terms_pattern([t]) for t in self.relevance_terms))
 
     @property
     def socs(self) -> tuple[str, ...]:
         return tuple(o.soc for o in self.occupations)
 
     def title_ok(self, title: str) -> bool:
-        include = terms_pattern(self.titles_include)
-        if include is None or not include.search(title):
+        if self._include is None or not self._include.search(title):
             return False
-        exclude = terms_pattern(self.titles_exclude)
-        return not (exclude and exclude.search(title))
+        return not (self._exclude and self._exclude.search(title))
 
     def relevance(self, title: str) -> int:
-        return sum(1 for t in self.relevance_terms if terms_pattern([t]).search(title))
+        return sum(1 for p in self._relevance if p.search(title))
 
 
 def _is_str_list(v) -> bool:
