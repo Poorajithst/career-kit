@@ -133,10 +133,22 @@ class SetupCommandTest(unittest.TestCase):
         data = flat(section(read(SETUP), "### data", "### forms"))
         self.assertIn("come back with `/setup data`", data)
         self.assertIn("go on to **forms**", data)
-        claude = flat(read(CLAUDE))
-        for phrase in ("**data**", "**pack**", "`/setup data`", "`/setup pack`", "do not block",
-                       "continue with what the user asked"):
-            self.assertIn(phrase, claude)
+        self.assertIn("run `python3 engine/ct.py init` on its own", start)
+        self.assertIn("first ask whether they want to revisit that decision", start)
+        self.assertNotIn("handled by the first run's `init`", start)
+
+    def test_claude_md_never_blocks_after_setup_started(self):
+        """The interview runs by itself only before setup has started; after that, a missing row is named and
+        offered, and the user's request goes ahead."""
+        before = flat(section(read(CLAUDE), "## Before anything else", "## Job-search work"))
+        self.assertIn("**Setup has not started** (there is no `me/` folder, or the `about` row is `missing`)", before)
+        self.assertIn("run the setup interview in `.claude/commands/setup.md` before anything else", before)
+        self.assertIn("**Setup has started** and `--status` exits non-zero", before)
+        for phrase in ("name the missing rows in one line", "offer `/setup <section>` for each",
+                       "carry on with what the user asked", "Never block their request"):
+            self.assertIn(phrase, before)
+        self.assertNotIn("the only rows still missing", before)
+        self.assertNotIn("for the missing sections first", before)
 
     def test_written_answers_are_ones_the_writer_takes(self):
         """Links must be https (the profile refuses http); languages are a contact key, not a forms key."""

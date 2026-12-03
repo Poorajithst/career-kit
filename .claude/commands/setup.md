@@ -28,9 +28,13 @@ Arguments: `$ARGUMENTS`
    - `$ARGUMENTS` is anything else: list the section names above and ask which one they meant.
    - No arguments: run only the sections `--status` shows as `missing`, in the interview order below. Skip every
      section that is `done`: do not ask its questions again or write it again. On a first run (nothing done yet),
-     ask the optional **links** section too. A missing `tracker` row is handled by the first run's `init`.
+     ask the optional **links** section too.
+   - A missing `tracker` row: run `python3 engine/ct.py init` on its own, whether or not the first run is due.
+   - The user stopped at the rarely-sponsored warning before (the pack is `missing` and the `pack` section of
+     `me/setup/answers.yaml` has `rare_ack: false`): first ask whether they want to revisit that decision. Only on a
+     yes, show the warning again and run **pack**; on a no, skip **pack** (and **data**, which needs it) and go on.
    - When the last missing section is done (or the user put **data** off), do the first run, once: only if it has
-     not been done yet, that is, there is no built resume in `me/out/pdf/`.
+     not been done yet, that is, there is no built resume in `me/out/pdf/`. It needs a pack: with none, skip it.
 4. On a first run, show the fixed rules below once, in full. Tell the user they apply to everyone and cannot be
    turned off. If they ask to turn one off, say no and explain why that rule exists.
 

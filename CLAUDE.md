@@ -8,14 +8,15 @@ read from their own `me/` folder.
 
 ## Before anything else
 
-Run `python3 engine/setup_write.py --status`. If it exits non-zero, run the setup interview in
-`.claude/commands/setup.md` for the missing sections first (the user can also start it with `/setup`, or re-run one
-section with `/setup <section>`).
+Run `python3 engine/setup_write.py --status`. Then:
 
-Setup does not have to be finished in one sitting. When the only rows still missing are **data** (the DOL files
-are downloaded by hand) and, if the user chose to stop at the rarely-sponsored warning, the **pack** (data then shows
-missing too), do not block: name what is missing, offer `/setup data` or `/setup pack`, and continue with what the
-user asked.
+- **Setup has not started** (there is no `me/` folder, or the `about` row is `missing`): run the setup interview in
+  `.claude/commands/setup.md` before anything else.
+- **Setup has started** and `--status` exits non-zero: name the missing rows in one line, offer `/setup <section>`
+  for each, and carry on with what the user asked. Never block their request: setup does not have to be finished in
+  one sitting (the DOL files are downloaded by hand, and a user may stop at a pack warning).
+
+The user can start setup any time with `/setup`, or re-run one section with `/setup <section>`.
 
 ## Job-search work
 
