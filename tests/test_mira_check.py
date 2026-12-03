@@ -4,6 +4,7 @@ Node and pnpm for code changes). Temp folders only; reach, which and run are inj
 server on 127.0.0.1 with an ephemeral port."""
 import http.server
 import json
+import os
 import pathlib
 import re
 import shutil
@@ -12,6 +13,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest import mock
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -131,6 +133,45 @@ class CheckTest(CheckBase):
                 srv.server_close()
         self.assertIs(mira._reach("http://127.0.0.1:1/"), False)
 
+    def _serve(self, handler):
+        srv = http.server.HTTPServer(("127.0.0.1", 0), handler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        return f"http://127.0.0.1:{srv.server_port}/"
+
+    def test_reach_ignores_proxy_environment(self):
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("X-Career-Kit", "1")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            def log_message(self, *a):
+                pass
+
+        url = self._serve(H)
+        env = {"http_proxy": "http://127.0.0.1:9", "HTTP_PROXY": "http://127.0.0.1:9"}
+        with mock.patch.dict(os.environ, env):
+            os.environ.pop("no_proxy", None)
+            os.environ.pop("NO_PROXY", None)
+            self.assertIs(mira._reach(url), True)
+
+    def test_redirect_is_not_the_tracker(self):
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(302)
+                self.send_header("Location", "/elsewhere")
+                self.send_header("X-Career-Kit", "1")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            def log_message(self, *a):
+                pass
+
+        self.assertIs(mira._reach(self._serve(H)), False)
+
     def test_garbage_answer_is_not_the_tracker(self):
         import socket
         srv = socket.socket()
@@ -204,7 +245,7 @@ class CheckTest(CheckBase):
             for name in ("node", "pnpm"):
                 self.assertFalse(rows[name].ok)
             self.assertIn(word, rows["node"].fix)
-            self.assertIn("corepack enable pnpm", rows["pnpm"].fix)
+            self.assertIn("npm install -g pnpm", rows["pnpm"].fix)
         rows = rows_by_name(self.check(code=True, which=lambda n: None, platform="linux"))
         self.assertIn("nodejs.org", rows["node"].fix)
 
@@ -226,6 +267,12 @@ class SwitchTest(unittest.TestCase):
         lines = mira.switch_lines({"switches": {"saveApplications": False, "overlayDismissMs": 15000}})
         self.assertEqual(lines, ['In Mira → Settings, set "Save applications to history" to off',
                                  'In Mira → Settings, set "Overlay dismiss timer" to 15s'])
+
+    def test_switch_lines_unhashable_timer_does_not_crash(self):
+        for bad in ([1, 2], {"a": 1}):
+            lines = mira.switch_lines({"switches": {"overlayDismissMs": bad}})
+            self.assertEqual(len(lines), 1)
+            self.assertIn("Overlay dismiss timer", lines[0])
 
     def test_no_switches(self):
         self.assertEqual(mira.switch_lines({}), [])

@@ -37,7 +37,7 @@ NODE_FIX = {
     "darwin": "brew install node",
 }
 NODE_FIX_DEFAULT = "install Node 20.19 or newer from https://nodejs.org/"
-PNPM_FIX = "corepack enable pnpm"
+PNPM_FIX = "corepack enable pnpm (or: npm install -g pnpm)"
 
 
 class Check(NamedTuple):

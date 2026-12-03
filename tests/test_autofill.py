@@ -5,6 +5,7 @@ Pure: no network, no database (except the error-mapping test, which uses a Flask
 Run from career/:  python3 -m unittest tracker/test_autofill.py -v
 """
 import copy
+import datetime
 import json
 import pathlib
 import sys
@@ -98,6 +99,9 @@ def packet_row(ats="greenhouse", answers=None):
             "resume": {"filename": "resume.pdf", "sha256": "f" * 64, "size": 13}}
 
 
+YEAR = datetime.date.today().year  # the rolling earliestStartYear range starts this year
+
+
 class AnswersTest(unittest.TestCase):
     def test_validate_answers_accepts_contract_fixture(self):
         answers = MATCH_200["answers"]
@@ -112,7 +116,7 @@ class AnswersTest(unittest.TestCase):
     def test_validate_answers_accepts_every_standard_key(self):
         standard = {"workAuthorization": True, "sponsorshipNeeded": True, "willingToRelocate": False,
                     "needsRelocationAssistance": False, "willingToTravel": True, "workArrangement": ["Remote"],
-                    "salaryMin": "98000", "salaryMax": "180000", "earliestStartMonth": 1, "earliestStartYear": 2027,
+                    "salaryMin": "98000", "salaryMax": "180000", "earliestStartMonth": 1, "earliestStartYear": YEAR,
                     "noticePeriod": "2 weeks", "visaType": "H-1B", "securityClearance": "None"}
         self.assertEqual(set(standard), set(autofill.STANDARD_KEYS))
         self.assertEqual(autofill.validate_answers({"standard": standard, "custom": []})["standard"], standard)
@@ -124,7 +128,7 @@ class AnswersTest(unittest.TestCase):
             "bool": ({**ok, "standard": {"workAuthorization": "yes"}}, "workAuthorization"),
             "label": ({**ok, "standard": {"visaType": "STEM OPT"}}, "visaType"),
             "salary": ({**ok, "standard": {"salaryMin": "$150k"}}, "salaryMin"),
-            "month": ({**ok, "standard": {"earliestStartMonth": 13, "earliestStartYear": 2027}}, "earliestStartMonth"),
+            "month": ({**ok, "standard": {"earliestStartMonth": 13, "earliestStartYear": YEAR}}, "earliestStartMonth"),
             "month without year": ({**ok, "standard": {"earliestStartMonth": 3}}, "earliestStartYear"),
             "year bool": ({**ok, "standard": {"earliestStartYear": True}}, "earliestStartYear"),
             "arrangement": ({**ok, "standard": {"workArrangement": ["Office"]}}, "workArrangement"),
@@ -215,8 +219,7 @@ class ProfileTest(unittest.TestCase):
         self.assert_code("profile_invalid", "description")
 
     def test_phone_device_type_and_languages(self):
-        """Workday "Phone Device Type*" and "Language*/Level*" (decided 30 Nov 2026: Mobile; English fluent,
-        Spanish native)."""
+        """The profile carries a phone device type and a list of languages with proficiency levels."""
         langs = [{"language": "English", "proficiency": "Fluent"}, {"language": "Spanish", "proficiency": "Native"}]
         self.write({**PROFILE, "phoneDeviceType": "Mobile", "languages": langs})
         loaded = autofill.load_profile(self.path)

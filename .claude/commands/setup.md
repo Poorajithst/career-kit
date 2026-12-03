@@ -281,10 +281,13 @@ wait for them to say it is done.
 
 **8a. Install.**
 
-1. Run `python3 engine/ct.py doctor`. Its `chrome` row must be ok (Chrome or Edge).
-2. Start the tracker with `python3 engine/web.py` and leave it running in the background. Run
-   `python3 engine/ct.py mira check` and confirm the `extension`, `web` and `profile` rows are ok. On any
-   `MISSING` row, give its `fix:` text and run it again.
+1. Run `python3 engine/ct.py doctor`. Its `chrome` row must be ok (Chrome or Edge). Ask which of the two the user
+   will install Mira in; that is the `browser` value (chrome | edge).
+2. The web app refuses to start without `tracker.db`. Run `python3 engine/setup_write.py --status`; if its
+   `tracker` row is missing, run `python3 engine/ct.py init` first. Then start the tracker with
+   `python3 engine/web.py` and leave it running in the background. Run `python3 engine/ct.py mira check` and
+   confirm the `extension`, `web` and `profile` rows are ok. For a `MISSING` row among those three, give its
+   `fix:` text and run it again. The `token` and `connected` rows are expected to be missing until step 4.
 3. Give the user these clicks, one at a time, waiting for each: open `chrome://extensions` (Edge:
    `edge://extensions`); turn on Developer mode; choose Load unpacked; pick this kit's `extension/dist` folder.
 4. Run `python3 engine/ct.py autofill-token` to create the token. Ask the user to run
@@ -306,8 +309,8 @@ wait for them to say it is done.
 - **settings:** propose switches from earlier answers and ask about one switch at a time. For example `skipEeo:
   true` when the user wants to answer EEO questions by hand, and `skipSalary: true` when `forms.standard` has no
   salary. The accepted keys are `hideOverlay`, `overlayDismissMs`, `skipEeo`, `skipSalary`, `saveApplications`,
-  `mlDisabled` and `verboseLogging`. Form answers come from `me/profile.yaml`. Fill the `mira` section (`install`,
-  `browser`, `customize`, `switches`), dry-run, confirm, write, as in section 2. Then run
+  `mlDisabled` and `verboseLogging`. Form answers come from `me/profile.yaml`. Fill `customize: settings` and
+  `switches`, then write the section as in **Record the choice** below. Then run
   `python3 engine/ct.py mira check`, show the switch lines it prints (for example set "Skip EEO questions" to on),
   and ask the user to set each one in Mira, Settings.
 - **code:** run `python3 engine/ct.py mira check --code`; for a `node` or `pnpm` row that is not ok, give the line it
@@ -317,7 +320,19 @@ wait for them to say it is done.
   dedicated scanner (Taleo, PeopleAdmin, Interfolio) are filled on a best-effort basis, and the fill report lists
   what it left.
 
-**Not now.** If the user does not want Mira yet, write `mira: {install: false}` and say they can come back with
+**Record the choice.** Every path ends with the `mira` section written through
+`python3 engine/setup_write.py --section mira` (dry-run, confirm, write, as in section 2), so `--status` shows it
+done. The section holds `install`, and when installed `browser` (chrome | edge, from 8a step 1), `customize` and,
+for settings only, `switches`:
+
+| Path | Section |
+|---|---|
+| install, customize **no** | `install: true`, `browser`, `customize: no` |
+| install, customize **settings** | `install: true`, `browser`, `customize: settings`, `switches` |
+| install, customize **code** | `install: true`, `browser`, `customize: code` |
+| not now | `install: false` |
+
+**Not now.** If the user does not want Mira yet, write `install: false` as above and say they can come back with
 `/setup mira`.
 
 ## 5. First build

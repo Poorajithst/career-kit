@@ -226,6 +226,14 @@ class SetupCommandTest(unittest.TestCase):
         for phrase in ("cat ", "paste the token here", "paste it into the chat"):
             self.assertNotIn(phrase, mira)
 
+    def test_mira_section_written_on_every_path(self):
+        mira = flat(section(read(SETUP), "### mira", "## 5. First build"))
+        for phrase in ("install: false", "install: true", "customize: no", "customize: settings",
+                       "customize: code", "browser", "chrome | edge", "setup_write.py --section mira",
+                       "dry-run", "confirm", "write", "run `python3 engine/ct.py init` first"):
+            self.assertIn(phrase, mira)
+        self.assertIn("`extension`, `web` and `profile` rows", mira)
+
     def test_mira_in_order_and_arguments(self):
         text = read(SETUP)
         meta = yaml.safe_load(FRONTMATTER.match(text).group(1))

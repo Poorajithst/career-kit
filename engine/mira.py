@@ -96,10 +96,19 @@ def source_hash(ext_dir) -> tuple[str, int]:
     return digest.hexdigest(), len(files)
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None  # a 3xx is returned as an error, so it counts as "not the tracker"
+
+
+# No proxy (Chrome bypasses proxies for loopback) and no redirects.
+_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
+
+
 def _reach(url: str) -> bool:
     """True only when `url` answers 200 with the tracker's `X-Career-Kit: 1` header."""
     try:
-        with urllib.request.urlopen(url, timeout=2) as resp:
+        with _OPENER.open(url, timeout=2) as resp:
             return resp.status == 200 and resp.headers.get("X-Career-Kit") == "1"
     except (OSError, ValueError, http.client.HTTPException):
         return False
@@ -158,7 +167,7 @@ def switch_lines(choice: dict) -> list:
         if key not in MIRA_DEFAULTS or value == MIRA_DEFAULTS[key]:
             continue
         if key == "overlayDismissMs":
-            shown = DISMISS_LABELS.get(value, str(value))
+            shown = str(value) if isinstance(value, (list, dict)) else DISMISS_LABELS.get(value, str(value))
         else:
             shown = "on" if value else "off"
         lines.append(f'In Mira → Settings, set "{SWITCH_LABELS[key]}" to {shown}')

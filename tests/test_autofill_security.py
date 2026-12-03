@@ -47,7 +47,7 @@ class QueryIdHostTest(ApiBase):
     def test_contract_examples_3_and_7_on_ats_apply_urls(self):
         gh = self.save()
         self.assert_confirm_needed(EX3, gh["id"])
-        other = self.repo.create("postings", {"employer_id": self.emp["id"], "title": "OpenAI role"})
+        other = self.repo.create("postings", {"employer_id": self.emp["id"], "title": "Acme Analytics role"})
         ash = self.save(other["id"], url=ASHBY)
         self.assert_confirm_needed(EX7, ash["id"])
 
