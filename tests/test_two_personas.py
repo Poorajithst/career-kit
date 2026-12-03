@@ -118,10 +118,19 @@ class TwoPersonasTest(unittest.TestCase):
         self.assertIn("Riley Sample", self.html["persona_b"])
 
     def test_cli_shows_only_their_own_person(self):
-        out = {n: cli_output(persona_home(n)) for n in ("persona", "persona_b")}
+        out = self.cli_outputs()
         a, b = self.vals["persona"], self.vals["persona_b"]
         self.assert_absent(out["persona_b"], a, b, "persona B's ct.py output")
         self.assert_absent(out["persona"], b, a, "persona A's ct.py output")
+
+    def cli_outputs(self):
+        """ct.py output per persona, from fresh temp homes that are removed when the test ends."""
+        out = {}
+        for n in ("persona", "persona_b"):
+            home = persona_home(n)
+            self.addCleanup(shutil.rmtree, home.parent, True)
+            out[n] = cli_output(home)
+        return out
 
     def test_lottery_weight_only_on_the_lottery_route(self):
         self.assertIn("Lottery weight", self.html["persona"])
@@ -161,14 +170,15 @@ class TwoPersonasTest(unittest.TestCase):
         self.assert_absent(out["persona_b"], a, b, "persona B's discover and sweep output")
         self.assert_absent(out["persona"], b, a, "persona A's discover and sweep output")
 
-    def test_temp_persona_dirs_are_removed(self):
-        home = persona_home("persona")
-        self.addCleanup(shutil.rmtree, home.parent, ignore_errors=True)
-        self.assertTrue(home.exists())
-        shutil.rmtree(home.parent)
-        self.assertFalse(home.parent.exists())
-        tmp_dirs = {p.name for p in Path(tempfile.gettempdir()).glob("kit persona *")}
-        self.assertNotIn(home.parent.name, tmp_dirs)
+    def test_temp_dirs_are_removed(self):
+        def ours():
+            return {p.name for pat in ("kit persona *", "kit sweep *") for p in Path(tempfile.gettempdir()).glob(pat)}
+        before = ours()
+        self.cli_outputs()
+        self.sweep_text("persona")
+        self.assertGreater(len(ours() - before), 0)   # the helpers do make temp dirs
+        self.doCleanups()
+        self.assertEqual(ours() - before, set(), "temp dirs left behind")
 
     def test_empty_home_asks_for_setup(self):
         with tempfile.TemporaryDirectory() as tmp:
