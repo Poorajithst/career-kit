@@ -130,10 +130,25 @@ class StatusTest(unittest.TestCase):
         path = answers_copy("corporate", self.home, forms=forms)
         self.assertEqual(run(path)[0], 0)
         code, out = run("--status")
-        self.assertEqual(code, 0, out)
+        self.assertEqual(code, 2, out)
         rows = {r.section: r for r in status.status(self.home)}
         for name in ("about", "contact", "visa", "targets", "pack", "forms", "tracker"):
             self.assertEqual(rows[name].state, "done", (name, rows[name]))
+        self.assertEqual([n for n, r in rows.items() if r.state == "missing"], ["data"])
+
+        import repo
+        data = self.home / "data"
+        (data / "lca").mkdir(parents=True)
+        (data / "oflc").mkdir()
+        (data / "lca" / "LCA.xlsx").write_bytes(b"")
+        (data / "oflc" / "ALC_Export.csv").write_text("x", encoding="utf-8")
+        (data / "oflc" / "Geography.csv").write_text("x", encoding="utf-8")
+        soc = person.load().default_soc
+        repo.Repo(self.home / "tracker.db").replace_wages([soc], [("1", "Area", soc, 1, 2, 3, 4)])
+        code, out = run("--status")
+        self.assertEqual(code, 0, out)
+        rows = {r.section: r for r in status.status(self.home)}
+        self.assertEqual(rows["data"].state, "done")
         self.assertEqual(rows["links"].state, "optional")
         first = out.splitlines()[0]
         self.assertTrue(first.startswith("about    done     "), first)

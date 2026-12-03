@@ -77,5 +77,4 @@ def render(rows: list[Row]) -> list[str]:
 
 
 def ok(rows: list[Row]) -> bool:
-    """Setup is complete when no required section is missing; the DOL data row is shown but does not count."""
-    return not any(r.state == "missing" for r in rows if r.section != "data")
+    return not any(r.state == "missing" for r in rows)
