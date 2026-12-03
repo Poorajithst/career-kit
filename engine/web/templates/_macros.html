@@ -1,0 +1,39 @@
+{# Shared bits. Every UI form carries the CSRF token and a same-site "next" path to return to. #}
+{% macro form_keys(next=None, form_id=None) -%}
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="next" value="{{ next or here() }}">
+{% if form_id %}<input type="hidden" name="form_id" value="{{ form_id }}">{% endif %}
+{%- endmacro %}
+
+{# A form that keeps its draft after a validation error: d = draft('<form id>') in the template. #}
+{% macro form_message(d) -%}
+{% if d and d.message %}<p class="form-error" id="{{ d.form }}-err" role="alert">Not saved: {{ d.message }}</p>{% endif %}
+{%- endmacro %}
+
+{% macro invalid(d, field) -%}
+{% if d and d.field == field %} aria-invalid="true" aria-describedby="{{ d.form }}-err" autofocus{% endif %}
+{%- endmacro %}
+
+{% macro badge(kind, value) -%}
+{% if value is not none and value != '' %}<span class="badge badge-{{ kind }} is-{{ value|string|lower }}">{{ value|label }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro ext_link(url, text) -%}
+{% if is_safe_url(url) %}<a href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ text }}<span class="sr-only"> (opens the posting in a new tab)</span></a>{% else %}{{ text }}{% endif %}
+{%- endmacro %}
+
+{% macro fit(value) -%}
+{% if value %}<span class="fit is-{{ value }}" title="Fit {{ value }} of 5">{{ value }}</span>{% else %}<span class="fit is-none" title="Not scored yet">–</span>{% endif %}
+{%- endmacro %}
+
+{% macro when(days, date) -%}
+{% if days is none %}{{ date or '' }}{% elif days < 0 %}<strong class="overdue-text">{{ -days }} day{{ '' if days == -1 else 's' }} overdue</strong>{% elif days == 0 %}<strong>Today</strong>{% elif days == 1 %}Tomorrow{% else %}{{ date|nice_date }}{% endif %}
+{%- endmacro %}
+
+{% macro gate_badge(g) -%}
+<span class="badge badge-gate is-{{ g }}">{{ gate_label(g) }}</span>
+{%- endmacro %}
+
+{% macro wage_badge(p) -%}
+{% if p.wl %}<span class="badge badge-wage" title="Level III is {{ money(p.wl.l3) }}. {{ p.wl.area }}, SOC {{ p.wl.soc }}">L4 ≥ {{ money(p.wl.l4) }}{% if lottery_route() %} · {{ p.entries }} entries{% endif %}</span>{% else %}<span class="badge badge-wage is-unknown" title="Worksite area unknown: check the wage table">Wage unknown</span>{% endif %}
+{%- endmacro %}

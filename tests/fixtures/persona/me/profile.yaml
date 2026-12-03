@@ -1,0 +1,36 @@
+# Synthetic persona for tests. Not a real person.
+version: 1
+approved: true
+firstName: Jordan
+lastName: Example
+email: jordan@example.com
+phone: "+1 555 555 0100"
+city: Springfield
+state: IL
+country: United States
+linkedin: https://www.linkedin.com/in/jordan-example
+portfolio: https://jordan.example.com
+github: https://github.com/jordan-example
+languages:
+  - {language: English, proficiency: Native}
+workExperience:
+  - company: Acme Analytics
+    title: Data Analyst
+    location: Springfield, IL
+    startMonth: 6
+    startYear: 2027
+    current: true
+    description: Builds reporting for the operations team.
+education:
+  - school: Example State University
+    degree: Master of Science
+    fieldOfStudy: Data Science
+    gradYear: 2027
+standard:
+  workAuthorization: true
+  sponsorshipNeeded: true
+  visaType: H-1B
+  willingToRelocate: true
+  workArrangement: [Remote, Hybrid]
+  willingToTravel: true
+custom: []

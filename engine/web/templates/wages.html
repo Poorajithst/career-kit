@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block content %}
+<form method="get" action="{{ url_for('ui.wages') }}" class="filters" aria-label="Look up prevailing wages">
+  <div class="field"><label for="w-soc">SOC code</label><input id="w-soc" name="soc" value="{{ soc }}" placeholder="{{ default_soc }}" maxlength="10" required></div>
+  <div class="field field-grow"><label for="w-area">Area</label><input id="w-area" name="area" value="{{ area }}" placeholder="City, metro name or area code" maxlength="80"></div>
+  <div class="filter-actions"><button type="submit" class="btn">Look up</button></div>
+</form>
+
+{% if rows is none %}
+<p class="empty panel">Enter a SOC code, such as <a href="{{ url_for('ui.wages', soc=default_soc) }}">{{ default_soc }}</a>, and optionally an area to see the prevailing wage at levels I to IV{% if lottery_route() %} and the lottery entries each level earns{% endif %}.</p>
+{% elif not rows %}
+<p class="empty panel">No wage rows for SOC {{ soc }}{% if area %} in &ldquo;{{ area }}&rdquo;{% endif %}. Check the code, or clear the area to see every area.</p>
+{% else %}
+<p class="muted">{{ rows|length }} area{{ '' if rows|length == 1 else 's' }} for SOC {{ soc }}. {% if lottery_route() %}Higher levels earn more entries in the lottery; Level IV earns {{ entries['IV'] }}.{% endif %}</p>
+<div class="table-wrap">
+  <table class="wage-table">
+    <caption class="sr-only">Prevailing wages for SOC {{ soc }}, annual</caption>
+    <thead>
+      <tr><th scope="col">Area</th>
+      {% for lv, col in levels %}<th scope="col" class="num">Level {{ lv }}{% if lottery_route() %}<span class="th-sub">{{ entries[lv] }} {{ 'entry' if entries[lv] == 1 else 'entries' }}</span>{% endif %}</th>{% endfor %}</tr>
+    </thead>
+    <tbody>
+    {% for w in rows %}
+      <tr>
+        <th scope="row" class="cell-main">{{ w.area_name }}<span class="sub">{{ w.area }}</span></th>
+        {% for lv, col in levels %}<td class="num">{{ money(w[col]) if w[col] else '' }}</td>{% endfor %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

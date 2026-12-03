@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block content %}
+<nav class="tabs" aria-label="Filter by status">
+  <a href="{{ url_for('ui.people') }}"{% if not status %} aria-current="page"{% endif %}>All <span class="count">{{ total }}</span></a>
+  {% for s in statuses %}<a href="{{ url_for('ui.people', status=s) }}"{% if status == s %} aria-current="page"{% endif %}>{{ s|label }}</a>{% endfor %}
+</nav>
+
+<div class="plan-grid">
+  <div>
+    {% if rows %}
+    <div class="table-wrap">
+      <table class="stack">
+        <caption class="sr-only">Contacts, next follow-up first</caption>
+        <thead><tr><th scope="col">Name</th><th scope="col">Employer</th><th scope="col">Status</th><th scope="col">Last contact</th><th scope="col">Next follow-up</th></tr></thead>
+        <tbody>
+        {% for c in rows %}
+          <tr{% if c.next_date and (c.next_date|days_until) is not none and (c.next_date|days_until) < 0 %} class="is-overdue"{% endif %}>
+            <td class="cell-main"><a href="{{ url_for('ui.contact', contact_id=c.id) }}">{{ c.name }}</a>{% if c.relation %}<span class="sub">{{ c.relation|label }}</span>{% endif %}</td>
+            <td data-label="Employer">{% if c.employer_id %}<a href="{{ url_for('ui.employer', employer_id=c.employer_id) }}">{{ names.get(c.employer_id, '') }}</a>{% endif %}</td>
+            <td data-label="Status">{{ m.badge('contact', c.status) }}</td>
+            <td data-label="Last contact" class="nowrap">{{ c.last_contact|nice_date if c.last_contact else '' }}</td>
+            <td data-label="Next follow-up" class="nowrap">{{ m.when(c.next_date|days_until, c.next_date) if c.next_date else '' }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% elif total %}
+    <p class="empty panel">No contacts with that status. Choose All to see everyone.</p>
+    {% else %}
+    <p class="empty panel">No contacts yet. Add the first person you could ask for a referral with the form.</p>
+    {% endif %}
+  </div>
+
+  <section class="panel add-task" id="add-contact" aria-labelledby="add-h">
+    <h2 id="add-h">Add a contact</h2>
+    {% set d = draft('add-contact') %}{% set v = d.fields or {} %}
+    {{ m.form_message(d) }}
+    <form method="post" action="{{ url_for('ui.add_contact') }}" class="stack-form">
+      {{ m.form_keys(form_id='add-contact') }}
+      <div class="field"><label for="c-name">Name</label><input id="c-name" name="name" required maxlength="200" value="{{ v.name or '' }}"{{ m.invalid(d, 'name') }}></div>
+      <div class="field"><label for="c-employer">Employer</label>
+        <select id="c-employer" name="employer_id"{{ m.invalid(d, 'employer_id') }}><option value="">Not set</option>{% for e in employers %}<option value="{{ e.id }}"{% if v.employer_id == e.id|string %} selected{% endif %}>{{ e.name }}</option>{% endfor %}</select></div>
+      <div class="field-row">
+        <div class="field"><label for="c-relation">Relation</label>
+          <select id="c-relation" name="relation"{{ m.invalid(d, 'relation') }}><option value="">Not set</option>{% for r in relations %}<option value="{{ r }}"{% if v.relation == r %} selected{% endif %}>{{ r|label }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="c-status">Status</label>
+          <select id="c-status" name="status"{{ m.invalid(d, 'status') }}>{% for s in statuses %}<option value="{{ s }}"{% if v.status == s %} selected{% endif %}>{{ s|label }}</option>{% endfor %}</select></div>
+      </div>
+      <div class="field"><label for="c-channel">Channel</label><input id="c-channel" name="channel" maxlength="200" placeholder="LinkedIn, email, phone" value="{{ v.channel or '' }}"></div>
+      <div class="field"><label for="c-next">Next follow-up</label><input id="c-next" name="next_date" type="date" min="2020-01-01" value="{{ v.next_date or '' }}"{{ m.invalid(d, 'next_date') }}></div>
+      <div class="field"><label for="c-notes">Notes</label><textarea id="c-notes" name="notes" rows="3">{{ v.notes or '' }}</textarea></div>
+      <button type="submit" class="btn">Add contact</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

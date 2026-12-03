@@ -1,0 +1,25 @@
+<section class="panel tonight" aria-labelledby="tonight-h">
+  <div class="panel-head">
+    <h2 id="tonight-h">Tonight</h2>
+    <a href="{{ url_for('ui.plan') }}">All tasks</a>
+  </div>
+  {% if tonight %}
+  <ol class="tonight-list">
+    {% for item in tonight %}{% include "_due_item.html" %}{% endfor %}
+  </ol>
+  {% if more_due %}<p class="tonight-more"><a href="{{ url_for('ui.plan') }}">+{{ more_due }} more due this week</a></p>{% endif %}
+  {% else %}
+  <p class="empty">Nothing due tonight. Score new postings or run a sweep.</p>
+  <p class="inline-actions">
+    <a class="btn btn-quiet" href="{{ url_for('ui.postings', status='found') }}">Score postings</a>
+    {% if not (unscored or shortlisted or in_flight) %}<a class="btn btn-quiet" href="{{ url_for('ui.sweep') }}">Preview sweep</a>{% endif %}
+  </p>
+  {% endif %}
+  <p class="tonight-foot">
+    {% if unscored %}{{ unscored }} waiting for an apply-or-skip call · {% endif %}
+    {% if shortlisted or in_flight %}{{ shortlisted }} shortlisted{% if in_flight %}, {{ in_flight }} being tailored or ready to send{% endif %}; {{ shown }} in Tonight ·
+    <a href="{{ url_for('ui.postings', status='found') if unscored else url_for('ui.postings') }}">{{ 'Score postings' if unscored else 'Open Postings' }}</a>
+    {% elif unscored %}<a href="{{ url_for('ui.postings', status='found') }}">Score postings</a>
+    {% else %}Nothing waiting. Run a sweep for new postings. <a href="{{ url_for('ui.sweep') }}">Preview sweep</a>{% endif %}
+  </p>
+</section>

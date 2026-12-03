@@ -1,0 +1,35 @@
+{# Posting page: the application packet Claude prepared (ct.py packet). Read-only here. #}
+{% import "_macros.html" as m %}
+<section class="panel" id="packet" aria-labelledby="packet-h">
+  <h2 id="packet-h">Packet</h2>
+  {% if packet %}
+  <dl class="kv">
+    <dt>Status</dt><dd>{{ m.badge('packet', packet.status) }}{% if packet.prefilled_at %} <span class="muted">prefilled {{ packet.prefilled_at|local_date|nice_date }}</span>{% endif %}{% if packet.submitted_at %} <span class="muted">submitted {{ packet.submitted_at|local_date|nice_date }}</span>{% endif %}</dd>
+    <dt>ATS</dt><dd>{{ packet.ats|label }}{% if packet.generic %} <span class="muted">(generic fill: check every field)</span>{% endif %}</dd>
+    <dt>Form</dt><dd>{{ m.ext_link(packet.apply_url, packet.apply_url) }}</dd>
+    <dt>Resume</dt><dd><a href="{{ url_for('ui.files', area='packets', name=packet.id ~ '/' ~ packet.resume.filename) }}">{{ packet.resume.filename }}</a> <span class="muted">sha256 {{ packet.resume_sha256[:12] }}</span></dd>
+    <dt>JD snapshot</dt><dd>{% if packet.jd_snapshot %}{% set jd_name = packet.jd_snapshot.rsplit('/', 1)[-1] %}<a href="{{ url_for('ui.files', area='jd', name=jd_name) }}">{{ jd_name }}</a>{% else %}<span class="muted">None (draft)</span>{% endif %}</dd>
+    {% if packet.account_email %}<dt>Account</dt><dd>Sign in with: {{ packet.account_email }}</dd>{% endif %}
+    <dt>Match key</dt><dd><code>{{ packet.match_key }}</code></dd>
+    {% if packet.last_run %}<dt>Last fill</dt><dd>Fill these yourself: {{ packet.last_run.unmatched|map(attribute='label')|join(', ') or 'none' }}</dd>{% endif %}
+  </dl>
+  {% if packet.answers.standard or packet.answers.custom %}
+  <div class="table-wrap">
+    <table class="answers">
+      <caption class="sr-only">Answers in this packet: standard questions, then custom</caption>
+      <thead><tr><th scope="col">Question</th><th scope="col">Answer</th></tr></thead>
+      <tbody>
+      {% for key, value in packet.answers.standard.items() %}
+        <tr><td><code>{{ key }}</code></td><td>{% if value is sameas true %}Yes{% elif value is sameas false %}No{% elif value is iterable and value is not string %}{{ value|join(', ') }}{% else %}{{ value }}{% endif %}</td></tr>
+      {% endfor %}
+      {% for c in packet.answers.custom %}
+        <tr><td>{{ c.match }}</td><td class="notes-text">{{ c.answer }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="muted">No packet answers; the approved profile's defaults apply.</p>{% endif %}
+  {% else %}
+  <p class="muted">No packet yet. Claude creates one with ct.py packet.</p>
+  {% endif %}
+</section>

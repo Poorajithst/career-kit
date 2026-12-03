@@ -1,0 +1,21 @@
+{% import "_macros.html" as m %}
+<tbody id="posting-{{ p.id }}" class="posting{% if updated %} is-updated{% endif %}{% if p.status in ('skipped', 'closed') %} is-closed{% endif %}">
+  <tr>
+    <td class="cell-check"><label class="check-hit"><input type="checkbox" name="ids" value="{{ p.id }}" form="bulk" aria-label="Select {{ p.title }} at {{ p.employer }}"></label></td>
+    <td class="num cell-fit">{{ m.fit(p.fit) }}</td>
+    <td class="cell-main">
+      <span class="posting-title">{{ m.ext_link(p.url, p.title) }}</span>
+      <span class="sub">{{ p.location or 'Location not listed' }}{% if p.level %}, {{ p.level }}{% endif %}</span>
+      <span class="chips">{{ m.gate_badge(p.gate) }} {{ m.wage_badge(p) }}</span>
+    </td>
+    <td data-label="Employer"><a href="{{ url_for('ui.employer', employer_id=p.employer_id) }}">{{ p.employer }}</a></td>
+    <td data-label="Posted" class="nowrap">{{ p.posted|nice_date if p.posted else 'Unknown' }}<span class="sub">found {{ p.found|nice_date }}</span></td>
+    <td data-label="Status">{{ m.badge('status', p.status) }}{% if p.application_stage %} <span class="sub">{{ p.application_stage|label }}</span>{% endif %}</td>
+    <td class="cell-actions">
+      <a class="btn btn-quiet btn-s" href="{{ url_for('ui.posting', posting_id=p.id) }}" role="button" data-toggle="#score-{{ p.id }}" aria-controls="score-{{ p.id }}" aria-expanded="false" data-swap-focus>Score<span class="sr-only"> {{ p.title }}</span></a>
+    </td>
+  </tr>
+  <tr class="score-row" id="score-{{ p.id }}" hidden>
+    <td colspan="7">{% include "_score_form.html" %}</td>
+  </tr>
+</tbody>

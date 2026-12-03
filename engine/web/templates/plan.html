@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block content %}
+<nav class="tabs" aria-label="Which tasks">
+  <a href="{{ url_for('ui.plan') }}"{% if show == 'open' %} aria-current="page"{% endif %}>Open <span class="count">{{ counts.todo + counts.doing + counts.blocked }}</span></a>
+  <a href="{{ url_for('ui.plan', show='done') }}"{% if show == 'done' %} aria-current="page"{% endif %}>Done <span class="count">{{ counts.done }}</span></a>
+  <a href="{{ url_for('ui.plan', show='all') }}"{% if show == 'all' %} aria-current="page"{% endif %}>All <span class="count">{{ total }}</span></a>
+</nav>
+
+<div class="plan-grid">
+  <div class="plan-list">
+    {% for heading, rows in groups %}
+    <section class="task-group{% if heading == 'Overdue' %} is-overdue{% endif %}" aria-labelledby="g-{{ loop.index }}">
+      <h2 id="g-{{ loop.index }}" class="group-head">{{ heading }} <span class="count">{{ rows|length }}</span></h2>
+      <div class="table-wrap">
+        <table class="stack tasks">
+          <caption class="sr-only">{{ heading }} tasks</caption>
+          <thead><tr><th scope="col">Due</th><th scope="col">Task</th><th scope="col">Track</th><th scope="col">Owner</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
+          <tbody>
+          {% for t in rows %}{% include "_task_row.html" %}{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    {% else %}
+    <p class="empty panel">{% if show == 'done' %}No finished tasks yet.{% else %}No open tasks. Add the next step on the right.{% endif %}</p>
+    {% endfor %}
+  </div>
+
+  <section class="panel add-task" id="add-task" aria-labelledby="add-h">
+    <h2 id="add-h">Add a task</h2>
+    {% set d = draft('add-task') %}{% set v = d.fields or {} %}
+    {{ m.form_message(d) }}
+    <form method="post" action="{{ url_for('ui.add_task') }}" class="stack-form">
+      {{ m.form_keys(form_id='add-task') }}
+      <div class="field"><label for="t-title">Task</label><input id="t-title" name="title" required maxlength="300" placeholder="What has to happen" value="{{ v.title or '' }}"{{ m.invalid(d, 'title') }}></div>
+      <div class="field-row">
+        <div class="field"><label for="t-due">Due</label><input id="t-due" name="due" type="date" min="2020-01-01" value="{{ v.due or '' }}"{{ m.invalid(d, 'due') }}></div>
+        <div class="field"><label for="t-owner">Owner</label>
+          <select id="t-owner" name="owner"{{ m.invalid(d, 'owner') }}>{% for o in owners %}<option value="{{ o }}"{% if o == (v.owner or owners[0]) %} selected{% endif %}>{{ o }}</option>{% endfor %}</select></div>
+      </div>
+      <div class="field"><label for="t-track">Track</label><input id="t-track" name="track" list="t-tracks" maxlength="60" placeholder="e.g. Safety" value="{{ v.track or '' }}"{{ m.invalid(d, 'track') }}>
+        <datalist id="t-tracks">{% for tr in tracks %}<option value="{{ tr }}"></option>{% endfor %}</datalist></div>
+      <div class="field"><label for="t-notes">Notes</label><textarea id="t-notes" name="notes" rows="3">{{ v.notes or '' }}</textarea></div>
+      <input type="hidden" name="source" value="web">
+      <button type="submit" class="btn">Add task</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

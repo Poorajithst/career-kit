@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="lede">{{ intro|safe }}</div>
+
+<section class="panel fill-panel" aria-labelledby="fill-h">
+  <h2 id="fill-h">Fill in once</h2>
+  <p class="muted">What you type replaces the matching brackets in every template below. Other brackets stay for you to fill by hand. Nothing is saved or sent.</p>
+  <div class="field-row">
+    {% for key, label in fields %}
+    <div class="field"><label for="fill-{{ key }}">{{ label }}</label><input id="fill-{{ key }}" type="text" data-fill="{{ key }}" autocomplete="off"></div>
+    {% endfor %}
+  </div>
+</section>
+
+{% if not blocks %}
+<p class="empty panel">No templates found. Add sections starting with <code>## </code> to <code>references/communications.md</code>.</p>
+{% endif %}
+{% for heading, text in blocks %}
+<section class="panel tpl" aria-labelledby="tpl-{{ loop.index }}">
+  <div class="panel-head">
+    <h2 id="tpl-{{ loop.index }}">{{ heading }}</h2>
+    <button type="button" class="btn btn-quiet btn-s" data-copy-template="#tpl-text-{{ loop.index }}" aria-label="Copy template: {{ heading }}">Copy</button>
+  </div>
+  <pre class="tpl-text" id="tpl-text-{{ loop.index }}" data-template>{{ text }}</pre>
+</section>
+{% endfor %}
+{% endblock %}

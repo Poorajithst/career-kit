@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="prose-layout">
+  <article class="prose panel" aria-label="{{ title }}">
+    {{ body|safe }}
+  </article>
+  <aside class="prose-side panel" aria-labelledby="refs-h">
+    <h2 id="refs-h">Playbook pages</h2>
+    <ul class="plain">
+      <li><a href="{{ url_for('ui.playbook') }}"{% if not heading %} aria-current="page"{% endif %}>The loop</a></li>
+      {% for name, label, link in refs %}
+      <li><a href="{{ link }}"{% if heading == name %} aria-current="page"{% endif %}>{{ label }}</a></li>
+      {% endfor %}
+    </ul>
+  </aside>
+</div>
+{% endblock %}

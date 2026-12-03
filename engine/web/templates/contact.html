@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block actions %}<a class="btn btn-quiet" href="{{ url_for('ui.people') }}">All people</a>{% endblock %}
+{% block content %}
+<div class="detail-grid">
+  <section class="panel" aria-labelledby="log-h">
+    <h2 id="log-h">Log the contact</h2>
+    {% set d = draft('log-contact') %}{% set v = d.fields or {} %}
+    {{ m.form_message(d) }}
+    <form method="post" action="{{ url_for('ui.log_interaction', contact_id=c.id) }}" class="stack-form">
+      {{ m.form_keys(form_id='log-contact') }}
+      <div class="field-row">
+        <div class="field"><label for="l-date">Date</label><input id="l-date" name="date" type="date" min="2020-01-01" value="{{ v.date or today_iso() }}"{{ m.invalid(d, 'date') }}></div>
+        <div class="field"><label for="l-kind">Kind</label>
+          <select id="l-kind" name="kind"{{ m.invalid(d, 'kind') }}>{% for k in kinds %}<option value="{{ k }}"{% if v.kind == k %} selected{% endif %}>{{ k|label }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="l-next">Next follow-up</label><input id="l-next" name="next_date" type="date" min="2020-01-01" value="{{ v.next_date if d else (c.next_date or '') }}"{{ m.invalid(d, 'next_date') }}></div>
+      </div>
+      <div class="field"><label for="l-summary">What happened</label><textarea id="l-summary" name="summary" rows="3">{{ v.summary or '' }}</textarea></div>
+      <button type="submit" class="btn">Log the contact</button>
+    </form>
+
+    <h2 id="hist-h" class="sub-head">History <span class="count">{{ log|length }}</span></h2>
+    {% if log %}
+    <ol class="timeline">
+      {% for i in log %}
+      <li><span class="tl-head"><time datetime="{{ i.date }}">{{ i.date|nice_date }}</time> {{ m.badge('kind', i.kind) }}</span>{% if i.summary %}<span class="tl-body">{{ i.summary }}</span>{% endif %}</li>
+      {% endfor %}
+    </ol>
+    {% else %}<p class="empty">Nothing logged with {{ c.name }} yet. Log the first message or call above with Log the contact.</p>{% endif %}
+  </section>
+
+  <section class="panel" aria-labelledby="edit-h">
+    <h2 id="edit-h">Details</h2>
+    <form method="post" action="{{ url_for('ui.edit_contact', contact_id=c.id) }}" class="stack-form">
+      {{ m.form_keys() }}
+      <div class="field"><label for="e-name">Name</label><input id="e-name" name="name" required maxlength="200" value="{{ c.name }}"></div>
+      <div class="field"><label for="e-employer">Employer</label>
+        <select id="e-employer" name="employer_id"><option value="">Not set</option>{% for e in employers %}<option value="{{ e.id }}"{% if c.employer_id == e.id %} selected{% endif %}>{{ e.name }}</option>{% endfor %}</select></div>
+      <div class="field-row">
+        <div class="field"><label for="e-relation">Relation</label>
+          <select id="e-relation" name="relation"><option value="">Not set</option>{% for v in relations %}<option value="{{ v }}"{% if c.relation == v %} selected{% endif %}>{{ v|label }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="e-status">Status</label>
+          <select id="e-status" name="status">{% for v in statuses %}<option value="{{ v }}"{% if c.status == v %} selected{% endif %}>{{ v|label }}</option>{% endfor %}</select></div>
+      </div>
+      <div class="field"><label for="e-channel">Channel</label><input id="e-channel" name="channel" maxlength="200" value="{{ c.channel or '' }}"></div>
+      <div class="field-row">
+        <div class="field"><label for="e-last">Last contact</label><input id="e-last" name="last_contact" type="date" min="2020-01-01" value="{{ c.last_contact or '' }}"></div>
+        <div class="field"><label for="e-next">Next follow-up</label><input id="e-next" name="next_date" type="date" min="2020-01-01" value="{{ c.next_date or '' }}"></div>
+      </div>
+      <div class="field"><label for="e-notes">Notes</label><textarea id="e-notes" name="notes" rows="4">{{ c.notes or '' }}</textarea></div>
+      <button type="submit" class="btn">Save contact</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

@@ -1,5 +1,5 @@
 # Your own data: never committed
-me/
+/me/
 *.db
 *.db-*
 *.pdf

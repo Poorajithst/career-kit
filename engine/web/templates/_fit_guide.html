@@ -1,0 +1,9 @@
+  <details class="fit-guide"{% if guide_open is defined %} open{% endif %}>
+    <summary>Fit guide</summary>
+    <table>
+      <caption class="sr-only">Fit score meanings from the jd-intake playbook</caption>
+      <thead><tr><th scope="col" class="num">Fit</th><th scope="col">Meaning</th><th scope="col">Action</th></tr></thead>
+      <tbody>{% for n, meaning, action in fit_guide %}<tr><td class="num">{{ n }}</td><td>{{ meaning }}</td><td>{{ action }}</td></tr>{% endfor %}</tbody>
+    </table>
+    <p class="muted small">From decision: apply and stretch set the status to tailoring; skip sets it to skipped.</p>
+  </details>

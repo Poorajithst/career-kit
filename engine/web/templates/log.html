@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block content %}
+<nav class="tabs" aria-label="How far back">
+  {% for n in choices %}<a href="{{ url_for('ui.log', days=n) }}"{% if days == n %} aria-current="page"{% endif %}>Last {{ n }} days</a>{% endfor %}
+</nav>
+{% for day, rows in groups %}
+<section class="task-group" aria-labelledby="day-{{ loop.index }}">
+  <h2 id="day-{{ loop.index }}" class="group-head"><time datetime="{{ day.isoformat() }}">{{ day.strftime('%a %-d %b') }}</time> <span class="count">{{ rows|length }}</span></h2>
+  <div class="table-wrap">
+    <table class="stack log-table">
+      <caption class="sr-only">Activity on {{ day.strftime('%A %-d %B') }}</caption>
+      <thead><tr><th scope="col">Time</th><th scope="col">What</th><th scope="col">Kind</th><th scope="col">By</th><th scope="col">Posting</th></tr></thead>
+      <tbody>
+      {% for e in rows %}
+        <tr>
+          <td data-label="Time" class="nowrap">{{ e.time }}</td>
+          <td class="cell-main">{{ e.summary }}</td>
+          <td data-label="Kind">{{ e.kind|label }}</td>
+          <td data-label="By">{{ e.actor|label }}</td>
+          <td data-label="Posting">{% if e.posting_id %}<a href="{{ url_for('ui.posting', posting_id=e.posting_id) }}">{{ e.employer }}: {{ e.title }}</a>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% else %}
+<p class="empty panel">No activity in the last {{ days }} days.</p>
+{% endfor %}
+{% endblock %}

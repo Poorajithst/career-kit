@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block page_head %}
+<header class="daily-head">
+  <div>
+    <div class="sr-only"><h1>Today</h1></div>
+    <p class="greeting">{{ hello }}, {{ owner }}</p>
+    <p class="muted">{{ cards|length }} role{{ '' if cards|length == 1 else 's' }} to apply{% if recommended_count %} · <span class="reco-count"><span class="reco-dot" aria-hidden="true">●</span> {{ recommended_count }} recommended</span>{% endif %} · {{ applied_today|length }} applied today</p>
+  </div>
+  {% if master.file %}
+  <a class="btn btn-quiet" href="{{ url_for('ui.files', area='out', name=master.file) }}">⬇ Master resume</a>
+  {% endif %}
+</header>
+{% endblock %}
+{% block content %}
+{% if finish %}{% include "_finish_submit.html" %}{% endif %}
+
+<nav class="date-controls" aria-label="Sort and date filter">
+  <p class="dseg" role="group" aria-label="Sort"><span class="dseg-label">Sort</span>{% for c in controls.sorts %}<a class="dseg-item" href="{{ c.href }}"{% if c.current %} aria-current="true"{% endif %}>{{ c.label }}</a>{% endfor %}</p>
+  <p class="dseg" role="group" aria-label="Date"><span class="dseg-label">Date</span>{% for c in controls.ages %}<a class="dseg-item" href="{{ c.href }}"{% if c.current %} aria-current="true"{% endif %}>{{ c.label }}</a>{% endfor %}</p>
+</nav>
+
+<section aria-labelledby="roles-h">
+  <h2 id="roles-h" class="sr-only">Roles to apply</h2>
+  {% for c in cards %}
+  <article class="role-card{% if c.recommended %} is-recommended{% endif %}">
+    <div class="role-fit" aria-label="Fit {{ c.fit }} of 5">
+      <span class="stars" aria-hidden="true">{% for i in range(5) %}<span class="{{ 'on' if i < c.fit else 'off' }}">★</span>{% endfor %}</span>
+      <strong class="fit-num">{{ c.fit }}/5</strong>
+      <span class="fit-word">{{ c.fit_word }}</span>
+    </div>
+    <div class="role-main">
+      <h3 class="role-title">{{ c.title }}</h3>
+      <p class="role-where">{{ c.employer }}{% if c.location %} · {{ c.location }}{% endif %}</p>
+      <p class="role-chips">
+        {% if c.recommended %}<span class="chip chip-reco"><span class="reco-dot" aria-hidden="true">●</span> Recommended · resume ready</span>{% endif %}
+        {% if c.sponsor %}<span class="chip chip-sponsor">Sponsors H-1B</span>{% endif %}
+        {% if c.wage_level %}<span class="chip">Level {{ c.wage_level }}</span>{% endif %}
+        <span class="chip chip-date">{% if c.posted_ago %}Posted {{ c.posted_ago }}{% else %}Posted date unknown{% endif %}</span>
+        {% if c.found %}<span class="chip">Found {{ c.found|nice_date }}</span>{% endif %}
+      </p>
+    </div>
+    <div class="role-actions">
+      {% if c.resume.file %}
+      <a class="btn btn-quiet" href="{{ url_for('ui.files', area=c.resume.area, name=c.resume.file) }}">⬇ {% if c.resume.tailored %}Resume: {{ c.resume.label }}{% else %}Master resume (no tailored resume yet){% endif %}</a>
+      {% else %}
+      <a class="btn btn-quiet" href="{{ url_for('ui.resumes', posting_id=c.id) }}">Build a resume first</a>
+      {% endif %}
+      {% if c.apply_url %}
+      <a class="btn" href="{{ c.apply_url }}" target="_blank" rel="noopener noreferrer">Apply ↗<span class="sr-only"> to {{ c.employer }}, {{ c.title }} (new tab)</span></a>
+      {% endif %}
+      {% if c.resume.file %}
+      <form method="post" action="{{ url_for('ui.mark_applied', posting_id=c.id) }}" class="inline">
+        {{ m.form_keys(url_for('ui.today')) }}
+        <button type="submit" class="btn btn-applied">✓ Mark applied<span class="sr-only">: {{ c.employer }}, {{ c.title }}</span></button>
+      </form>
+      {% endif %}
+    </div>
+  </article>
+  {% else %}
+  {% if age %}
+  <p class="panel empty">No roles posted in this window. <a href="{{ controls.ages[-1].href }}">Show any date</a></p>
+  {% else %}
+  <p class="panel empty">No roles to apply tonight. New roles appear here after the sweep is scored.</p>
+  {% endif %}
+  {% endfor %}
+</section>
+
+{% if applied_today %}
+<section aria-labelledby="applied-h" class="applied-today">
+  <h2 id="applied-h">Applied today</h2>
+  {% for p in applied_today %}
+  <article class="role-card is-applied">
+    <div class="role-main">
+      <h3 class="role-title">{{ p.title }}</h3>
+      <p class="role-where">{{ p.employer }}{% if p.location %} · {{ p.location }}{% endif %}</p>
+    </div>
+    <span class="chip chip-sponsor">✓ Applied {{ now.date().isoformat()|nice_date }}</span>
+  </article>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if unscored %}
+<p class="muted unscored"><a href="{{ url_for('ui.postings', fit='none') }}">{{ unscored }} more found but not scored yet</a></p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,37 @@
+{% import "_macros.html" as m %}
+<div class="score">
+  <form method="post" action="{{ url_for('ui.score_posting', posting_id=p.id) }}"{% if standalone is not defined %} data-swap="#posting-{{ p.id }}"{% endif %} class="score-form">
+    {{ m.form_keys(None if standalone is not defined else url_for('ui.posting', posting_id=p.id)) }}
+    <fieldset class="seg">
+      <legend>Fit</legend>
+      {% for n in (1, 2, 3, 4, 5) %}
+      <input type="radio" id="fit-{{ p.id }}-{{ n }}" name="fit" value="{{ n }}"{% if p.fit == n %} checked{% endif %} required>
+      <label for="fit-{{ p.id }}-{{ n }}">{{ n }}</label>
+      {% endfor %}
+    </fieldset>
+    <fieldset class="seg">
+      <legend>Decision</legend>
+      {% for value, text in decisions %}
+      <input type="radio" id="dec-{{ p.id }}-{{ value }}" name="decision" value="{{ value }}" required>
+      <label for="dec-{{ p.id }}-{{ value }}">{{ text }}</label>
+      {% endfor %}
+    </fieldset>
+    <div class="field field-grow">
+      <label for="reason-{{ p.id }}">Reason <span class="muted">(added to notes; required for Skip with reason)</span></label>
+      <input id="reason-{{ p.id }}" name="reason" type="text" maxlength="1000" placeholder="e.g. Gap: 7+ years people management">
+    </div>
+    <div class="field">
+      <label for="status-{{ p.id }}">Status</label>
+      <select id="status-{{ p.id }}" name="status">
+        <option value="">From decision</option>
+        {% for s in statuses %}<option value="{{ s }}">{{ s|label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="score-actions">
+      <button type="submit" class="btn">Save score</button>
+      {% if standalone is not defined %}<button type="button" class="btn btn-quiet" data-toggle="#score-{{ p.id }}">Cancel</button>{% endif %}
+    </div>
+  </form>
+  {% if standalone is defined %}{% include "_fit_guide.html" %}{% endif %}
+  {% if p.notes and standalone is not defined %}<div class="notes"><h3>Notes</h3><p>{{ p.notes }}</p></div>{% endif %}
+</div>

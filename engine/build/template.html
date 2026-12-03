@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ header.name }} - Resume</title>
+<style>
+  @page { size: Letter; margin: 0.5in 0.6in 0.5in 0.6in; }
+  :root {
+    --ink: #1a1a1a;
+    --muted: #555555;
+    --accent: #14263f;
+    --rule: #c9d1dc;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Liberation Sans", "Arial", "Helvetica", sans-serif;
+    font-size: 10.3pt;
+    line-height: 1.27;
+    color: var(--ink);
+  }
+  /* Header: large tight name in navy, bold headline in ink, muted contact line */
+  h1 {
+    font-size: 22pt; font-weight: 700; letter-spacing: -0.2pt; line-height: 1.05;
+    margin: 0 0 4pt 0; color: var(--accent);
+  }
+  .headline { font-size: 10pt; font-weight: 700; color: var(--ink); margin: 0 0 3pt 0; }
+  .contact { font-size: 9pt; color: var(--muted); margin: 0 0 7pt 0; }
+  .contact span + span::before { content: "  \00b7  "; color: var(--muted); }
+  /* Impact strip: left-aligned stat row under one navy rule; figure bold navy, label muted */
+  .impact { display: flex; flex-direction: row; margin: 0 0 5pt 0; padding: 4.5pt 0 0 0;
+            border-top: 1.5px solid var(--accent); font-size: 9.2pt; color: var(--muted); text-align: left; }
+  .impact span { padding: 0 13pt; border-left: 1px solid var(--rule); white-space: nowrap; }
+  .impact span:first-child { padding-left: 0; border-left: 0; }
+  .impact span:last-child { padding-right: 0; }
+  .impact b { font-size: 11.3pt; font-weight: 700; color: var(--accent); }
+  /* Section headings: small letterspaced caps with a trailing hairline */
+  h2 {
+    display: flex; align-items: center; gap: 7pt;
+    font-size: 9.2pt; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;
+    color: var(--accent); margin: 8pt 0 3pt 0; padding: 0;
+    break-after: avoid; page-break-after: avoid;
+  }
+  h2::after { content: ""; flex: 1 1 auto; height: 1px; background: var(--rule); }
+  p { margin: 0 0 3pt 0; }
+  ul { margin: 0 0 2pt 0; padding-left: 0; list-style: none; }
+  li { position: relative; margin: 0 0 1.6pt 0; padding-left: 11pt; }
+  li::before { content: "\25aa"; position: absolute; left: 0; top: 0; color: var(--accent); font-size: 10.3pt; }
+  .skills p { margin: 0 0 1.6pt 0; }
+  .skills b { font-weight: 700; }
+  .employer-block { margin: 3pt 0 2pt 0; }
+  .employer-block > .note, .employer-block > .role-head { break-after: avoid; page-break-after: avoid; }
+  .position > .role-head, .position > .note { break-after: avoid; page-break-after: avoid; }
+  .role-head { display: flex; justify-content: space-between; align-items: baseline; page-break-after: avoid; }
+  .employer { font-weight: 700; font-size: 10.4pt; }
+  .location { color: var(--muted); font-size: 9.2pt; }
+  .role-title { font-weight: 700; font-size: 10pt; }
+  .dates { color: var(--muted); font-size: 9.2pt; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .note { color: var(--muted); font-size: 9.2pt; font-style: italic; margin: 0 0 2pt 0; }
+  .scope { margin: 1pt 0 2pt 0; }
+  .position { margin: 2pt 0 0 0; }
+  .group-label { font-weight: 700; font-size: 9.2pt; color: var(--accent); margin: 2.5pt 0 1pt 0; page-break-after: avoid; }
+  .context { color: var(--muted); font-size: 9.2pt; font-style: italic; margin: 0 0 2pt 0; }
+  .edu span.year { color: var(--muted); }
+  li, p { orphans: 2; widows: 2; }
+  li { break-inside: avoid; page-break-inside: avoid; }
+  /* Lead-ins stay in ink so navy is reserved for the name, headings and figures */
+  li b { color: var(--ink); }
+</style>
+</head>
+<body>
+
+<h1>{{ header.name }}</h1>
+<p class="headline">{{ header.headline }}</p>
+{% macro item(b) %}{% if b is mapping %}<b>{{ b.lead }}:</b> {{ b.text }}{% else %}{{ b }}{% endif %}{% endmacro %}
+<p class="contact">{% for c in header.contact %}<span>{{ c }}</span>{% endfor %}</p>
+{% if header.impact %}<p class="impact">{% for i in header.impact %}{% set parts = i.split(" ", 1) %}<span><b>{{ parts[0] }}</b> {{ parts[1] if parts|length > 1 else "" }}</span>{% endfor %}</p>{% endif %}
+
+<h2>Summary</h2>
+<p>{{ summary }}</p>
+
+{% if highlights %}
+<h2>Selected Results</h2>
+<ul>{% for h in highlights %}<li>{{ item(h) }}</li>{% endfor %}</ul>
+{% endif %}
+
+<h2>Professional Experience</h2>
+{% for r in experience %}
+<div class="employer-block">
+  <div class="role-head"><span class="employer">{{ r.employer }}</span><span class="location">{{ r.location }}</span></div>
+  {% if r.employer_note %}<p class="note">{{ r.employer_note }}</p>{% endif %}
+  {% for pos in r.positions %}
+  <div class="position">
+    <div class="role-head"><span class="role-title">{{ pos.title }}</span><span class="dates">{{ pos.dates }}</span></div>
+    {% if pos.note %}<p class="note">{{ pos.note }}</p>{% endif %}
+    {% if pos.scope %}<p class="scope">{{ pos.scope }}</p>{% endif %}
+    {% for g in pos.groups %}
+      {% if g.label %}<p class="group-label">{{ g.label }}</p>{% endif %}
+      <ul>{% for b in g.bullets %}<li>{{ item(b) }}</li>{% endfor %}</ul>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</div>
+{% endfor %}
+
+{% if graduate_experience %}
+<h2>{{ graduate_experience.heading }}</h2>
+{% if graduate_experience.context %}<p class="context">{{ graduate_experience.context }}</p>{% endif %}
+{% for r in graduate_experience.roles %}
+<div class="employer-block">
+  <div class="role-head"><span class="employer">{{ r.employer }}</span><span class="location">{{ r.location }}</span></div>
+  <div class="role-head"><span class="role-title">{{ r.title }}</span><span class="dates">{{ r.dates }}</span></div>
+  {% if r.note %}<p class="note">{{ r.note }}</p>{% endif %}
+  <ul>{% for b in r.bullets %}<li>{{ item(b) }}</li>{% endfor %}</ul>
+</div>
+{% endfor %}
+{% endif %}
+
+<h2>Core Skills</h2>
+<div class="skills">
+{% for s in skills %}<p><b>{{ s.label }}:</b> {{ s.detail }}</p>{% endfor %}
+</div>
+
+<h2>Community Leadership</h2>
+<ul>{% for l in leadership %}<li>{{ item(l) }}</li>{% endfor %}</ul>
+
+<h2>Education and Certifications</h2>
+<div class="edu">
+{% for e in education %}<p><b>{{ e.degree }}</b>, {{ e.school }} <span class="year">({{ e.year }})</span></p>{% endfor %}
+<p><b>Certifications:</b> {{ certifications | join("  ·  ") }}</p>
+</div>
+
+</body>
+</html>

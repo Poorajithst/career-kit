@@ -1,0 +1,14 @@
+# Synthetic persona for tests. Not a real person.
+owner: Jordan Example
+goal: "H-1B registration in 2031 at Level II or above."
+route: cap_subject
+milestones:
+  - {label: "Search starts", date: 2030-12-10, kind: start, note: ""}
+  - {label: "Search check-in", date: 2031-02-10, kind: gate, note: "keep going or change course"}
+  - {label: "H-1B registration", date: 2031-02-24, kind: registration, note: "estimated"}
+  - {label: "Second attempt", date: 2032-02-25, kind: later, note: "fallback registration"}
+weekly_target: {applications: 6, outreach: 4}
+pace_start: 2030-12-10
+tracks:
+  - {id: 1, name: "Data analytics"}
+default_soc: "15-2051"

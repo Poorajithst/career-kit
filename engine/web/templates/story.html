@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block actions %}<a class="btn btn-quiet" href="{{ url_for('ui.stories') }}">All stories</a>{% endblock %}
+{% block content %}
+<section class="panel" aria-labelledby="star-h">
+  <h2 id="star-h">Story {{ m.badge('story', s.status) }}</h2>
+  <form method="post" action="{{ url_for('ui.edit_story', story_id=s.id) }}" class="stack-form">
+    {{ m.form_keys() }}
+    <div class="field-row">
+      <div class="field field-wide"><label for="s-title">Title</label><input id="s-title" name="title" required maxlength="200" value="{{ s.title }}"></div>
+      <div class="field"><label for="s-status">Status</label>
+        <select id="s-status" name="status">{% for v in statuses %}<option value="{{ v }}"{% if s.status == v %} selected{% endif %}>{{ v|label }}</option>{% endfor %}</select></div>
+    </div>
+    <div class="star-grid">
+      {% for key, name, hint in star %}
+      <div class="field"><label for="s-{{ key }}">{{ name }}</label><textarea id="s-{{ key }}" name="{{ key }}" rows="5" placeholder="{{ hint }}">{{ s[key] or '' }}</textarea></div>
+      {% endfor %}
+    </div>
+    <div class="field-row">
+      <div class="field field-wide"><label for="s-comp">Competencies</label><input id="s-comp" name="competencies" maxlength="300" value="{{ s.competencies or '' }}" placeholder="e.g. Ownership, Dive Deep"></div>
+      <div class="field"><label for="s-claims">Claim ids</label><input id="s-claims" name="claim_ids" maxlength="100" value="{{ s.claim_ids or '' }}" placeholder="e.g. 3, 7"></div>
+    </div>
+    <div class="field"><label for="s-gaps">Gaps</label><textarea id="s-gaps" name="gaps" rows="2" placeholder="What is missing before this is ready">{{ s.gaps or '' }}</textarea></div>
+    <button type="submit" class="btn">Save story</button>
+  </form>
+</section>
+{% endblock %}

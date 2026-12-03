@@ -1,0 +1,22 @@
+{% import "_macros.html" as m %}
+{% set open_ = t.status in ('todo', 'doing', 'blocked') %}
+{% set d = t.due|days_until %}
+<tr id="task-{{ t.id }}" class="{% if open_ and d is not none and d < 0 %}is-overdue{% endif %}{% if not open_ %} is-closed{% endif %}">
+  <td data-label="Due" class="nowrap">{% if t.due %}{% if open_ %}{{ m.when(d, t.due) }}{% else %}{{ t.due|nice_date }}{% endif %}{% else %}<span class="muted">None</span>{% endif %}</td>
+  <td class="cell-main"><span class="task-title">{{ t.title }}</span>{% if t.notes %}<span class="sub">{{ t.notes }}</span>{% endif %}</td>
+  <td data-label="Track">{{ t.track or '' }}</td>
+  <td data-label="Owner">{{ t.owner or '' }}</td>
+  <td data-label="Status">{{ m.badge('task', t.status) }}</td>
+  <td class="cell-actions">
+    <form method="post" action="{{ url_for('ui.task_status', task_id=t.id) }}" data-swap="#task-{{ t.id }}">
+      {{ m.form_keys() }}
+      {% if open_ %}
+      <input type="hidden" name="status" value="done">
+      <button type="submit" class="btn btn-quiet btn-s" data-swap-focus>Mark done<span class="sr-only">: {{ t.title }}</span></button>
+      {% else %}
+      <input type="hidden" name="status" value="todo">
+      <button type="submit" class="btn btn-quiet btn-s" data-swap-focus>Reopen<span class="sr-only"> {{ t.title }}</span></button>
+      {% endif %}
+    </form>
+  </td>
+</tr>

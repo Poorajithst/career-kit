@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block actions %}<a class="btn btn-quiet" href="{{ url_for('ui.postings') }}">All postings</a>{% endblock %}
+{% block content %}
+<section class="panel" aria-labelledby="summary-h">
+  <h2 id="summary-h">Summary</h2>
+  <dl class="kv">
+    <dt>Employer</dt><dd><a href="{{ url_for('ui.employer', employer_id=p.employer_id) }}">{{ p.employer }}</a></dd>
+    <dt>Link</dt><dd>{% if is_safe_url(p.url) %}{{ m.ext_link(p.url, p.url) }}{% else %}{{ p.url or 'None recorded' }}{% endif %}</dd>
+    <dt>Location</dt><dd>{{ p.location or 'Not listed' }}</dd>
+    <dt>Status</dt><dd>{{ m.badge('status', p.status) }}{% if p.application_stage %}, application {{ p.application_stage|label|lower }}{% endif %}</dd>
+    <dt>Found</dt><dd>{{ p.found|nice_date }}</dd>
+    {% if p.level %}<dt>Level</dt><dd>{{ p.level }}</dd>{% endif %}
+    {% if p.soc %}<dt>SOC</dt><dd>{{ p.soc }}{% if p.wage_level %}, level {{ p.wage_level }}{% endif %}</dd>{% endif %}
+    {% if p.variant %}<dt>Variant</dt><dd>{{ p.variant }}</dd>{% endif %}
+  </dl>
+</section>
+
+<section class="panel" aria-labelledby="fit-h">
+  <h2 id="fit-h">Fit</h2>
+  <p>{{ m.fit(p.fit) }} {% if p.fit %}<span class="muted">of 5</span>{% else %}<span class="muted">Not scored yet. Choose a fit under Decision below.</span>{% endif %}</p>
+  {% if fit_table %}
+  <table class="fit-table">
+    <caption class="sr-only">Must-haves from the scoring notes</caption>
+    <thead><tr><th scope="col">Must-have</th><th scope="col">Match</th><th scope="col">Evidence</th></tr></thead>
+    <tbody>
+    {% for ask, verdict, detail in fit_table %}
+      <tr><td>{{ ask }}</td><td class="verdict is-{{ verdict|lower }}">{{ verdict }}</td><td>{{ detail }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  {% if p.notes %}
+  {% if fit_table %}<details class="raw-notes"><summary>Notes</summary><p class="notes-text">{{ p.notes }}</p></details>
+  {% else %}<ul class="plain notes-text">{% for part in p.notes.replace('|', ';').replace('\n', ';').split(';') if part.strip() %}<li>{{ part.strip() }}</li>{% endfor %}</ul>{% endif %}
+  {% endif %}
+</section>
+
+<section class="panel" aria-labelledby="wage-h">
+  <h2 id="wage-h">Sponsor and wage</h2>
+  <dl class="kv">
+    <dt>Employer verdict</dt><dd>{{ m.badge('verdict', p.employer_verdict) or 'Unscreened' }}</dd>
+    <dt>Gate</dt><dd>{{ m.gate_badge(p.gate) }}</dd>
+    {% if p.wl %}
+    <dt>Worksite area</dt><dd>{{ p.wl.area }}</dd>
+    {% if lottery_route() %}
+    <dt>Level IV</dt><dd>{{ money(p.wl.l4) }} a year, {{ p.entries }} lottery entries</dd>
+    <dt>Level III</dt><dd>{{ money(p.wl.l3) }} a year, 3 entries</dd>
+    {% else %}
+    <dt>Level IV</dt><dd>{{ money(p.wl.l4) }} a year</dd>
+    <dt>Level III</dt><dd>{{ money(p.wl.l3) }} a year</dd>
+    {% endif %}
+    <dt>SOC</dt><dd>{{ p.wl.soc }}</dd>
+    {% else %}
+    <dt>Worksite area</dt><dd>Worksite area unknown: check the wage table. <a href="{{ url_for('ui.wages', soc=p.soc or default_soc(), area=(p.location or '').split(',')[0].strip()) }}">Look up the wage for this city</a></dd>
+    {% endif %}
+  </dl>
+</section>
+
+<section class="panel" id="score" aria-labelledby="score-h">
+  <h2 id="score-h">Decision</h2>
+  {% set standalone = true %}
+  {% include "_score_form.html" %}
+</section>
+
+{% include "_packet_panel.html" %}
+
+<section class="panel" aria-labelledby="next-h">
+  <h2 id="next-h">Next action</h2>
+  {% if application %}
+  <p>{{ application.next_action or 'No next step recorded.' }}{% if application.next_date %} <span class="muted">{{ m.when(application.next_date|days_until, application.next_date) }}</span>{% endif %}</p>
+  <a class="btn btn-quiet" href="{{ url_for('ui.pipeline') }}">Open the pipeline</a>
+  {% elif p.status == 'tailoring' %}
+  <p class="next-steps">Build the {{ p.variant or 'master' }} resume, then Log the send after you submit the application yourself.</p>
+  <p class="inline-actions">
+    <a class="btn" href="{{ url_for('ui.resumes', posting_id=p.id) }}">Build</a>
+    <a class="btn btn-quiet" href="{{ url_for('ui.resumes', posting_id=p.id) }}#log-send">Log the send</a>
+  </p>
+  {% elif p.status == 'ready' %}
+  <p class="next-steps">The resume is built. Submit the application yourself, then Log the send.</p>
+  <a class="btn" href="{{ url_for('ui.resumes', posting_id=p.id) }}#log-send">Log the send</a>
+  {% elif p.status in ('skipped', 'closed') %}
+  <p class="muted">{{ p.status|label }}. Nothing to do; score it again above to reopen it.</p>
+  {% else %}
+  <p class="muted">No application yet. Score it above: Apply or Apply as stretch moves it to tailoring; Skip with reason closes it.</p>
+  {% endif %}
+</section>
+{% endblock %}

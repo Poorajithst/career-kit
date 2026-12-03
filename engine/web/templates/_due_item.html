@@ -1,0 +1,32 @@
+{% import "_macros.html" as m %}
+<li class="due-item{% if item.closed %} is-closed{% elif item.overdue %} is-overdue{% endif %}" id="due-{{ item.kind }}-{{ item.id }}">
+  <div class="due-what">
+    <a href="{{ item.href }}">{{ item.title }}</a>
+    <span class="due-meta">{% if item.closed %}Task · Done{% else %}{{ item.detail }}{% endif %}</span>
+    {% if item.kind == 'posting' %}<span class="chips">{{ m.gate_badge(item.posting.gate) }} {{ m.wage_badge(item.posting) }}</span>{% endif %}
+  </div>
+  {% if item.kind == 'task' %}
+  <form method="post" action="{{ url_for('ui.task_status', task_id=item.id) }}" data-swap="#due-task-{{ item.id }}" class="due-action">
+    {{ m.form_keys(url_for('ui.overview')) }}
+    <input type="hidden" name="view" value="today">
+    {% if item.closed %}
+    <input type="hidden" name="status" value="todo">
+    <button type="submit" class="btn btn-quiet btn-s" data-swap-focus>Reopen<span class="sr-only"> {{ item.title }}</span></button>
+    {% else %}
+    <input type="hidden" name="status" value="done">
+    <button type="submit" class="btn btn-quiet btn-s" data-swap-focus>Mark done<span class="sr-only">: {{ item.title }}</span></button>
+    {% endif %}
+  </form>
+  {% elif item.kind == 'posting' %}
+  <div class="due-action due-buttons">
+    {% if item.status == 'found' %}
+    {% if is_safe_url(item.posting.url) %}<a class="btn btn-quiet btn-s" href="{{ item.posting.url }}" target="_blank" rel="noopener noreferrer">Open posting<span class="sr-only">: {{ item.posting.title }} (new tab)</span></a>{% endif %}
+    <a class="btn btn-s" href="{{ url_for('ui.resumes', posting_id=item.id) }}">Tailor<span class="sr-only"> the resume for {{ item.posting.title }}</span></a>
+    {% elif item.status == 'tailoring' %}
+    <a class="btn btn-s" href="{{ url_for('ui.resumes', posting_id=item.id) }}">Build<span class="sr-only"> the resume for {{ item.posting.title }}</span></a>
+    {% else %}
+    <a class="btn btn-s" href="{{ url_for('ui.resumes', posting_id=item.id) }}#log-send">Log the send<span class="sr-only"> for {{ item.posting.title }}</span></a>
+    {% endif %}
+  </div>
+  {% endif %}
+</li>

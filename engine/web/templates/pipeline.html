@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block content %}
+{% include "_pace.html" %}
+{% if not total %}
+<section class="panel empty-state" aria-labelledby="none-h">
+  <h2 id="none-h">No applications yet</h2>
+  <p>An application appears here when you log a send: after you apply, Log the send on Resumes. The resume file you sent is kept, and the posting moves to applied.</p>
+  <p class="inline-actions">
+    <a class="btn" href="{{ url_for('ui.resumes') }}#log-send">Log the send</a>
+    <a class="btn btn-quiet" href="{{ url_for('ui.postings', status='tailoring') }}">Postings being tailored</a>
+  </p>
+</section>
+{% else %}
+<p class="muted">{{ total }} application{{ '' if total == 1 else 's' }}. Soonest next step first in each column.</p>
+<div class="board">
+  {% for stage, apps in columns %}
+  <section class="column" aria-labelledby="col-{{ stage }}">
+    <h2 id="col-{{ stage }}" class="column-head">{{ stage|label }} <span class="count">{{ apps|length }}</span></h2>
+    {% for a in apps %}{% include "_app_card.html" %}{% else %}<p class="column-empty">None</p>{% endfor %}
+  </section>
+  {% endfor %}
+</div>
+
+<section class="panel closed" aria-labelledby="closed-h">
+  <h2 id="closed-h">Closed <span class="count">{{ closed|length }}</span></h2>
+  {% if closed %}
+  <div class="table-wrap">
+    <table class="stack">
+      <caption class="sr-only">Closed applications</caption>
+      <thead><tr><th scope="col">Employer</th><th scope="col">Posting</th><th scope="col">Stage</th><th scope="col">Applied</th><th scope="col"><span class="sr-only">Move</span></th></tr></thead>
+      <tbody>
+      {% for a in closed %}
+        <tr id="app-{{ a.id }}">
+          <td class="cell-main"><a href="{{ url_for('ui.employer', employer_id=a.employer_id) }}">{{ a.employer }}</a></td>
+          <td data-label="Posting">{{ m.ext_link(a.url, a.title) }}</td>
+          <td data-label="Stage">{{ m.badge('stage', a.stage) }}</td>
+          <td data-label="Applied">{{ a.applied|nice_date }}</td>
+          <td>{% include "_stage_form.html" %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="muted">Accepted, rejected, withdrawn and ghosted applications are listed here.</p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

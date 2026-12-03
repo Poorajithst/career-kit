@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block content %}
+<nav class="tabs" aria-label="Filter by verdict">
+  <a href="{{ url_for('ui.employers', sort=sort, dir='desc' if desc else 'asc') }}"{% if not verdict %} aria-current="page"{% endif %}>All</a>
+  {% for v in verdicts %}<a href="{{ url_for('ui.employers', verdict=v, sort=sort, dir='desc' if desc else 'asc') }}"{% if verdict == v %} aria-current="page"{% endif %}>{{ v|label }}</a>{% endfor %}
+</nav>
+<form method="get" action="{{ url_for('ui.employers') }}" class="phone-sort" aria-label="Sort employers">
+  {% if verdict %}<input type="hidden" name="verdict" value="{{ verdict }}">{% endif %}
+  <label for="sort-by">Sort by</label>
+  <select id="sort-by" name="sort">{% for key, heading in sortable %}<option value="{{ key }}"{% if key == sort %} selected{% endif %}>{{ heading }}</option>{% endfor %}</select>
+  <label for="sort-dir" class="sr-only">Direction</label>
+  <select id="sort-dir" name="dir"><option value="asc"{% if not desc %} selected{% endif %}>Ascending</option><option value="desc"{% if desc %} selected{% endif %}>Descending</option></select>
+  <button type="submit" class="btn btn-quiet btn-s">Sort</button>
+</form>
+<p class="muted">{{ rows|length }} employer{{ '' if rows|length == 1 else 's' }}. Select a column heading to sort; empty values stay at the bottom.</p>
+<div class="table-wrap">
+  <table class="stack employers">
+    <caption class="sr-only">Employers, sorted by {{ sort_label|lower }}{{ ', descending' if desc }}</caption>
+    <thead>
+      <tr>
+        {% for key, heading in sortable %}
+        {% set is_sorted = key == sort %}
+        <th scope="col"{% if is_sorted %} aria-sort="{{ 'descending' if desc else 'ascending' }}"{% endif %} class="{{ 'num' if key in ('priority', 'track', 'postings') }}">
+          <a class="sort{% if is_sorted %} is-sorted{% endif %}" href="{{ url_for('ui.employers', sort=key, dir='asc' if is_sorted and desc else ('desc' if is_sorted else 'asc'), verdict=verdict or None) }}">{{ heading }}{% if is_sorted %}<span aria-hidden="true" class="sort-mark">{{ '▼' if desc else '▲' }}</span>{% endif %}</a>
+        </th>
+        {% endfor %}
+        <th scope="col" class="num">Contacts</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for e in rows %}
+      <tr>
+        <td class="cell-main"><a href="{{ url_for('ui.employer', employer_id=e.id) }}">{{ e.name }}</a>{% if e.segment %}<span class="sub">{{ e.segment }}</span>{% endif %}</td>
+        <td data-label="Priority" class="num">{{ e.priority or '' }}</td>
+        <td data-label="Track" class="num">{% if e.track %}<abbr title="{{ tracks[e.track] }}">{{ e.track }}</abbr><span class="phone-only">, {{ tracks[e.track] }}</span>{% endif %}</td>
+        <td data-label="Verdict">{{ m.badge('verdict', e.verdict) }}</td>
+        <td data-label="H-1B filings">{{ e.h1b_count or '' }}</td>
+        <td data-label="Restrictions" class="cell-wrap">{% if e.restrictions %}<span class="restrict">{{ e.restrictions }}</span>{% endif %}</td>
+        <td data-label="Postings" class="num nowrap">{% if e.posting_count %}<a href="{{ url_for('ui.postings', employer_id=e.id) }}">{{ e.posting_count }}</a>{% if e.found_count %} <span class="sub-inline">({{ e.found_count }} new)</span>{% endif %}{% else %}0{% endif %}</td>
+        <td data-label="Contacts" class="num">{{ e.contact_count }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="8" class="empty">No employers with this verdict. <a href="{{ url_for('ui.employers') }}">Show all</a>.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

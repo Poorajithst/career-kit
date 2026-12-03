@@ -1,0 +1,25 @@
+# Synthetic persona for tests. Not a real person.
+meta: {file_stem: Jordan_Example_Resume, as_of: 2030-09-01}
+header:
+  name: Jordan Example
+  headline: Data Analyst
+  contact: [jordan@example.com, "+1 555 555 0100", "Springfield, IL"]
+  impact: []
+summary: Data analyst who turns operations data into weekly decisions.
+skills:
+  - {label: Tools, detail: "SQL, Python, Tableau"}
+experience:
+  - employer: Acme Analytics
+    location: Springfield, IL
+    positions:
+      - title: Data Analyst
+        dates: Jun 2027 – Present
+        groups:
+          - bullets:
+              - {lead: Reporting, text: "Built a weekly operations dashboard used by 40 managers."}
+              - {lead: Quality, text: "Cut data-entry errors by 30% with validation checks."}
+              - {lead: Speed, text: "Reduced month-end close reporting from 3 days to 1."}
+leadership: []
+certifications: []
+education:
+  - {degree: "M.S. Data Science", school: Example State University, year: 2027}

@@ -1,0 +1,51 @@
+{# The runway: week ticks from this week (or the first week of the search) to the end milestone (the registration
+   when there is one), drawn to scale, then a run-on to the fallback year. Positions are percentages from campaign.runway(); text keeps its size at any width.
+   The <ol> after it carries the same dates for screen readers, phones and no-CSS. #}
+{% set target = pace.targets.applications + pace.targets.outreach %}
+{% set ahead = runway.weeks|rejectattr('past')|rejectattr('current')|list|length %}
+{% macro anchor(x) %}{{ 'start' if x < 4 else ('end' if x > 96 else 'middle') }}{% endmacro %}
+{% macro short(m) %}{% if m.kind == 'later' %}{{ m.date.strftime('%b %Y') }}{% elif m.kind == 'registration' %}{{ m.date.strftime('%-d %b') }}, est.{% else %}{{ m.date.strftime('%-d %b') }}{% endif %}{% endmacro %}
+<section class="runway" aria-labelledby="runway-h">
+  <h2 id="runway-h" class="sr-only">Runway to {{ runway.end_label }}</h2>
+  <svg class="runway-svg" role="img" aria-labelledby="runway-title" width="100%" height="124" focusable="false">
+    <title id="runway-title">Runway: {{ ahead }} week{{ '' if ahead == 1 else 's' }} after this one to {{ runway.end_label }}. Each tick is a week; past weeks fill by applications and outreach sent against {{ pace.targets.applications }} plus {{ pace.targets.outreach }}.</title>
+    <g class="rw-body">
+      <line class="rw-run-on" x1="85%" x2="100%" y1="66" y2="66"/>
+      <line class="rw-track" x1="0" x2="85%" y1="66" y2="66"/>
+      {% for w in runway.weeks %}
+      <line class="rw-tick" x1="{{ w.x }}%" x2="{{ w.x }}%" y1="56" y2="76"/>
+      {% if w.current and loop.nextitem %}
+      <rect class="rw-this-week" x="{{ w.x }}%" width="{{ (loop.nextitem.x - w.x)|round(2) }}%" y="73" height="5"/>
+      {% endif %}
+      {% if (w.past or w.current) and (w.apps or w.outreach) and loop.nextitem %}
+      {% set h = (3 + 21 * [(w.apps + w.outreach) / target, 1]|min)|round(1) %}
+      <rect class="rw-pace" x="{{ (w.x + 0.4)|round(2) }}%" width="{{ (loop.nextitem.x - w.x - 0.8)|round(2) }}%" y="{{ 60 - h }}" height="{{ h }}"><title>Week of {{ w.start.strftime('%-d %b') }}: {{ w.apps }} applications, {{ w.outreach }} outreach</title></rect>
+      {% endif %}
+      {% endfor %}
+      {% for m in runway.markers %}
+      <svg x="{{ m.x }}%" y="66" overflow="visible" class="rw-marker is-{{ m.kind }}" aria-hidden="true">
+        {% if m.kind == 'start' %}<path d="M0,-8L8,0L0,8L-8,0Z"/>
+        {% elif m.kind == 'gate' %}<path d="M0,-11L10,7L-10,7Z"/>
+        {% elif m.kind == 'registration' %}<rect x="-8" y="-8" width="16" height="16"/>
+        {% else %}<circle r="5"/>{% endif %}
+      </svg>
+      {% endfor %}
+      <svg x="{{ runway.now }}%" y="66" overflow="visible" class="rw-now" aria-hidden="true"><circle r="7"/></svg>
+    </g>
+    {% for m in runway.markers %}
+    <text class="rw-name is-{{ m.kind }}" x="{{ m.x }}%" y="26" text-anchor="{{ anchor(m.x) }}">{{ m.label }}</text>
+    {% if (m.x - runway.now)|abs >= 6 or m.kind == 'registration' %}
+    <text class="rw-date is-{{ m.kind }}" x="{{ m.x }}%" y="108" text-anchor="{{ anchor(m.x) }}">{{ short(m) }}</text>
+    {% endif %}
+    {% endfor %}
+    <text class="rw-date is-now" x="{{ runway.now }}%" y="108" text-anchor="{{ anchor(runway.now) }}">Today</text>
+  </svg>
+  <ol class="runway-dates">
+    {% for m in runway.markers %}
+    {% set days = (m.date - now.date()).days %}
+    <li class="is-{{ m.kind }}">{{ m.label }}: <time datetime="{{ m.date.isoformat() }}">{{ m.date.strftime('%-d %b %Y') }}</time>{% if m.note %} ({{ m.note }}){% endif %}, {% if days > 0 %}in {{ days }} day{{ '' if days == 1 else 's' }}{% elif days == 0 %}today{% else %}passed{% endif %}</li>
+    {% endfor %}
+  </ol>
+  {% if countdown %}<p class="countdown">{{ countdown }}</p>{% endif %}
+  {% include "_pace.html" %}
+</section>

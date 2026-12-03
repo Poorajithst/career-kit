@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block content %}
+<div class="plan-grid">
+  <div>
+    <section class="panel" aria-labelledby="build-h">
+      <h2 id="build-h">Build a resume</h2>
+      <p class="muted">Builds the PDF and DOCX into out/ and checks pages, words and keywords. Nothing is sent anywhere.</p>
+      <ul class="variant-list" data-busy-group>
+      {% for v in variants %}
+        <li>
+          <span class="variant-name">{{ v }}</span>
+          <form method="post" action="{{ url_for('ui.resume_build') }}" data-busy="Building…" data-busy-status="Building {{ v }}. This can take a minute; the result appears below.">
+            {{ m.form_keys(url_for('ui.resumes')) }}
+            <input type="hidden" name="variant" value="{{ v }}">
+            <button type="submit" class="btn btn-quiet">Build<span class="sr-only"> {{ v }}</span></button>
+          </form>
+        </li>
+      {% endfor %}
+      </ul>
+      <p class="busy-status" data-busy-status-line hidden></p>
+    </section>
+
+    {% if result %}
+    <section class="panel result" id="build-result" aria-labelledby="result-h" tabindex="-1">
+      <h2 id="result-h">{{ variant }}</h2>
+      {% if result.ok %}
+      <dl class="stats">
+        <div><dt>Pages</dt><dd>{{ result.pages if result.pages is not none else 'unknown' }}</dd></div>
+        <div><dt>Words</dt><dd>{{ result.words if result.words is not none else 'unknown' }}</dd></div>
+        <div><dt>Missing keywords</dt><dd>{{ result.missing|join(', ') if result.missing else 'none' }}</dd></div>
+      </dl>
+      <p class="result-links">
+        {% if result.pdf %}<a class="btn" href="{{ url_for('ui.files', area='out', name=result.pdf) }}">PDF</a>{% endif %}
+        {% if result.docx %}<a class="btn btn-quiet" href="{{ url_for('ui.files', area='out', name=result.docx) }}">DOCX</a>{% endif %}
+      </p>
+      {% else %}
+      <p class="form-error" role="alert">Build failed: {{ result.output.splitlines()[0] if result.output else 'no output' }}</p>
+      {% if result.output.splitlines()|length > 1 %}<pre class="cmd"><code>{{ result.output }}</code></pre>{% endif %}
+      {% endif %}
+    </section>
+    {% endif %}
+  </div>
+
+  <section class="panel add-task" id="log-send" aria-labelledby="send-h">
+    <h2 id="send-h">Log the send</h2>
+    <p class="muted">After you submit an application yourself, record which file went with which posting.</p>
+    {% if postings and pdfs %}
+    <form method="post" action="{{ url_for('ui.log_send') }}" class="stack-form">
+      {{ m.form_keys(url_for('ui.resumes')) }}
+      <div class="field"><label for="ls-posting">Posting</label>
+        <select id="ls-posting" name="posting_id" required>
+          {% for p in postings %}<option value="{{ p.id }}"{% if p.id == chosen %} selected{% endif %}>{{ employers[p.employer_id] }}: {{ p.title }} ({{ p.status|label|lower }})</option>{% endfor %}
+        </select></div>
+      <div class="field"><label for="ls-file">Built PDF</label>
+        <select id="ls-file" name="file" required>{% for f in pdfs %}<option>{{ f }}</option>{% endfor %}</select></div>
+      <button type="submit" class="btn">Log the send</button>
+    </form>
+    {% elif not pdfs %}
+    <p class="empty">No built PDFs yet. Build a variant first.</p>
+    {% else %}
+    <p class="empty">No postings are waiting to be sent. Score a found posting as apply, or move one to ready.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

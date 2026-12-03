@@ -1,0 +1,39 @@
+{% set nd = a.next_date|days_until %}
+<article class="card{% if nd is not none and nd < 0 %} is-overdue{% endif %}" id="app-{{ a.id }}" aria-labelledby="app-{{ a.id }}-h">
+  <h3 id="app-{{ a.id }}-h" class="card-employer"><a href="{{ url_for('ui.employer', employer_id=a.employer_id) }}">{{ a.employer }}</a></h3>
+  <p class="card-title">{{ m.ext_link(a.url, a.title) }}</p>
+  <dl class="card-kv">
+    <dt>Next</dt><dd>{% if a.next_action or a.next_date %}{{ a.next_action or 'Follow up' }}{% if a.next_date %}, {{ m.when(nd, a.next_date) }}{% endif %}{% else %}<span class="muted">Not set</span>{% endif %}</dd>
+    <dt>Sponsor</dt><dd>{% if a.sponsor_confirmed %}<span class="yes">Confirmed</span>{% else %}<span class="muted">Not confirmed</span>{% endif %}</dd>
+    <dt>Applied</dt><dd>{{ a.applied|nice_date }}{% if a.referral_name %}, referred by {{ a.referral_name }}{% endif %}</dd>
+    {% if a.resume_file %}<dt>Resume</dt><dd>{{ a.resume_file }}{% if a.resume_sha256 %} <span class="muted">sha256 {{ a.resume_sha256[:12] }}</span>{% endif %}</dd>{% endif %}
+    {% if a.soc or a.wage_level %}<dt>Wage</dt><dd>{{ a.soc or '' }}{% if a.wage_level %} level {{ a.wage_level }}{% endif %}</dd>{% endif %}
+    {% if a.base_offer %}<dt>Offer</dt><dd>${{ '{:,}'.format(a.base_offer) }}{% if a.fee_payer %}, fees: {{ a.fee_payer }}{% endif %}</dd>{% endif %}
+  </dl>
+  {% include "_stage_form.html" %}
+  <details class="card-edit">
+    <summary>Edit details</summary>
+    <form method="post" action="{{ url_for('ui.edit_application', app_id=a.id) }}" class="stack-form">
+      {{ m.form_keys(url_for('ui.pipeline')) }}
+      <input type="hidden" name="stage" value="{{ a.stage }}">
+      <div class="check">
+        <input type="hidden" name="sponsor_confirmed" value="0">
+        <input type="checkbox" id="sp-{{ a.id }}" name="sponsor_confirmed" value="1"{% if a.sponsor_confirmed %} checked{% endif %}>
+        <label for="sp-{{ a.id }}">Sponsorship confirmed in writing</label>
+      </div>
+      <div class="field"><label for="na-{{ a.id }}">Next action</label><input id="na-{{ a.id }}" name="next_action" value="{{ a.next_action or '' }}" maxlength="500"></div>
+      <div class="field"><label for="nd-{{ a.id }}">Next date</label><input id="nd-{{ a.id }}" name="next_date" type="date" value="{{ a.next_date or '' }}"></div>
+      <div class="field-row">
+        <div class="field"><label for="soc-{{ a.id }}">SOC</label><input id="soc-{{ a.id }}" name="soc" value="{{ a.soc or '' }}" placeholder="{{ default_soc() }}" maxlength="10" pattern="\d{2}-\d{4}(\.\d{2})?" inputmode="numeric"></div>
+        <div class="field"><label for="wl-{{ a.id }}">Wage level</label>
+          <select id="wl-{{ a.id }}" name="wage_level"><option value="">Not set</option>{% for w in wage_levels %}<option value="{{ w }}"{% if a.wage_level == w %} selected{% endif %}>{{ w }}</option>{% endfor %}</select></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label for="bo-{{ a.id }}">Base offer ($)</label><input id="bo-{{ a.id }}" name="base_offer" type="number" min="0" step="1000" value="{{ a.base_offer or '' }}"></div>
+        <div class="field"><label for="fp-{{ a.id }}">Fee payer</label><input id="fp-{{ a.id }}" name="fee_payer" value="{{ a.fee_payer or '' }}" placeholder="Employer" maxlength="100"></div>
+      </div>
+      <div class="field"><label for="no-{{ a.id }}">Notes</label><textarea id="no-{{ a.id }}" name="notes" rows="3">{{ a.notes or '' }}</textarea></div>
+      <button type="submit" class="btn">Save details</button>
+    </form>
+  </details>
+</article>

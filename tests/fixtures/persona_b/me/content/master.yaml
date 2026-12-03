@@ -1,0 +1,15 @@
+# Synthetic persona B for tests. Not a real person.
+meta: {file_stem: Riley_Sample_Resume, as_of: 2031-05-01}
+header: {name: Riley Sample, headline: Registered Nurse, contact: [riley@example.org], impact: []}
+summary: Registered nurse in inpatient care.
+skills: [{label: Clinical, detail: "Telemetry, patient education"}]
+experience:
+  - employer: Example Health
+    location: Centerville, OH
+    positions:
+      - title: Registered Nurse
+        dates: Jan 2029 – Present
+        groups: [{bullets: [{lead: Care, text: "Cared for 5 telemetry patients per shift."}]}]
+leadership: []
+certifications: []
+education: [{degree: "B.S. Nursing", school: Sample College, year: 2028}]

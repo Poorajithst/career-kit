@@ -9,7 +9,7 @@ from _root import ROOT  # noqa: E402
 class RepoHygieneTest(unittest.TestCase):
     def test_gitignore_covers_personal_files(self):
         lines = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
-        for pattern in ("me/", "*.db", "*.db-*", "*.pdf", "*.docx", ".api_token", ".autofill_token"):
+        for pattern in ("/me/", "*.db", "*.db-*", "*.pdf", "*.docx", ".api_token", ".autofill_token"):
             self.assertIn(pattern, lines)
 
 

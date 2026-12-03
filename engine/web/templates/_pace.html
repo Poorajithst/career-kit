@@ -1,0 +1,6 @@
+{# This week against the weekly targets. Before the pace starts the line is muted, with no saffron mark. #}
+{% if pace.starts %}
+<p class="pace is-waiting">This week: {{ pace.apps }}/{{ pace.targets.applications }} applications · {{ pace.outreach }}/{{ pace.targets.outreach }} outreach. Your pace starts {{ pace.starts.strftime('%-d %b') }} (in {{ pace.days_to_start }} day{{ '' if pace.days_to_start == 1 else 's' }}).</p>
+{% else %}
+<p class="pace">{% if pace.behind %}<span class="pace-mark" aria-hidden="true"></span>{% endif %}This week: {{ pace.apps }}/{{ pace.targets.applications }} applications · {{ pace.outreach }}/{{ pace.targets.outreach }} outreach</p>
+{% endif %}

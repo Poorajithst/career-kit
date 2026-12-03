@@ -1,0 +1,12 @@
+# Synthetic persona B for tests (cap-exempt route). Not a real person.
+owner: Riley Sample
+goal: "A cap-exempt hospital role with H-1B sponsorship by mid-2032."
+route: cap_exempt
+milestones:
+  - {label: "Applications open", date: 2031-06-02, kind: start, note: ""}
+  - {label: "Licensure review", date: 2031-09-01, kind: gate, note: "state board decision"}
+weekly_target: {applications: 3, outreach: 2}
+pace_start: 2031-06-02
+tracks:
+  - {id: 1, name: "Clinical nursing"}
+default_soc: "29-1141"

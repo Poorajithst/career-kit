@@ -1,0 +1,8 @@
+<form method="post" action="{{ url_for('ui.move_stage', app_id=a.id) }}" class="stage-form">
+  {{ m.form_keys(url_for('ui.pipeline')) }}
+  <label for="stage-{{ a.id }}" class="sr-only">Move {{ a.employer }}, {{ a.title }} to stage</label>
+  <select id="stage-{{ a.id }}" name="stage">
+    {% for s in stages %}<option value="{{ s }}"{% if s == a.stage %} selected{% endif %}>{{ s|label }}</option>{% endfor %}
+  </select>
+  <button type="submit" class="btn btn-quiet btn-s">Move</button>
+</form>

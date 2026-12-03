@@ -1,0 +1,18 @@
+/* Resumes and Sweep: build/sweep buttons, result panels, busy state. */
+.variant-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.variant-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--rule); }
+.variant-list li:first-child { border-top: 0; }
+.variant-name { font-weight: 500; overflow-wrap: anywhere; }
+.stats { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0 0 12px; }
+.stats dt { font-size: var(--fs-1); color: var(--muted); }
+.stats dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+.result-links { display: flex; gap: 8px; }
+.result-links .btn { text-decoration: none; }
+.sweep-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.report { max-height: 28rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.result:target, .result:focus { outline: 2px solid var(--navy); outline-offset: 2px; }
+button[aria-busy="true"] { opacity: 0.7; cursor: progress; }
+@media (max-width: 720px) {
+  .variant-list li .btn, .sweep-actions .btn, .result-links .btn { min-height: 44px; }
+  .sweep-actions form, .sweep-actions .btn { flex: 1 1 100%; }
+}

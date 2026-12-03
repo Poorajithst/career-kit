@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block content %}
+<section class="panel" aria-labelledby="sweep-h">
+  <h2 id="sweep-h">Check the job feeds</h2>
+  <p class="muted">Reads the public career-site feeds on your source list and keeps relevant US postings. It can take a minute. Preview shows what would be added and writes nothing.</p>
+  <div class="sweep-actions" data-busy-group>
+    {% for key, text, busy, cls in (('preview', 'Preview sweep', 'Previewing…', 'btn-quiet'), ('add', 'Add new postings', 'Adding…', '')) %}
+    <form method="post" action="{{ url_for('ui.sweep_post') }}" data-busy="{{ busy }}" data-busy-status="{{ text }}: reading the job feeds. This can take a minute; the result appears below.">
+      {{ m.form_keys() }}
+      <input type="hidden" name="mode" value="{{ key }}">
+      <button type="submit" class="btn {{ cls }}">{{ text }}</button>
+    </form>
+    {% endfor %}
+  </div>
+  <p class="busy-status" data-busy-status-line hidden></p>
+</section>
+
+{% if result %}
+<section class="panel result" id="sweep-result" aria-labelledby="sr-h" tabindex="-1">
+  <h2 id="sr-h">{{ 'Preview sweep' if mode == 'preview' else 'Add new postings' }}</h2>
+  {% if not result.ok %}<p class="form-error" role="alert">Sweep failed: {{ result.report|join(' ') }}</p>
+  {% else %}
+  <pre class="cmd report"><code>{{ result.report|join('\n') }}</code></pre>
+  {% if mode == 'add' and result.added %}<p><a href="{{ url_for('ui.postings') }}">Open Postings</a> to score the new ones.</p>{% endif %}
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

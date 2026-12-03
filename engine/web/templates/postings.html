@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block content %}
+<form method="get" action="{{ url_for('ui.postings') }}" class="filters" aria-label="Filter postings">
+  <div class="field">
+    <label for="f-status">Status</label>
+    <select id="f-status" name="status">
+      <option value="">Any status</option>
+      {% for s in statuses %}<option value="{{ s }}"{% if f.status == s %} selected{% endif %}>{{ s|label }} ({{ counts[s] }})</option>{% endfor %}
+    </select>
+  </div>
+  <div class="field">
+    <label for="f-employer">Employer</label>
+    <select id="f-employer" name="employer_id">
+      <option value="">Any employer</option>
+      {% for e in employers %}<option value="{{ e.id }}"{% if f.employer_id == e.id|string %} selected{% endif %}>{{ e.name }} ({{ e.n }})</option>{% endfor %}
+    </select>
+  </div>
+  <div class="field">
+    <label for="f-fit">Fit</label>
+    <select id="f-fit" name="fit">
+      <option value="">Any fit</option>
+      <option value="none"{% if f.fit == 'none' %} selected{% endif %}>Not scored</option>
+      {% for n in (5, 4, 3, 2, 1) %}<option value="{{ n }}"{% if f.fit == n|string %} selected{% endif %}>{{ n }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="field">
+    <label for="f-sort">Sort</label>
+    <select id="f-sort" name="sort">
+      {% for key, text in sorts %}<option value="{{ key }}"{% if sort == key %} selected{% endif %}>{{ text }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="field">
+    <label for="f-age">Date</label>
+    <select id="f-age" name="age">
+      {% for key, text in ages %}<option value="{{ key }}"{% if f.age == key %} selected{% endif %}>{{ 'Any date' if not key else 'Within ' ~ text }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="field field-grow">
+    <label for="f-q">Search</label>
+    <input id="f-q" name="q" type="search" value="{{ f.q }}" placeholder="Title, location or employer">
+  </div>
+  <div class="filter-actions">
+    <button type="submit" class="btn">Filter</button>
+    {% if filtered or sort != 'fit' %}<a class="btn btn-quiet" href="{{ url_for('ui.postings') }}">Clear</a>{% endif %}
+  </div>
+</form>
+
+<form id="bulk" method="post" action="{{ url_for('ui.skip_postings') }}" class="bulkbar" data-confirm="Skip the selected postings with this reason?">
+  {{ m.form_keys() }}
+  <p class="bulk-count muted" data-bulk-count aria-live="polite">{{ rows|length }} posting{{ '' if rows|length == 1 else 's' }}{% if filtered %} match{% endif %}. Tick rows to skip several at once.</p>
+  <label for="bulk-reason" class="sr-only">Reason for skipping the selected postings</label>
+  <input id="bulk-reason" name="reason" type="text" placeholder="Reason (saved to each posting's notes)" maxlength="500" required>
+  <button type="submit" class="btn btn-quiet" data-bulk-submit>Skip with reason</button>
+</form>
+
+{% if rows %}
+<div class="guide-bar">{% include "_fit_guide.html" %}</div>
+<div class="table-wrap">
+  <table class="stack postings">
+    <caption class="sr-only">Postings, sorted by {{ dict(sorts)[sort]|lower }}</caption>
+    <thead>
+      <tr>
+        <th scope="col" class="cell-check"><input type="checkbox" data-select-all="ids" aria-label="Select every posting shown"></th>
+        <th scope="col" class="num">Fit</th>
+        <th scope="col">Posting</th>
+        <th scope="col">Employer</th>
+        <th scope="col">Posted</th>
+        <th scope="col">Status</th>
+        <th scope="col"><span class="sr-only">Actions</span></th>
+      </tr>
+    </thead>
+    {% for p in rows %}
+    {% if group_label and (loop.first or group_label(loop.previtem) != group_label(p)) %}
+    <tbody class="group-row"><tr><th scope="colgroup" colspan="7">{{ group_label(p) }}</th></tr></tbody>
+    {% endif %}
+    {% include "_posting_rows.html" %}
+    {% endfor %}
+  </table>
+</div>
+{% else %}
+<p class="empty panel">No postings match these filters. <a href="{{ url_for('ui.postings') }}">Show all postings</a>, or find new ones with <a href="{{ url_for('ui.sweep') }}">Preview sweep</a>.</p>
+{% endif %}
+{% endblock %}

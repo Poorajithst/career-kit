@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block content %}
+<nav class="tabs" aria-label="Filter by status">
+  <a href="{{ url_for('ui.evidence') }}"{% if not status %} aria-current="page"{% endif %}>All <span class="count">{{ total }}</span></a>
+  {% for s in statuses %}<a href="{{ url_for('ui.evidence', status=s) }}"{% if status == s %} aria-current="page"{% endif %}>{{ s|label }} <span class="count">{{ counts[s] }}</span></a>{% endfor %}
+</nav>
+{% if counts.pending %}<p class="pending-note">{{ counts.pending }} pending claim{{ '' if counts.pending == 1 else 's' }} block the resume until verified or marked candidate stated.</p>{% endif %}
+
+<div class="plan-grid">
+  <div>
+    {% if rows %}
+    <div class="table-wrap">
+      <table class="stack">
+        <caption class="sr-only">Claims ledger</caption>
+        <thead><tr><th scope="col">Claim</th><th scope="col">Source</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Change status</span></th></tr></thead>
+        <tbody>
+        {% for c in rows %}
+          <tr>
+            <td class="cell-main"><span class="task-title">{{ c.claim }}</span>{% if c.value %}<span class="sub">Value: {{ c.value }}</span>{% endif %}{% if c.used_in %}<span class="sub">Used in: {{ c.used_in }}</span>{% endif %}</td>
+            <td data-label="Source">{{ c.source }}{% if c.source_date %} <span class="muted">({{ c.source_date|nice_date }})</span>{% endif %}{% if c.verifier %}<span class="sub">Verified by {{ c.verifier }}</span>{% endif %}</td>
+            <td data-label="Status">{{ m.badge('claim', c.status) }}</td>
+            <td class="cell-actions">
+              <form method="post" action="{{ url_for('ui.claim_status', claim_id=c.id) }}" class="stage-form">
+                {{ m.form_keys() }}
+                <label class="sr-only" for="cs-{{ c.id }}">Status for {{ c.claim }}</label>
+                <select id="cs-{{ c.id }}" name="status">{% for s in statuses %}<option value="{{ s }}"{% if c.status == s %} selected{% endif %}>{{ s|label }}</option>{% endfor %}</select>
+                <button type="submit" class="btn btn-quiet btn-s">Save<span class="sr-only"> status: {{ c.claim }}</span></button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% elif total %}
+    <p class="empty panel">No claims with that status. Choose All to see the whole ledger.</p>
+    {% else %}
+    <p class="empty panel">No claims yet. Add the first number, title or date you use on a resume, with its source.</p>
+    {% endif %}
+  </div>
+
+  <section class="panel add-task" id="add-claim" aria-labelledby="add-h">
+    <h2 id="add-h">Add a claim</h2>
+    {% set d = draft('add-claim') if not error else {'form': 'add-claim', 'message': error, 'field': 'source'} %}
+    {% set v = form if error else (d.fields or {}) %}
+    {% if error %}<p class="form-error" id="add-claim-err" role="alert">{{ error }}</p>{% else %}{{ m.form_message(d) }}{% endif %}
+    <form method="post" action="{{ url_for('ui.add_claim') }}" class="stack-form">
+      {{ m.form_keys(form_id='add-claim') }}
+      <div class="field"><label for="a-claim">Claim</label><textarea id="a-claim" name="claim" rows="2" required maxlength="500" placeholder="The exact statement as it appears on the resume"{{ m.invalid(d, 'claim') }}>{{ v.claim or '' }}</textarea></div>
+      <div class="field"><label for="a-value">Value</label><input id="a-value" name="value" maxlength="200" value="{{ v.value or '' }}" placeholder="The number or date, if any"></div>
+      <div class="field"><label for="a-source">Source</label><input id="a-source" name="source" required maxlength="300" value="{{ v.source or '' }}" placeholder="Document, person or link that proves it"{{ m.invalid(d, 'source') }}></div>
+      <div class="field-row">
+        <div class="field"><label for="a-date">Source date</label><input id="a-date" name="source_date" type="date" min="1990-01-01" value="{{ v.source_date or '' }}"{{ m.invalid(d, 'source_date') }}></div>
+        <div class="field"><label for="a-status">Status</label>
+          <select id="a-status" name="status"{{ m.invalid(d, 'status') }}>{% for s in statuses %}<option value="{{ s }}"{% if (v.status or 'pending') == s %} selected{% endif %}>{{ s|label }}</option>{% endfor %}</select></div>
+      </div>
+      <button type="submit" class="btn">Add claim</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

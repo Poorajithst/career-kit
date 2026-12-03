@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block actions %}<a class="btn btn-quiet" href="{{ url_for('ui.employers') }}">All employers</a>{% endblock %}
+{% block content %}
+<div class="detail-grid">
+  <section class="panel" aria-labelledby="edit-h">
+    <h2 id="edit-h">Screening</h2>
+    <form method="post" action="{{ url_for('ui.edit_employer', employer_id=e.id) }}" class="stack-form">
+      {{ m.form_keys() }}
+      <div class="field-row">
+        <div class="field"><label for="e-verdict">Verdict</label>
+          <select id="e-verdict" name="verdict">{% for v in verdicts %}<option value="{{ v }}"{% if e.verdict == v %} selected{% endif %}>{{ v|label }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="e-priority">Priority</label>
+          <select id="e-priority" name="priority"><option value="">Not set</option>{% for p in priorities %}<option value="{{ p }}"{% if e.priority == p %} selected{% endif %}>{{ p }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="e-track">Track</label>
+          <select id="e-track" name="track"><option value="">Not set</option>{% for n, name in tracks.items() %}<option value="{{ n }}"{% if e.track == n %} selected{% endif %}>{{ n }}: {{ name }}</option>{% endfor %}</select></div>
+      </div>
+      <div class="field"><label for="e-restrictions">Restrictions</label>
+        <textarea id="e-restrictions" name="restrictions" rows="2" placeholder="Citizenship, clearance or no-sponsorship notes">{{ e.restrictions or '' }}</textarea></div>
+      <div class="field"><label for="e-notes">Notes</label>
+        <textarea id="e-notes" name="notes" rows="5">{{ e.notes or '' }}</textarea></div>
+      <button type="submit" class="btn">Save employer</button>
+    </form>
+  </section>
+
+  <section class="panel" aria-labelledby="facts-h">
+    <h2 id="facts-h">Facts</h2>
+    <dl class="kv">
+      <dt>Verdict</dt><dd>{{ m.badge('verdict', e.verdict) }}</dd>
+      <dt>Segment</dt><dd>{{ e.segment or '–' }}</dd>
+      <dt>H-1B filings</dt><dd>{{ e.h1b_count or '–' }}</dd>
+      <dt>Source</dt><dd>{% if is_safe_url(e.h1b_source) %}{{ m.ext_link(e.h1b_source, e.h1b_source) }}{% else %}{{ e.h1b_source or '–' }}{% endif %}</dd>
+      <dt>Likely SOC</dt><dd>{{ e.likely_soc or '–' }}</dd>
+      <dt>Updated</dt><dd>{{ e.updated|nice_date if e.updated else '–' }}</dd>
+    </dl>
+  </section>
+</div>
+
+<section class="panel" aria-labelledby="posts-h">
+  <div class="panel-head">
+    <h2 id="posts-h">Postings <span class="count">{{ postings|length }}</span></h2>
+    {% if postings %}<a href="{{ url_for('ui.postings', employer_id=e.id) }}">Score on the Postings page</a>{% endif %}
+  </div>
+  {% if postings %}
+  <div class="table-wrap">
+    <table class="stack">
+      <caption class="sr-only">Postings at {{ e.name }}</caption>
+      <thead><tr><th scope="col" class="num">Fit</th><th scope="col">Posting</th><th scope="col">Status</th><th scope="col">Found</th></tr></thead>
+      <tbody>
+      {% for p in postings %}
+        <tr>
+          <td class="num cell-fit">{{ m.fit(p.fit) }}</td>
+          <td class="cell-main"><a href="{{ url_for('ui.posting', posting_id=p.id) }}">{{ p.title }}</a><span class="sub">{{ p.location or '' }}</span><span class="chips">{{ m.gate_badge(p.gate) }} {{ m.wage_badge(p) }}</span></td>
+          <td data-label="Status">{{ m.badge('status', p.status) }}</td>
+          <td data-label="Found" class="nowrap">{{ p.found|nice_date }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="muted">No postings recorded for {{ e.name }}.</p>{% endif %}
+</section>
+
+<section class="panel" aria-labelledby="people-h">
+  <h2 id="people-h">Contacts <span class="count">{{ contacts|length }}</span></h2>
+  {% if contacts %}
+  <div class="table-wrap">
+    <table class="stack">
+      <caption class="sr-only">Contacts at {{ e.name }}</caption>
+      <thead><tr><th scope="col">Name</th><th scope="col">Relation</th><th scope="col">Status</th><th scope="col">Next follow-up</th></tr></thead>
+      <tbody>
+      {% for c in contacts %}
+        <tr>
+          <td class="cell-main"><a href="{{ url_for('ui.contact', contact_id=c.id) }}">{{ c.name }}</a>{% if c.channel %}<span class="sub">{{ c.channel }}</span>{% endif %}</td>
+          <td data-label="Relation">{{ c.relation|label }}</td>
+          <td data-label="Status">{{ m.badge('contact', c.status) }}</td>
+          <td data-label="Next follow-up">{{ m.when(c.next_date|days_until, c.next_date) if c.next_date else '' }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="muted">No contacts at {{ e.name }} yet. <a href="{{ url_for('ui.people') }}">Add one on the People page</a> and choose this employer.</p>{% endif %}
+</section>
+{% endblock %}

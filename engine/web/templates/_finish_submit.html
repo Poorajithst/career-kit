@@ -1,0 +1,18 @@
+{# Today: prefilled packets waiting for the user to finish the form and click Submit themselves. #}
+<section class="panel finish" aria-labelledby="finish-h">
+  <h2 id="finish-h">Finish and submit</h2>
+  {% if finish %}
+  <ul class="finish-list">
+    {% for pk in finish %}
+    <li>
+      <p class="finish-role"><a href="{{ url_for('ui.posting', posting_id=pk.posting_id) }}">{{ pk.employer }}: {{ pk.title }}</a></p>
+      <p class="inline-actions">{% if is_safe_url(pk.apply_url) %}<a href="{{ pk.apply_url }}" target="_blank" rel="noopener noreferrer">Open the form<span class="sr-only"> for {{ pk.employer }}, {{ pk.title }} (new tab)</span></a>{% endif %}
+        <span class="muted">Prefilled {{ pk.prefilled_at|local_date|nice_date }}</span></p>
+      <p class="small">Fill these yourself: {% if pk.last_run and pk.last_run.unmatched %}{{ pk.last_run.unmatched|map(attribute='label')|join(', ') }}{% else %}none{% endif %}</p>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty">Nothing waiting. Prefilled packets appear here.</p>
+  {% endif %}
+</section>

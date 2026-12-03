@@ -1,0 +1,53 @@
+/* Career Campaign design tokens. The seven named colours are fixed by career/webapp-design.md (light / dark):
+   paper, sheet, ink, navy (accent), saffron (deadlines, overdue and "this week" only), sponsor green, rule.
+   The rest are derived helpers for text, borders and tints. Fonts are local only; nothing is downloaded. */
+:root {
+  --paper: #F5F7FA;
+  --sheet: #FFFFFF;
+  --ink: #16212F;
+  --navy: #1F3A5F;
+  --saffron: #B7700A;
+  --green: #2E6A4C;
+  --rule: #D8DEE6;
+
+  --muted: #566273;
+  --rule-strong: #7A8798;   /* control borders: at least 3:1 on sheet, paper and navy-soft */
+  --saffron-text: #8F5800;  /* saffron for small text: 4.5:1 or more on sheet, paper and saffron-soft */
+  --navy-ink: #FFFFFF;
+  --navy-soft: #E8EEF6;
+  --navy-faint: #9FB1C8;
+  --green-soft: #E6F1EB;
+  --saffron-soft: #FBF1E2;
+  --danger: #A1281C;
+
+  --font: "Fira Sans", system-ui, sans-serif;
+  --font-cond: "Fira Sans Condensed", "Fira Sans", system-ui, sans-serif;
+  --mono: ui-monospace, "Fira Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace;
+  --fs-1: 12.5px;
+  --fs-2: 14px;
+  --fs-3: 15.5px;
+  --fs-4: 19px;
+  --fs-5: 26px;
+
+  --radius-panel: 6px;
+  --radius-control: 4px;
+  --rail-w: 200px;
+  --tap: 44px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0F141B; --sheet: #161D26; --ink: #E4E9EF; --navy: #9BBCE6; --saffron: #E9A845; --green: #7CC79A;
+    --rule: #2A3340;
+    --muted: #96A3B3; --rule-strong: #68768A; --saffron-text: #E9A845; --navy-ink: #0F141B; --navy-soft: #1C2A3B; --navy-faint: #4A607C;
+    --green-soft: #15261D; --saffron-soft: #2B2112; --danger: #F08A7E;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0F141B; --sheet: #161D26; --ink: #E4E9EF; --navy: #9BBCE6; --saffron: #E9A845; --green: #7CC79A;
+  --rule: #2A3340;
+  --muted: #96A3B3; --rule-strong: #68768A; --saffron-text: #E9A845; --navy-ink: #0F141B; --navy-soft: #1C2A3B; --navy-faint: #4A607C;
+  --green-soft: #15261D; --saffron-soft: #2B2112; --danger: #F08A7E;
+  color-scheme: dark;
+}

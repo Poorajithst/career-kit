@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block page_head %}
+<header class="hello">
+  <div class="sr-only"><h1>Today</h1></div>
+  <div class="hello-line">
+    <p class="greeting">{{ hello }}, {{ owner }}.</p>
+    <p class="hello-date"><time datetime="{{ now.date().isoformat() }}">{{ now.strftime('%a %-d %b') }}</time></p>
+  </div>
+  <p class="goal">{{ goal }}</p>
+</header>
+{% endblock %}
+{% block content %}
+{% include "_runway.html" %}
+
+{% include "_finish_submit.html" %}
+
+<div class="today-grid">
+  {% include "_tonight.html" %}
+
+  <div class="today-side">
+    <section class="panel" aria-labelledby="pipe-h">
+      <div class="panel-head">
+        <h2 id="pipe-h">Pipeline</h2>
+        <a href="{{ url_for('ui.pipeline') }}">Open board</a>
+      </div>
+      <dl class="stage-line">
+        {% for s in open_stages %}
+        <div class="{{ 'is-zero' if not pipe.applications[s] }}"><dt>{{ s|label }}</dt><dd>{{ pipe.applications[s] }}</dd></div>
+        {% endfor %}
+      </dl>
+      <p class="muted small">{{ pipe.open_applications }} open.
+        Closed: {% for s in closed_stages %}{{ s|label|lower }} {{ pipe.applications[s] }}{{ ', ' if not loop.last else '.' }}{% endfor %}</p>
+    </section>
+
+    {% if lottery_route() %}
+    <section class="panel" aria-labelledby="weight-h">
+      <h2 id="weight-h">Lottery weight</h2>
+      <table class="weight">
+        <caption class="sr-only">Lottery entries for each wage level</caption>
+        <thead><tr><th scope="col">Wage level</th><th scope="col" class="num">Entries</th></tr></thead>
+        <tbody>
+        {% for level, n in entries.items() %}
+          <tr{% if n >= 3 %} class="is-goal"{% endif %}><td>Level {{ level }}</td>
+            <td class="num"><span class="pips" aria-hidden="true">{% for i in range(4) %}<i class="{{ 'on' if i < n }}"></i>{% endfor %}</span>{{ n }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <p class="muted small">Weighted selection: a Level IV registration is entered four times, Level I once.</p>
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

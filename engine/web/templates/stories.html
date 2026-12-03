@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block content %}
+<div class="plan-grid">
+  <div>
+    {% if rows %}
+    <div class="table-wrap">
+      <table class="stack">
+        <caption class="sr-only">Stories, least ready first</caption>
+        <thead><tr><th scope="col">Story</th><th scope="col">Status</th><th scope="col">STAR filled</th><th scope="col">Competencies</th><th scope="col">Gaps</th></tr></thead>
+        <tbody>
+        {% for s in rows %}
+          <tr>
+            <td class="cell-main"><a href="{{ url_for('ui.story', story_id=s.id) }}" class="task-title">{{ s.title }}</a></td>
+            <td data-label="Status">{{ m.badge('story', s.status) }}</td>
+            <td data-label="STAR filled">{{ s.filled }} of 4</td>
+            <td data-label="Competencies">{{ s.competencies or '' }}</td>
+            <td data-label="Gaps">{{ s.gaps or '' }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="empty panel">No stories yet. Name the first one with the form, then fill in its Situation, Task, Action and Result.</p>
+    {% endif %}
+  </div>
+  <section class="panel add-task" aria-labelledby="add-h">
+    <h2 id="add-h">Add a story</h2>
+    <form method="post" action="{{ url_for('ui.add_story') }}" class="stack-form">
+      {{ m.form_keys() }}
+      <div class="field"><label for="s-title">Title</label><input id="s-title" name="title" required maxlength="200" placeholder="A few words that name the moment"></div>
+      <button type="submit" class="btn">Add story</button>
+    </form>
+  </section>
+</div>
+{% endblock %}
