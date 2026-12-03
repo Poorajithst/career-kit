@@ -38,6 +38,9 @@ wage checks, tailoring, sending and logging, messages, interviews, offers and th
 
 Never ask for, store or repeat a password.
 
+Never read, open or print `me/.autofill_token` or `me/.api_token`. The user copies the token with
+`python3 engine/ct.py autofill-token --show` in their own terminal.
+
 ## Where things live
 
 - Everything personal stays in `me/` (or the folder `KIT_HOME` points to): settings, profile, resume source, pack,

@@ -294,7 +294,8 @@ wait for them to say it is done.
    `python3 engine/ct.py autofill-token --show` in their own terminal window (not through Claude, not with `!`),
    copy the token, and in Mira open Settings, then Tracker, paste it, press Save token, then Test connection. Never
    ask for the token in the chat. If they share it anyway, tell them to run `python3 engine/ct.py autofill-token
-   --rotate` and repeat this step with the new token.
+   --rotate` and repeat this step with the new token. Never read, open or print `me/.autofill_token` or
+   `me/.api_token` yourself.
 5. Run `python3 engine/ct.py mira check` until the `connected` row is ok; on any `MISSING` row give its `fix:`
    text. When it is ok, report success with the connection time it shows.
 

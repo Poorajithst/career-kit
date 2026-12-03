@@ -3,6 +3,7 @@ section is covered, they name only real commands, engine files and setup_write.p
 field value, and they keep the password rule."""
 import contextlib
 import io
+import json
 import re
 import sys
 import unittest
@@ -246,6 +247,16 @@ class SetupCommandTest(unittest.TestCase):
         tail = flat(text.split("## Not in this version yet", 1)[1])
         self.assertNotIn("extension", tail)
         self.assertIn("automation", tail)
+
+    def test_token_files_are_never_read(self):
+        """Claude never reads the token files; the user copies the token in their own terminal."""
+        rule = "Never read, open or print `me/.autofill_token` or `me/.api_token`"
+        self.assertIn(rule, flat(read(CLAUDE)))
+        self.assertIn(rule, flat(section(read(SETUP), "### mira", "## 5. First build")))
+        settings = json.loads((paths.ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
+        deny = settings["permissions"]["deny"]
+        for name in (".autofill_token", ".api_token"):
+            self.assertIn(f"Read(./me/{name})", deny)
 
     def test_mira_in_claude_md_readme_and_campaign(self):
         self.assertIn("ct.py mira check", read(CLAUDE).split("## Commands", 1)[1])
