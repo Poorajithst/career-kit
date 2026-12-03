@@ -96,6 +96,11 @@ class SkillTest(unittest.TestCase):
                        "human pace", "hash", "Easy Apply"):
             self.assertIn(phrase, text)
 
+    def test_jd_intake_flags_acwia_wages_for_cap_subject_postings(self):
+        text = " ".join(read(SKILL / "references" / "jd-intake.md").split())
+        self.assertIn("If `pack show` says ACWIA", text)
+        self.assertIn("lower bound of the required level", text)
+
     def test_pack_show(self):
         out = ct.main(["pack", "show", str(FIXTURES / "persona_b" / "me" / "pack.yaml")])
         for section in ("Vocabulary", "Credentials", "Sites", "Visa notes", "Packet documents", "Wage source"):

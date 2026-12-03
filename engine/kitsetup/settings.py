@@ -50,10 +50,13 @@ def milestones_for(start: dt.date, route: str, cap_counted: bool, authorization_
     return sorted(items, key=lambda m: m["date"]), warnings
 
 
-def default_goal(route: str, registration: dt.date | None, sector: str) -> str:
+def default_goal(route: str, registration: dt.date | None, sector: str, cap_counted: bool = False) -> str:
     year = f" in {registration.year}" if registration else ""
     if route == "cap_exempt":
         return f"An H-1B with a cap-exempt {sector} employer."
+    if cap_counted:
+        return (f"An H-1B petition from a new sponsoring {sector} employer, without the registration (already "
+                f"counted against the cap; confirm with an immigration attorney).")
     if route == "both":
         return f"H-1B registration{year}, or a cap-exempt {sector} employer."
     return f"H-1B registration{year} with a sponsoring {sector} employer."
@@ -98,7 +101,7 @@ def stage_visa(section: dict, st: Staged, problems: list[str]) -> None:
     if len(problems) > n:
         return
     items, warnings = milestones_for(start, route, cap_counted, end, status.strip())
-    st.update_yaml(SETTINGS, {"route": route, "milestones": items})
+    st.update_yaml(SETTINGS, {"route": route, "cap_counted": cap_counted, "milestones": items})
     st.warnings.extend(warnings)
 
 
@@ -186,7 +189,8 @@ def stage_targets(section: dict, st: Staged, problems: list[str]) -> None:
     registration = next((m["date"] for m in milestones if m.get("kind") == "registration"), None)
     route = settings.get("route")
     if not goal:
-        goal = default_goal(route if route in person.ROUTES else "cap_subject", registration, sector)
+        goal = default_goal(route if route in person.ROUTES else "cap_subject", registration, sector,
+                            settings.get("cap_counted") is True)
     st.update_yaml(SETTINGS, {
         "tracks": tracks, "weekly_target": weekly, "pace_start": start or dt.date.today(), "goal": goal.strip(),
         "search": {"sector": sector, "locations": list(locations), "remote": remote, "pay_floor": pay_floor}})

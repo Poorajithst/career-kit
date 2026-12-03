@@ -125,10 +125,11 @@ def _person_or_none():
 
 
 def lottery_route() -> bool:
-    """True when the user registers in the H-1B lottery (route cap_subject or both): only then do wage-level
-    lottery entries mean anything. Cap-exempt employers are not in the lottery."""
+    """True when the user registers in the H-1B lottery (route cap_subject or both, not yet counted against the
+    cap): only then do wage-level lottery entries mean anything. Cap-exempt employers are not in the lottery, and a
+    user already counted against the cap skips it."""
     p = _person_or_none()
-    return bool(p) and p.route in ("cap_subject", "both")
+    return bool(p) and p.route in ("cap_subject", "both") and not p.cap_counted
 
 
 def default_soc() -> str:

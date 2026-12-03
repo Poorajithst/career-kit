@@ -45,6 +45,16 @@ class PersonWebTest(unittest.TestCase):
         self.assertIn("Jordan Example", html)
         self.assertIn("H-1B registration in 2031", html)
 
+    def test_lottery_lens_hidden_once_counted_against_the_cap(self):
+        path = self.home / "settings.yaml"
+        path.write_text(path.read_text(encoding="utf-8").replace("route: cap_subject", "route: both"),
+                        encoding="utf-8")
+        self.assertIn("Lottery weight", self.get("/overview"))
+        path.write_text(path.read_text(encoding="utf-8") + "cap_counted: true\n", encoding="utf-8")
+        html = self.get("/overview")
+        self.assertNotIn("Lottery weight", html)
+        self.assertNotIn("lottery entries", html)
+
     def test_settings_shows_targets_from_settings(self):
         html = self.get("/settings")
         self.assertIn("Jordan Example", html)

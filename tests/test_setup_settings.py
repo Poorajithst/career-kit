@@ -78,6 +78,15 @@ class MilestonesTest(unittest.TestCase):
         self.assertEqual(settings.default_goal("both", None, "research"),
                          "H-1B registration, or a cap-exempt research employer.")
 
+    def test_default_goal_cap_counted_skips_the_registration(self):
+        counted = ("An H-1B petition from a new sponsoring {} employer, without the registration (already counted "
+                   "against the cap; confirm with an immigration attorney).")
+        for route in ("cap_subject", "both"):
+            self.assertEqual(settings.default_goal(route, None, "research", cap_counted=True),
+                             counted.format("research"))
+        self.assertEqual(settings.default_goal("cap_exempt", None, "academia", cap_counted=True),
+                         "An H-1B with a cap-exempt academia employer.")
+
 
 class SetupSettingsTest(unittest.TestCase):
     def setUp(self):
@@ -155,6 +164,22 @@ class SetupSettingsTest(unittest.TestCase):
             self.assertEqual(after[key], before[key])
         backups = list((self.home / "setup" / "backups").glob("settings.yaml-*"))
         self.assertEqual(len(backups), 1)
+
+    def test_cap_counted_written_and_goal_without_lottery(self):
+        v = {**fixture_answers("corporate")["visa"], "cap_counted": True, "route": "both"}
+        answers = self.full_run(visa=v)
+        data = load(self.home / "settings.yaml")
+        self.assertIs(data["cap_counted"], True)
+        self.assertEqual(data["goal"], "An H-1B petition from a new sponsoring corporate employer, without the "
+                                       "registration (already counted against the cap; confirm with an immigration "
+                                       "attorney).")
+        self.assertNotIn("registration", [m["kind"] for m in data["milestones"]])
+        data = load(answers)
+        data["visa"]["cap_counted"] = False
+        answers.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
+        code, out = run(answers, "--section", "visa")
+        self.assertEqual(code, 0, out)
+        self.assertIs(load(self.home / "settings.yaml")["cap_counted"], False)
 
     def test_visa_problems(self):
         v = {"status": "", "authorization_end": "next May", "cap_counted": "no", "route": "lottery"}

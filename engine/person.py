@@ -61,6 +61,7 @@ class Person:
     default_soc: str
     outbound: Literal["ask", "resume_only"] = "ask"
     search: Search | None = None
+    cap_counted: bool = False  # already counted against the H-1B cap: a new employer files without the lottery
 
 
 def _date(value, where: str) -> dt.date:
@@ -131,6 +132,9 @@ def _parse(raw: dict) -> Person:
     outbound = raw.get("outbound", "ask")
     if outbound not in OUTBOUND:
         raise ValueError(f"outbound must be one of {', '.join(OUTBOUND)}, got {outbound!r}")
+    cap_counted = raw.get("cap_counted", False)
+    if not isinstance(cap_counted, bool):
+        raise ValueError(f"cap_counted must be true or false, got {cap_counted!r}")
     return Person(
         owner=str(raw["owner"]),
         goal=str(raw["goal"]),
@@ -142,4 +146,5 @@ def _parse(raw: dict) -> Person:
         default_soc=str(raw["default_soc"]),
         outbound=outbound,
         search=_search(raw.get("search")),
+        cap_counted=cap_counted,
     )

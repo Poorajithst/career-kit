@@ -8,7 +8,8 @@
   python3 engine/ct.py due --days 7                  overdue and upcoming tasks, follow-ups
   python3 engine/ct.py sent 4 out/pdf/<resume>.pdf   log a send: creates the application row with the file hash
   python3 engine/ct.py report                        write me/dashboard.md and dashboard.html
-  python3 engine/ct.py wage 15-2051 Seattle          H-1B wage levels I-IV for a SOC code and area name
+  python3 engine/ct.py wage <SOC> <area>             H-1B wage levels I-IV for a SOC code and area name, after
+                                                      a first line naming the pack's wage source (ALC or ACWIA)
   python3 engine/ct.py wages-load [FOLDER]           load OFLC wages for the pack's job codes (default me/data/oflc)
   python3 engine/ct.py sql "SELECT ..."              read-only query
   python3 engine/ct.py log [--days N]                activity log by local day (default 7, max 90)
@@ -165,8 +166,16 @@ def sent(posting_id, resume_path):
 
 @cli_errors
 def wage(soc, area_text):
+    """The wage rows, after a `source: ...` line naming the pack's wage file (left out when no pack loads), so a
+    cap-subject check can see when the levels are ACWIA ones."""
     rows = REPO.wage(soc, area_text)
-    return rows_to_text([{k: r[k] for k in ("area_name", "soc", "level1", "level2", "level3", "level4")} for r in rows])
+    table = rows_to_text([{k: r[k] for k in ("area_name", "soc", "level1", "level2", "level3", "level4")}
+                          for r in rows])
+    try:
+        source = pack_mod.load().wage_source
+    except (pack_mod.MissingPack, pack_mod.PackError):
+        return table
+    return f"source: {_wage_source_label(source)}\n{table}"
 
 
 @cli_errors
