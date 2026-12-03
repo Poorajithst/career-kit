@@ -122,7 +122,8 @@ class StatusTest(unittest.TestCase):
             self.assertEqual(rows[name].state, "missing", name)
             self.assertIn("/setup", rows[name].detail)
         self.assertEqual(rows["links"].state, "optional")
-        self.assertEqual(rows["data"].state, "optional")
+        self.assertEqual(rows["data"].state, "missing")
+        self.assertIn("python3 engine/ct.py data check", rows["data"].detail)
 
         forms = {"standard": {"workAuthorization": True, "sponsorshipNeeded": True, "visaType": "OPT",
                               "willingToRelocate": True}, "custom": [], "approved": True, "outbound": "ask"}

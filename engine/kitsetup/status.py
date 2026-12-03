@@ -42,6 +42,19 @@ def _pack_row(home: Path) -> Row:
     return Row("pack", "done", "pack.yaml valid")
 
 
+def _data_row(home: Path) -> Row:
+    import datacheck
+    try:
+        pk = pack.load(home / "pack.yaml", paths.sectors_dir())
+    except (pack.MissingPack, pack.PackError):
+        pk = None
+    rows = datacheck.check(home, pk)
+    bad = [r.name for r in rows if not r.ok]
+    if bad:
+        return Row("data", "missing", f"{', '.join(bad)} missing: run: python3 engine/ct.py data check")
+    return Row("data", "done", "DOL files in place and loaded")
+
+
 def status(home: Path) -> list[Row]:
     home = Path(home)
     profile, settings = _yaml(home / "profile.yaml"), _yaml(home / "settings.yaml")
@@ -54,7 +67,7 @@ def status(home: Path) -> list[Row]:
         _row("targets", bool(settings.get("tracks") and settings.get("pace_start")), "tracks and pace set"),
         _pack_row(home),
         _row("forms", bool(profile.get("standard")) and profile.get("approved") is True, "profile approved"),
-        Row("data", "optional", "run: python3 engine/ct.py data check"),
+        _data_row(home),
         _row("tracker", (home / "tracker.db").is_file(), "tracker.db"),
     ]
 
@@ -64,4 +77,5 @@ def render(rows: list[Row]) -> list[str]:
 
 
 def ok(rows: list[Row]) -> bool:
-    return not any(r.state == "missing" for r in rows)
+    """Setup is complete when no required section is missing; the DOL data row is shown but does not count."""
+    return not any(r.state == "missing" for r in rows if r.section != "data")

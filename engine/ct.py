@@ -21,6 +21,8 @@
   python3 engine/ct.py pack check [PATH]             check me/pack.yaml (or PATH) and show what it says
   python3 engine/ct.py autofill-token [--rotate]      scoped token for the autofill extension (me/.autofill_token)
   python3 engine/ct.py doctor                        check Python, packages, Chrome or Edge, and poppler
+  python3 engine/ct.py data check                    are the downloaded DOL files in me/data/ and loaded?
+  python3 engine/ct.py resume-text FILE              print a PDF, DOCX or text resume as text
 
 Database path: $CT_DB, else me/tracker.db next to this file. Packet, JD and built-resume folders:
 $CT_PACKETS_DIR, $CT_JD_DIR, $CT_OUT_DIR, else packets, jd and out/. Autofill token and profile:
@@ -419,6 +421,35 @@ def doctor():
     return text
 
 
+def data_check():
+    """`ct.py data check`: one line per DOL data item; exit 1 with the lines when any is missing. Needs no database."""
+    import datacheck
+    import deps
+    home = paths.home()
+    try:
+        pk = pack_mod.load(home / "pack.yaml", paths.sectors_dir())
+    except (pack_mod.MissingPack, pack_mod.PackError):
+        pk = None
+    rows = datacheck.check(home, pk)
+    text = deps.format_rows(rows)
+    if not all(r.ok for r in rows):
+        raise SystemExit(text)
+    return text
+
+
+def resume_text_cmd(rest):
+    """`ct.py resume-text FILE`: the resume as text, so any OS can read a DOCX or PDF."""
+    import resume_text
+    if len(rest) != 1:
+        raise SystemExit("usage: python3 engine/ct.py resume-text FILE")
+    try:
+        return resume_text.text_of(pathlib.Path(rest[0]))
+    except (ValueError, RuntimeError, OSError) as e:
+        raise SystemExit(str(e))
+    except Exception as e:  # unreadable DOCX and the like
+        raise SystemExit(f"{pathlib.Path(rest[0]).name}: could not read it ({e})")
+
+
 def main(argv):
     if not argv or argv[0] in ("-h", "--help"):
         return __doc__
@@ -433,6 +464,10 @@ def main(argv):
         return lint_file(rest)
     if cmd == "doctor":
         return doctor()
+    if cmd == "data" and rest[:1] == ["check"]:
+        return data_check()
+    if cmd == "resume-text":
+        return resume_text_cmd(rest)
     if not DB.exists():
         raise SystemExit(f"{DB} not found; run: python3 engine/ct.py init")
     if cmd == "add" and rest:
