@@ -709,6 +709,18 @@ class Repo(PacketsMixin):
         except sqlite3.IntegrityError as e:
             raise _integrity(e) from None
 
+    def record_extension_connected(self, fingerprint: str) -> bool:
+        """Log that the extension made its first authenticated call with the token named by `fingerprint`. One row
+        per fingerprint; returns whether this call inserted it."""
+        import mira
+        summary = f"{mira.CONNECTED_PREFIX} (token {fingerprint})"
+        with self.connect() as con:
+            if con.execute("SELECT 1 FROM events WHERE actor = 'extension' AND kind = 'note' AND summary = ?",
+                           (summary,)).fetchone():
+                return False
+            insert_event(con, "note", summary, actor="extension")
+        return True
+
     def events_by_day(self, days=7, *, today=None) -> list[tuple[str, list[dict]]]:
         """Events of the last `days` local days (1-90), grouped by local date, newest day and newest event first.
         Each row gains `employer`, `title` (from its posting, if any) and local `day` and `time` (HH:MM)."""
