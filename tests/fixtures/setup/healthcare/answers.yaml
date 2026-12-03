@@ -1,0 +1,77 @@
+# Synthetic persona for tests. Not a real person.
+answers_version: 1
+about:
+  owner: "Riley Sample"
+  resume_file: "Riley_Sample_Resume.pdf"
+  stated_on: 2031-05-01
+  content:
+    meta: {as_of: 2031-05-01}
+    header:
+      name: Riley Sample
+      headline: Registered Nurse
+      contact: [riley@example.com, "+1 555 555 0199", "Centerville, OH"]
+      impact: []
+    summary: Registered nurse in inpatient care.
+    skills:
+      - {label: Clinical, detail: "Telemetry, patient education"}
+    experience:
+      - employer: Example Health
+        location: Centerville, OH
+        positions:
+          - title: Registered Nurse
+            dates: Jan 2029 – Present
+            groups:
+              - bullets:
+                  - {lead: Care, text: "Cared for 5 telemetry patients per shift."}
+                  - {lead: Teaching, text: "Taught discharge routines to patients and their families."}
+    leadership: []
+    licenses: ["Registered Nurse, State of Example (synthetic)"]
+    certifications: []
+    education:
+      - {degree: "B.S. Nursing", school: Sample College, year: 2028}
+  facts:
+    - {claim: "Preceptor", value: "Precepts new nurses on the unit", status: candidate_stated}
+contact:
+  firstName: Riley
+  lastName: Sample
+  email: riley@example.com
+  phone: "+1 555 555 0199"
+  city: Centerville
+  state: OH
+  country: United States
+  workExperience:
+    - {company: Example Health, title: Registered Nurse, location: "Centerville, OH", startMonth: 1, startYear: 2029, current: true, description: "Inpatient care."}
+  education:
+    - {school: Sample College, degree: Bachelor of Science, fieldOfStudy: Nursing, gradYear: 2028}
+  languages:
+    - {language: English, proficiency: Native}
+links:
+  linkedin: https://www.linkedin.com/in/riley-sample
+  portfolio: https://riley.example.org
+  github: null
+  scholar: null
+  orcid: null
+  licenseLookup: https://licenses.example.org/lookup
+visa:
+  status: "H-1B (cap-exempt employer sought)"
+  authorization_end: 2033-05-31
+  cap_counted: false
+  route: cap_exempt
+  start: 2031-06-02
+targets:
+  sector: healthcare
+  tracks: ["Clinical nursing"]
+  locations: ["Centerville, OH"]
+  remote: false
+  pay_floor: null
+  weekly_target: {applications: 3, outreach: 2}
+  goal: "A cap-exempt hospital role with H-1B sponsorship."
+  sources: []
+pack:
+  file: pack.yaml
+  rare_ack: false
+forms:
+  standard: {workAuthorization: true, sponsorshipNeeded: true, visaType: H-1B, willingToRelocate: false}
+  custom: []
+  approved: true
+  outbound: ask

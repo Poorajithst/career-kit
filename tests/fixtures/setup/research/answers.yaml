@@ -1,0 +1,82 @@
+# Synthetic persona for tests. Not a real person.
+answers_version: 1
+about:
+  owner: "Quinn Demo"
+  resume_file: "Quinn_Demo_CV.pdf"
+  stated_on: 2031-03-01
+  content:
+    meta: {as_of: 2031-02-01}
+    header:
+      name: Quinn Demo
+      headline: Research Scientist
+      contact: [quinn@example.com, "+1 555 555 0123", "Sampleton, CA"]
+      impact: []
+    summary: Research scientist who designs and runs small laboratory studies.
+    research:
+      - {lead: "Assay design", text: "Designed a synthetic assay that cut run time from 6 hours to 2."}
+    publications:
+      - {text: "Demo Methods for Placeholder Assays. Journal of Example Science 8(2).", year: 2030}
+    grants:
+      - {text: "Example Science Fund Early Career Award (synthetic), $20,000.", year: 2030}
+    experience:
+      - employer: Example Research Institute
+        location: Sampleton, CA
+        positions:
+          - title: Research Scientist
+            dates: Feb 2030 – Present
+            groups:
+              - bullets:
+                  - {lead: Studies, text: "Ran 12 bench studies with documented protocols."}
+                  - {lead: Mentoring, text: "Trained 3 junior technicians on assay methods."}
+    education:
+      - {degree: "Ph.D. Biochemistry", school: Example Research Institute, year: 2029}
+    presentations:
+      - {text: "Small Assays, Clear Answers. Example Science Society annual meeting.", year: 2031}
+    skills:
+      - {label: Methods, detail: "Assay design, protocol writing, statistics"}
+  facts:
+    - {claim: "Lab safety officer", value: "Served as safety officer for one lab", status: candidate_stated}
+contact:
+  firstName: Quinn
+  lastName: Demo
+  email: quinn@example.com
+  phone: "+1 555 555 0123"
+  city: Sampleton
+  state: CA
+  country: United States
+  workExperience:
+    - {company: Example Research Institute, title: Research Scientist, location: "Sampleton, CA", startMonth: 2, startYear: 2030, current: true, description: "Laboratory studies."}
+  education:
+    - {school: Example Research Institute, degree: "Doctor of Philosophy", fieldOfStudy: Biochemistry, gradYear: 2029}
+  languages:
+    - {language: English, proficiency: Native}
+links:
+  linkedin: null
+  portfolio: null
+  github: null
+  scholar: https://scholar.example.org/quinn-demo
+  orcid: https://orcid.example.org/0000-0000-0000-0001
+  licenseLookup: null
+visa:
+  status: "F-1 STEM OPT"
+  authorization_end: 2033-02-28
+  cap_counted: false
+  route: both
+  start: 2031-03-01
+targets:
+  sector: research
+  tracks: ["Research scientist"]
+  locations: ["Sampleton, CA", "Remote"]
+  remote: true
+  pay_floor: null
+  weekly_target: {applications: 4, outreach: 3}
+  goal: null
+  sources: []
+pack:
+  file: pack.yaml
+  rare_ack: false
+forms:
+  standard: {workAuthorization: true, sponsorshipNeeded: true, visaType: OPT, willingToRelocate: true}
+  custom: []
+  approved: true
+  outbound: ask

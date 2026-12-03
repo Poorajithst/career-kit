@@ -1,0 +1,19 @@
+# Synthetic persona for tests. Not a real person.
+Riley Sample
+Registered Nurse
+riley@example.com | +1 555 555 0199 | Centerville, OH
+
+SUMMARY
+Registered nurse in inpatient care.
+
+EXPERIENCE
+Example Health, Centerville, OH
+Registered Nurse, Jan 2029 – Present
+- Care: Cared for 5 telemetry patients per shift.
+- Teaching: Taught discharge routines to patients and their families.
+
+EDUCATION
+B.S. Nursing, Sample College, 2028
+
+LICENSES
+Registered Nurse, State of Example (synthetic)

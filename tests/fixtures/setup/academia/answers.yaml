@@ -1,0 +1,70 @@
+# Synthetic persona for tests. Not a real person.
+answers_version: 1
+about:
+  owner: "Casey Placeholder"
+  resume_file: "Casey_Placeholder_CV.pdf"
+  stated_on: 2031-09-15
+  content:
+    meta: {as_of: 2031-09-01}
+    header:
+      name: Casey Placeholder
+      headline: Historian of Imaginary Trade Routes
+      contact: [casey@example.com, "+1 555 555 0111", "Example University, Example City"]
+      impact: []
+    education:
+      - {degree: "Ph.D. History", school: Example University, year: 2029}
+      - {degree: "B.A. History", school: Example University, year: 2023}
+    research:
+      - {lead: "Dissertation", text: "A study of fictional harbour ledgers in an invented century."}
+    publications:
+      - {text: "Placeholder Ledgers and Imaginary Ports. Journal of Example Studies 12(3).", year: 2030}
+      - "Notes on a Fictional Archive. Sample Review of History 4(1), 2031."
+    grants:
+      - {text: "Example Foundation Archive Fellowship (synthetic), $10,000.", year: 2029}
+    teaching:
+      - {lead: "Instructor of record", text: "Introduction to Imaginary History, Example University, two sections."}
+    presentations:
+      - {text: "Invented Routes, Real Questions. Example Historical Association annual meeting.", year: 2030}
+  facts:
+    - {claim: "Peer reviewer", value: "Reviews manuscripts for one journal", status: pending}
+contact:
+  firstName: Casey
+  lastName: Placeholder
+  email: casey@example.com
+  phone: "+1 555 555 0111"
+  city: Example City
+  state: NY
+  country: United States
+  education:
+    - {school: Example University, degree: "Doctor of Philosophy", fieldOfStudy: History, gradYear: 2029}
+  languages:
+    - {language: English, proficiency: Native}
+links:
+  linkedin: null
+  portfolio: https://casey.example.org
+  github: null
+  scholar: https://scholar.example.org/casey-placeholder
+  orcid: https://orcid.example.org/0000-0000-0000-0000
+  licenseLookup: null
+visa:
+  status: "F-1 OPT"
+  authorization_end: 2033-08-31
+  cap_counted: false
+  route: both
+  start: 2031-09-15
+targets:
+  sector: academia
+  tracks: ["Faculty positions"]
+  locations: ["Example City", "Remote"]
+  remote: false
+  pay_floor: null
+  weekly_target: {applications: 3, outreach: 3}
+  goal: null
+  sources: []
+pack:
+  file: pack.yaml
+forms:
+  standard: {workAuthorization: true, sponsorshipNeeded: true, visaType: OPT, willingToRelocate: true}
+  custom: []
+  approved: true
+  outbound: ask
