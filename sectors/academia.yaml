@@ -1,5 +1,26 @@
+# Academic roles. Faculty hiring is mostly cap-exempt, so levels are not a filter by default.
+# Feeds stay empty: no site read for this sector documents a public RSS feed.
 sector: academia
 label: Academia
 requires: []
-defaults: {}
-sources_cited: []
+defaults:
+  level_rule: {accept_levels: [I, II, III, IV], blank_level_floor: null}
+  resume:
+    format: cv
+    max_pages: null
+    sections: [education, research, publications, grants, teaching, presentations, service, skills]
+    required: [education, publications]
+    lints: [filler, first_person]
+  sources:
+    feeds: []
+    sites:
+      - {name: "Inside Higher Ed Careers", url: "https://careers.insidehighered.com/", note: "Higher-education job board: faculty by discipline, administrative and executive roles; free email job alerts."}
+      - {name: "The Chronicle of Higher Education Jobs", url: "https://jobs.chronicle.com/", note: "Higher-education job board: faculty, administrative, health sciences and research administration roles."}
+      - {name: "AcademicJobsOnline", url: "https://academicjobsonline.org/", note: "Application portal many departments use; postings are viewable without logging in. Apply inside each posting."}
+      - {name: "HERC Jobs", url: "https://www.hercjobs.org/", note: "Job board of the Higher Education Recruitment Consortium (member colleges, universities, hospitals, research labs); Academic/Faculty, Executive and Staff filters."}
+  packet_documents: [cover_letter, research_statement, teaching_statement]
+sources_cited:
+  - {fact: "Inside Higher Ed Careers covers faculty by discipline plus administrative and executive roles", url: "https://careers.insidehighered.com/", date: 2026-12-02}
+  - {fact: "The Chronicle Jobs covers faculty, administrative, health sciences and research administration roles", url: "https://jobs.chronicle.com/", date: 2026-12-02}
+  - {fact: "AcademicJobsOnline is an application portal whose postings are publicly viewable", url: "https://academicjobsonline.org/", date: 2026-12-02}
+  - {fact: "HERC Jobs is the Higher Education Recruitment Consortium board with Academic/Faculty, Executive and Staff categories", url: "https://www.hercjobs.org/", date: 2026-12-02}

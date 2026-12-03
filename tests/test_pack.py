@@ -55,16 +55,25 @@ class PackTest(unittest.TestCase):
         self.assertEqual(p.queries, ())
         self.assertEqual(p.area_aliases, {})
 
+    def bare_sectors(self):
+        """A sectors dir whose templates carry no requires or defaults, to test the engine's own fallbacks."""
+        d = self.tmp / "bare sectors"
+        d.mkdir()
+        for s in pack.SECTORS:
+            (d / f"{s}.yaml").write_text(f"sector: {s}\nlabel: {s}\nrequires: []\ndefaults: {{}}\nsources_cited: []\n",
+                                         encoding="utf-8")
+        return d
+
     def test_default_level_rule_when_absent(self):
         raw = raw_a()
         del raw["level_rule"]
-        p = pack.load(self.write(raw))
+        p = pack.load(self.write(raw), sectors_dir=self.bare_sectors())
         self.assertEqual(p.level_rule, pack.LevelRule(("I", "II", "III", "IV"), None))
 
     def test_absent_resume_is_neutral(self):
         raw = raw_a()
         del raw["resume"]
-        p = pack.load(self.write(raw))
+        p = pack.load(self.write(raw), sectors_dir=self.bare_sectors())
         self.assertEqual(p.resume, pack.ResumeRules("resume", None, (), (), {}, (), (), ()))
 
     def test_whole_word_terms(self):

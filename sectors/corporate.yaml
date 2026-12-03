@@ -1,5 +1,16 @@
+# Corporate roles. The pack must state its own level_rule (the wage-level lens depends on the field).
 sector: corporate
 label: Corporate
-requires: []
-defaults: {}
-sources_cited: []
+requires: [level_rule]
+defaults:
+  resume:
+    format: resume
+    max_pages: 2
+    sections: [summary, highlights, experience, graduate_experience, skills, leadership, education, certifications]
+    required: [experience, education]
+    lints: [filler, first_person]
+  sources:
+    feeds: [greenhouse, lever, ashby, workday, amazon]
+  packet_documents: [cover_letter]
+sources_cited:
+  - {fact: "Corporate defaults use the kit's built-in feed kinds; no outside site is cited for them", url: "https://example.org/soc", date: 2026-12-02}

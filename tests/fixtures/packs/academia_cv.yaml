@@ -1,0 +1,11 @@
+# Synthetic pack for tests. Not a real profession guide.
+pack_version: 1
+name: "Assistant professor of history"
+sector: academia
+occupations:
+  - {soc: "25-1125", title: "History Teachers, Postsecondary"}
+titles_include: ["assistant professor"]
+visa_notes:
+  h1b_fit: common
+sources_cited:
+  - {fact: "Occupation code for postsecondary history teachers", url: "https://example.org/soc", date: 2026-12-02}
