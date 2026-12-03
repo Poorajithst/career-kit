@@ -72,6 +72,19 @@ def pack() -> Path:
     return home() / "pack.yaml"
 
 
+def setup_dir() -> Path:
+    """Setup answers, drafts and backups."""
+    return home() / "setup"
+
+
+def answers() -> Path:
+    return setup_dir() / "answers.yaml"
+
+
+def backups() -> Path:
+    return setup_dir() / "backups"
+
+
 def sectors_dir() -> Path:
     return ROOT / "sectors"
 

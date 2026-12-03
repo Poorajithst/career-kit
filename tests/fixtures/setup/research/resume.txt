@@ -1,0 +1,31 @@
+# Synthetic persona for tests. Not a real person.
+Quinn Demo
+Research Scientist
+quinn@example.com | +1 555 555 0123 | Sampleton, CA
+
+SUMMARY
+Research scientist who designs and runs small laboratory studies.
+
+RESEARCH EXPERIENCE
+Assay design: Designed a synthetic assay that cut run time from 6 hours to 2.
+
+PUBLICATIONS
+Demo Methods for Placeholder Assays. Journal of Example Science 8(2). (2030)
+
+GRANTS AND FUNDING
+Example Science Fund Early Career Award (synthetic), $20,000. (2030)
+
+EXPERIENCE
+Example Research Institute, Sampleton, CA
+Research Scientist, Feb 2030 – Present
+- Studies: Ran 12 bench studies with documented protocols.
+- Mentoring: Trained 3 junior technicians on assay methods.
+
+EDUCATION
+Ph.D. Biochemistry, Example Research Institute, 2029
+
+PRESENTATIONS
+Small Assays, Clear Answers. Example Science Society annual meeting. (2031)
+
+SKILLS
+Methods: Assay design, protocol writing, statistics

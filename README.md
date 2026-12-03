@@ -7,11 +7,14 @@ The kit ships with no one's data in it. Everything about you is created on your 
 
 ## Requirements
 
-- Python 3.11 or newer, with `pyyaml`, `jinja2`, `flask`, `python-docx` and `markdown`
-  (`python3 -m pip install pyyaml jinja2 flask python-docx markdown`)
-- Google Chrome or Chromium (prints resumes to PDF)
-- poppler-utils (`pdfinfo`, `pdftotext`), used to check built resumes
+- Python 3.11 or newer, with `pyyaml`, `jinja2`, `flask`, `python-docx`, `markdown` and `openpyxl`
+  (`python3 -m pip install pyyaml jinja2 flask python-docx markdown openpyxl`)
+- Google Chrome, Chromium or Microsoft Edge (prints resumes to PDF)
+- poppler-utils (`pdfinfo`, `pdftotext`), used to read and check resumes
 - Claude Code
+
+Check them with `python3 engine/ct.py doctor`: it lists anything missing and how to install it on your system. The
+commands here write `python3`; on Windows type `py` instead.
 
 ## Get it
 
@@ -22,9 +25,28 @@ cd career-kit
 
 ## Set up
 
-Open Claude Code in this folder and run `/setup`. *(Coming in Plan 3: the setup interview.)*
-Setup asks for your resume, a few lines about you, your links, your visa route and dates, and the roles you want,
-and writes everything into `me/`.
+Open Claude Code in this folder and run `/setup` (Claude also offers it on its own while setup is not finished).
+Claude interviews you one question at a time, in this order:
+
+| Section | What it asks | What it writes in `me/` |
+|---|---|---|
+| about | Your resume (PDF or DOCX) and "tell me about yourself" | `content/master.yaml`, your claims ledger |
+| contact | Name, email, phone, city (taken from the resume; you confirm), and optionally work history, education and languages for forms | `profile.yaml` |
+| links | LinkedIn, portfolio, GitHub; Scholar and ORCID; a license lookup (all optional) | `profile.yaml` |
+| visa | Your status, work-authorization end date, H-1B history, and your route | `settings.yaml` route and dates |
+| targets | Sector, role tracks, locations, remote, pay floor, weekly targets, job feeds | `settings.yaml`, `sources.yaml` |
+| pack | Claude drafts your profession pack from public sources, each fact dated; you review it | `pack.yaml` |
+| data | You download the DOL files by hand; setup checks and loads them | `data/`, wage table, sponsor list |
+| forms | Work authorization, sponsorship, visa type, relocation, travel, what may leave `me/` | `profile.yaml`, `settings.yaml` |
+
+Then it builds your first resume, tailors one for a sample posting, previews the job sweep and starts the tracker.
+
+Claude never writes these files directly. It records your answers in `me/setup/answers.yaml` and runs
+`python3 engine/setup_write.py`, which checks every answer and writes all of it or none of it; a file it replaces
+is copied to `me/setup/backups/` first. Setup never asks for a password. To see what is done, run
+`python3 engine/setup_write.py --status`; to redo one section, run `/setup <section>` (for example `/setup pack`).
+
+Not in this version yet: installing the autofill extension and the automation choices.
 
 ## Where your data lives
 
@@ -60,11 +82,17 @@ by hand (the DOL site blocks scripts): `ALC_Export.csv` and `Geography.csv`. Put
 python3 engine/ct.py wages-load           # or: ct.py wages-load FOLDER
 ```
 
+The pack's `wage_source` picks the file: `alc` (the default) reads `ALC_Export.csv`; `acwia` reads `EDC_Export.csv`.
+ACWIA is the lower prevailing wage that institutions of higher education, their affiliated nonprofits and nonprofit or
+government research organizations may use. The academia and research templates default to it; a pack aimed at
+cap-subject employers should keep `alc`. `pack check` shows which source the pack uses.
+
 **Sponsor search.** Put the LCA disclosure `.xlsx` files from the DOL in `me/data/lca/`, then run
 `python3 engine/discover.py`. It writes `me/out/sponsor-discovery.md` and `.csv` with two lists: cap-subject employers
 (the lottery route; the pack's level rule applies) and cap-exempt employers (no level filter). If your route in
 `me/settings.yaml` is cap-exempt, only the cap-exempt list is shown. Cap-exempt is a likely signal: confirm with the
-employer before relying on it.
+employer before relying on it. A name that only says university or college is a weaker signal (`possibly:`): that
+employer is listed in both lists.
 
 **Job sweep.** The sweep reads the feeds in `me/sources.yaml`; the pack's title words decide what is kept. Its
 `min_relevance` now defaults to 0, so relevance words only rank postings. RSS and Atom feed fields are described in

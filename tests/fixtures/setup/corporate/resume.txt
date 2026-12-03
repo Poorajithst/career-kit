@@ -1,0 +1,20 @@
+# Synthetic persona for tests. Not a real person.
+Jordan Example
+Data Analyst
+jordan@example.com | +1 555 555 0100 | Springfield, IL
+
+SUMMARY
+Data analyst who turns operations data into weekly decisions.
+
+EXPERIENCE
+Acme Analytics, Springfield, IL
+Data Analyst, Jun 2027 – Present
+- Reporting: Built a weekly operations dashboard used by 40 managers.
+- Quality: Cut data-entry errors by 30% with validation checks.
+- Speed: Reduced month-end close reporting from 3 days to 1.
+
+SKILLS
+Tools: SQL, Python, Tableau
+
+EDUCATION
+M.S. Data Science, Example State University, 2027

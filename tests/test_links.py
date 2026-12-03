@@ -97,7 +97,7 @@ class ContractTest(unittest.TestCase):
 
     def test_persona_profile_has_github(self):
         data = yaml.safe_load(paths.profile().read_text(encoding="utf-8"))
-        self.assertEqual(data["github"], "https://github.com/jordan-example")
+        self.assertEqual(data["github"], "https://github.example.org/jordan-example")
         self.assertEqual(data["portfolio"], "https://jordan.example.com")
 
 

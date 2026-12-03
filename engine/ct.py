@@ -2,13 +2,14 @@
 """Career tracker CLI over a local SQLite file. Standard library only.
 
   python3 engine/ct.py init                          create the database (safe to re-run)
-  python3 engine/ct.py add employers name="Amazon" verdict=SPONSORS track=1 priority=1
-  python3 engine/ct.py set applications 3 stage=loop next_date=2027-01-12
+  python3 engine/ct.py add employers name="<employer>" verdict=SPONSORS track=1 priority=1
+  python3 engine/ct.py set applications 3 stage=loop next_date=YYYY-MM-DD
   python3 engine/ct.py ls postings status=found      list rows, optional equality filters
   python3 engine/ct.py due --days 7                  overdue and upcoming tasks, follow-ups
   python3 engine/ct.py sent 4 out/pdf/<resume>.pdf   log a send: creates the application row with the file hash
   python3 engine/ct.py report                        write me/dashboard.md and dashboard.html
-  python3 engine/ct.py wage 15-2051 Seattle          H-1B wage levels I-IV for a SOC code and area name
+  python3 engine/ct.py wage <SOC> <area>             H-1B wage levels I-IV for a SOC code and area name, after
+                                                      a first line naming the pack's wage source (ALC or ACWIA)
   python3 engine/ct.py wages-load [FOLDER]           load OFLC wages for the pack's job codes (default me/data/oflc)
   python3 engine/ct.py sql "SELECT ..."              read-only query
   python3 engine/ct.py log [--days N]                activity log by local day (default 7, max 90)
@@ -19,7 +20,11 @@
   python3 engine/ct.py packet 36 show | submitted | abandon [--reason T]
   python3 engine/ct.py lint FILE                     run the pack's lints on a .txt or .pdf (rule:line: text per hit)
   python3 engine/ct.py pack check [PATH]             check me/pack.yaml (or PATH) and show what it says
+  python3 engine/ct.py pack show [PATH]              the pack's vocabulary, credentials, sites and visa notes
   python3 engine/ct.py autofill-token [--rotate]      scoped token for the autofill extension (me/.autofill_token)
+  python3 engine/ct.py doctor                        check Python, packages, Chrome or Edge, and poppler
+  python3 engine/ct.py data check                    are the downloaded DOL files in me/data/ and loaded?
+  python3 engine/ct.py resume-text FILE              print a PDF, DOCX or text resume as text
 
 Database path: $CT_DB, else me/tracker.db next to this file. Packet, JD and built-resume folders:
 $CT_PACKETS_DIR, $CT_JD_DIR, $CT_OUT_DIR, else packets, jd and out/. Autofill token and profile:
@@ -161,8 +166,16 @@ def sent(posting_id, resume_path):
 
 @cli_errors
 def wage(soc, area_text):
+    """The wage rows, after a `source: ...` line naming the pack's wage file (left out when no pack loads), so a
+    cap-subject check can see when the levels are ACWIA ones."""
     rows = REPO.wage(soc, area_text)
-    return rows_to_text([{k: r[k] for k in ("area_name", "soc", "level1", "level2", "level3", "level4")} for r in rows])
+    table = rows_to_text([{k: r[k] for k in ("area_name", "soc", "level1", "level2", "level3", "level4")}
+                          for r in rows])
+    try:
+        source = pack_mod.load().wage_source
+    except (pack_mod.MissingPack, pack_mod.PackError):
+        return table
+    return f"source: {_wage_source_label(source)}\n{table}"
 
 
 @cli_errors
@@ -334,19 +347,46 @@ def report():
     return msg
 
 
-def pack_check(rest):
+def _load_pack_or_exit(rest):
     path = pathlib.Path(rest[0]) if rest else paths.pack()
     try:
-        p = pack_mod.load(path)
+        return pack_mod.load(path)
     except (pack_mod.MissingPack, pack_mod.PackError) as e:
         raise SystemExit(str(e)) from None
+
+
+def pack_check(rest):
+    p = _load_pack_or_exit(rest)
     pages = p.resume.max_pages if p.resume.max_pages is not None else "no cap"
     lines = [f"Pack: {p.name} ({p.sector})", f"Job codes: {', '.join(p.socs)}",
-             f"Accepted levels: {', '.join(p.level_rule.accept_levels)}", f"Page cap: {pages}"]
+             f"Accepted levels: {', '.join(p.level_rule.accept_levels)}", f"Page cap: {pages}",
+             f"Wage source: {_wage_source_label(p.wage_source)}"]
     if p.visa_notes.h1b_fit == "rare":
         lines.append("WARNING: this profession is rarely sponsored for H-1B (visa_notes.h1b_fit: rare). "
                      "Read visa_notes before going further.")
     lines.append("OK")
+    return "\n".join(lines)
+
+
+def _items(values) -> list[str]:
+    return [f"  - {v}" for v in values] or ["  (none)"]
+
+
+def pack_show(rest):
+    """`ct.py pack show [PATH]`: the fields the career skill reads, as plain text sections."""
+    p = _load_pack_or_exit(rest)
+    vocab = [f"  {key}: {', '.join(map(str, v)) if isinstance(v, (list, tuple)) else v}"
+             for key, v in p.vocabulary.items()] or ["  (none)"]
+    creds = [f"  - {c['name']} ({'required' if c.get('required') else 'optional'})"
+             + (f": {c['note']}" if c.get("note") else "") for c in p.credentials] or ["  (none)"]
+    sites = [f"  - {s.name}: {s.url}" + (f" ({s.note})" if s.note else "") for s in p.sites] or ["  (none)"]
+    v = p.visa_notes
+    visa = [f"  H-1B fit: {v.h1b_fit}", f"  Specialty occupation: {v.specialty_occupation or '(not stated)'}",
+            f"  Cap-exempt: {v.cap_exempt or '(not stated)'}", "  Pitfalls:"]
+    visa += [f"    - {x}" for x in v.pitfalls] or ["    (none)"]
+    lines = [f"Pack: {p.name} ({p.sector})", "", "Vocabulary", *vocab, "", "Credentials", *creds, "", "Sites", *sites,
+             "", "Visa notes", *visa, "", "Packet documents", *_items(p.packet_documents), "",
+             "Wage source", f"  {_wage_source_label(p.wage_source)}"]
     return "\n".join(lines)
 
 
@@ -381,6 +421,11 @@ def lint_file(rest):
     raise SystemExit("\n".join(f"{h.rule}:{h.line_no}: {h.line}" for h in hits))
 
 
+def _wage_source_label(source: str) -> str:
+    import wages_load as loader
+    return f"{source.upper()} ({loader.SOURCE_FILES[source]})"
+
+
 @cli_errors
 def wages_load(rest):
     """`ct.py wages-load [FOLDER]`: read ALC_Export.csv and Geography.csv from FOLDER for the pack's job codes."""
@@ -389,16 +434,56 @@ def wages_load(rest):
         raise SystemExit("usage: ct.py wages-load [FOLDER]")
     folder = pathlib.Path(rest[0]) if rest else paths.data() / "oflc"
     try:
-        socs = pack_mod.load().socs
-        rows = loader.read_oflc(folder, socs)
+        pk = pack_mod.load()
+        socs = pk.socs
+        rows = loader.read_oflc(folder, socs, pk.wage_source)
     except (pack_mod.MissingPack, pack_mod.PackError, FileNotFoundError, ValueError) as e:
         raise SystemExit(str(e)) from None
     REPO.replace_wages(socs, rows)
-    lines = []
+    lines = [f"source: {_wage_source_label(pk.wage_source)}"]
     for soc in socs:
         n = sum(1 for r in rows if r[2] == soc[:7])
         lines.append(f"loaded {n} areas for SOC {soc[:7]}" if n else f"no rows for SOC {soc[:7]}: check the code")
     return "\n".join(lines)
+
+
+def doctor():
+    """`ct.py doctor`: one line per dependency; exit 1 with the lines when any is missing. Needs no database."""
+    import deps
+    rows = deps.check()
+    text = deps.format_rows(rows)
+    if not all(r.ok for r in rows):
+        raise SystemExit(text)
+    return text
+
+
+def data_check():
+    """`ct.py data check`: one line per DOL data item; exit 1 with the lines when any is missing. Needs no database."""
+    import datacheck
+    import deps
+    home = paths.home()
+    try:
+        pk = pack_mod.load(home / "pack.yaml", paths.sectors_dir())
+    except (pack_mod.MissingPack, pack_mod.PackError):
+        pk = None
+    rows = datacheck.check(home, pk)
+    text = deps.format_rows(rows)
+    if not all(r.ok for r in rows):
+        raise SystemExit(text)
+    return text
+
+
+def resume_text_cmd(rest):
+    """`ct.py resume-text FILE`: the resume as text, so any OS can read a DOCX or PDF."""
+    import resume_text
+    if len(rest) != 1:
+        raise SystemExit("usage: python3 engine/ct.py resume-text FILE")
+    try:
+        return resume_text.text_of(pathlib.Path(rest[0]))
+    except (ValueError, RuntimeError, OSError) as e:
+        raise SystemExit(str(e))
+    except Exception as e:  # unreadable DOCX and the like
+        raise SystemExit(f"{pathlib.Path(rest[0]).name}: could not read it ({e})")
 
 
 def main(argv):
@@ -411,8 +496,16 @@ def main(argv):
         return autofill_token(rest)
     if cmd == "pack" and rest[:1] == ["check"]:
         return pack_check(rest[1:])
+    if cmd == "pack" and rest[:1] == ["show"]:
+        return pack_show(rest[1:])
     if cmd == "lint":
         return lint_file(rest)
+    if cmd == "doctor":
+        return doctor()
+    if cmd == "data" and rest[:1] == ["check"]:
+        return data_check()
+    if cmd == "resume-text":
+        return resume_text_cmd(rest)
     if not DB.exists():
         raise SystemExit(f"{DB} not found; run: python3 engine/ct.py init")
     if cmd == "add" and rest:
@@ -442,5 +535,14 @@ def main(argv):
     raise SystemExit(__doc__)
 
 
+def _utf8_console() -> None:
+    """Print UTF-8 whatever the console's code page (a Windows pipe defaults to cp1252, which has no check mark,
+    arrow or "at least" sign)."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
+
+
 if __name__ == "__main__":
+    _utf8_console()
     print(main(sys.argv[1:]))

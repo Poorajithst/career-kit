@@ -59,6 +59,33 @@ class PersonTest(unittest.TestCase):
             person.load(path)
         self.assertIn("default_soc", str(ctx.exception))
 
+    def test_optional_outbound_and_search(self):
+        path = self.home / "settings.yaml"
+        p = person.load(path)
+        self.assertEqual((p.outbound, p.search), ("ask", None))
+        path.write_text(path.read_text() + "outbound: resume_only\nsearch:\n  sector: corporate\n"
+                        "  locations: [Springfield, IL]\n  remote: true\n  pay_floor: 85000\n")
+        p = person.load(path)
+        self.assertEqual(p.outbound, "resume_only")
+        self.assertEqual(p.search, person.Search("corporate", ("Springfield", "IL"), True, 85000))
+
+    def test_optional_cap_counted(self):
+        path = self.home / "settings.yaml"
+        self.assertIs(person.load(path).cap_counted, False)
+        path.write_text(path.read_text() + "cap_counted: true\n")
+        self.assertIs(person.load(path).cap_counted, True)
+        path.write_text(path.read_text().replace("cap_counted: true", "cap_counted: maybe"))
+        with self.assertRaises(person.SettingsError) as ctx:
+            person.load(path)
+        self.assertIn("cap_counted", str(ctx.exception))
+
+    def test_bad_outbound_named(self):
+        path = self.home / "settings.yaml"
+        path.write_text(path.read_text() + "outbound: always\n")
+        with self.assertRaises(person.SettingsError) as ctx:
+            person.load(path)
+        self.assertIn("outbound", str(ctx.exception))
+
 
 if __name__ == "__main__":
     unittest.main()

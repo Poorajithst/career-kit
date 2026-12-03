@@ -61,6 +61,56 @@ class ReadOflcTest(unittest.TestCase):
             self.assertIn(name, str(cm.exception))
 
 
+class AcwiaTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.folder = Path(self.tmp.name)
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_acwia_reads_edc(self):
+        (self.folder / "EDC_Export.csv").write_text(
+            "Area,SocCode,GeoLvl,Level1,Level2,Level3,Level4,Average\n10180,25-1125,MSA,20,25,30,35,28\n",
+            encoding="utf-8")
+        (self.folder / "Geography.csv").write_text(GEO, encoding="utf-8")
+        self.assertEqual(wages_load.read_oflc(self.folder, ["25-1125"], "acwia"),
+                         [("10180", "Abilene, TX", "25-1125", 41600, 52000, 62400, 72800)])
+
+    def test_acwia_needs_edc_file(self):
+        write(self.folder)
+        with self.assertRaises(FileNotFoundError) as cm:
+            wages_load.read_oflc(self.folder, ["25-1125"], "acwia")
+        self.assertIn("EDC_Export.csv", str(cm.exception))
+
+    def test_cli_uses_pack_source(self):
+        import shutil
+        home = self.folder / "home"
+        shutil.copytree(FIXTURES / "persona" / "me", home)
+        pk = home / "pack.yaml"
+        pk.write_text(pk.read_text(encoding="utf-8") + "wage_source: acwia\n", encoding="utf-8")
+        data = self.folder / "wages"
+        data.mkdir()
+        (data / "EDC_Export.csv").write_text(
+            "Area,SocCode,GeoLvl,Level1,Level2,Level3,Level4,Average\n10180,15-2051,MSA,20,25,30,35,28\n",
+            encoding="utf-8")
+        (data / "Geography.csv").write_text(GEO, encoding="utf-8")
+        old = {k: os.environ.get(k) for k in ("KIT_HOME", "CT_DB")}
+        os.environ.update(KIT_HOME=str(home), CT_DB=str(self.folder / "c.db"))
+        try:
+            import importlib
+            importlib.reload(ct).init()
+            out = ct.main(["wages-load", str(data)])
+            check = ct.main(["pack", "check"])
+        finally:
+            for k, v in old.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+        self.assertIn("source: ACWIA (EDC_Export.csv)", out)
+        self.assertIn("loaded 1 areas for SOC 15-2051", out)
+        self.assertIn("Wage source: ACWIA (EDC_Export.csv)", check)
+
+
 class ReplaceWagesTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

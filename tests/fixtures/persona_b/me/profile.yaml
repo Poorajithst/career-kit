@@ -8,7 +8,7 @@ phone: "+1 555 555 0199"
 city: Centerville
 state: OH
 country: United States
-linkedin: https://www.linkedin.com/in/riley-sample
+linkedin: https://linkedin.example.org/in/riley-sample
 portfolio: https://riley.example.org
 languages:
   - {language: English, proficiency: Native}

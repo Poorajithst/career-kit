@@ -60,10 +60,11 @@ def render_html(data, rules):
 
 
 def chrome_pdf(html_path, pdf_path):
-    chrome = shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("chromium-browser")
+    import deps
+    chrome = deps.find_chrome()
     if not chrome:
-        sys.exit("Chrome not found")
-    cmd = [chrome, "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
+        sys.exit("Chrome or Edge not found: run python3 engine/ct.py doctor")
+    cmd = [str(chrome), "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
            f"--print-to-pdf={pdf_path}", html_path.as_uri()]
     subprocess.run(cmd, check=True, capture_output=True)
 
@@ -283,6 +284,10 @@ def evaluate(text, pages, data, rules):
         problems.append(f"Pages: {pages} over the limit of {rules.max_pages}")
     if not contact_ok:
         problems.append("contact details are not extractable from the PDF text")
+    for e in data.get("experience") or []:
+        employer = e.get("employer") if isinstance(e, dict) else None
+        if employer and squash(str(employer)) not in flat:
+            problems.append(f"employer missing from the text: {employer}")
     return Report(pages=pages, page_limit=rules.max_pages, words=len(text.split()), contact_ok=contact_ok,
                   keywords=found, missing=[k for k, n in found.items() if n == 0],
                   hits=lint.run(text, rules.lints, rules.custom_lints), problems=problems)

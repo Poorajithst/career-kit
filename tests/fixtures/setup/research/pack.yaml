@@ -1,0 +1,12 @@
+# Synthetic persona for tests. Not a real person.
+# Synthetic persona pack for tests. Not a real profession guide.
+pack_version: 1
+name: "Research scientist"
+sector: research
+occupations:
+  - {soc: "19-1042", title: "Medical Scientists, Except Epidemiologists"}
+titles_include: ["research scientist", "staff scientist"]
+visa_notes:
+  h1b_fit: common
+sources_cited:
+  - {fact: "Occupation code for medical scientists", url: "https://example.org/soc", date: 2026-12-02}

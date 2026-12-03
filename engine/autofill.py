@@ -68,6 +68,9 @@ PROFILE_KEYS = {
     "portfolio": ("url", False),
     "github": ("url", False),     # added 29 Nov 2026 for the tracker's Links panel; the extension may ignore it
     "medium": ("url", False),     # same
+    "scholar": ("url", False),    # same
+    "orcid": ("url", False),      # same
+    "licenseLookup": ("url", False),  # same
     "phoneDeviceType": ("phoneDeviceType", False),
     "workExperience": ("work", False),
     "education": ("education", False),

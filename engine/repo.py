@@ -245,12 +245,15 @@ class Repo(PacketsMixin):
                 raise ValidationError(f"unknown track {clean['track']}: tracks come from settings.yaml (tracks); add it "
                                       f"there, then reload a page or run python3 engine/ct.py init")
 
-    def sync_tracks(self, tracks: dict[int, str]) -> None:
-        """Write the user's role tracks (id -> name, from settings.yaml) into the tracks table."""
-        with self.connect() as con:
-            for track_id, name in sorted(tracks.items()):
-                con.execute("INSERT INTO tracks (id, name) VALUES (?, ?) "
-                            "ON CONFLICT(id) DO UPDATE SET name = excluded.name", (int(track_id), str(name)))
+    def sync_tracks(self, tracks: dict[int, str], con=None) -> None:
+        """Write the user's role tracks (id -> name, from settings.yaml) into the tracks table. With `con`, inside
+        the caller's transaction."""
+        if con is None:
+            with self.connect() as own:
+                return self.sync_tracks(tracks, own)
+        for track_id, name in sorted(tracks.items()):
+            con.execute("INSERT INTO tracks (id, name) VALUES (?, ?) "
+                        "ON CONFLICT(id) DO UPDATE SET name = excluded.name", (int(track_id), str(name)))
 
     # ---- schema metadata ---------------------------------------------------------------------------------------
     def meta(self, table) -> dict:
@@ -734,7 +737,7 @@ class Repo(PacketsMixin):
         """DOL OFLC prevailing wages (levels I-IV) for a SOC code; area matches the area name or code."""
         soc = (soc or "").strip()
         if not soc:
-            raise ValidationError("soc is required, e.g. 15-2051")
+            raise ValidationError("soc is required, e.g. <SOC>")
         area = (area or "").strip()
         like = "%" + area.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
         with self.connect() as con:

@@ -84,6 +84,23 @@ class TrackerTest(unittest.TestCase):
         self.assertIn("133349", out)
         self.assertIn("(no rows)", self.ct.wage("15-2051", "Nowhere"))
 
+    def test_wage_names_the_packs_wage_source_first(self):
+        """Cap-subject employers file at ALC levels: the wage table says which DOL file it came from."""
+        import shutil
+        from unittest import mock
+        import paths
+        self.assertEqual(self.ct.wage("15-2051", "Nowhere").splitlines()[0], "source: ALC (ALC_Export.csv)")
+        home = pathlib.Path(self.tmp.name) / "me"
+        shutil.copytree(paths.home(), home)
+        pack_file = home / "pack.yaml"
+        pack_file.write_text(pack_file.read_text(encoding="utf-8") + "wage_source: acwia\n", encoding="utf-8")
+        with mock.patch.dict(os.environ, {"KIT_HOME": str(home)}):
+            self.assertEqual(self.ct.wage("15-2051", "Nowhere").splitlines()[0], "source: ACWIA (EDC_Export.csv)")
+            pack_file.unlink()
+            out = self.ct.wage("15-2051", "Nowhere")
+        self.assertNotIn("source:", out)
+        self.assertIn("(no rows)", out)
+
     def test_sweep_filters_dedupes_and_dry_run(self):
         import sweep
         sweep = importlib.reload(sweep)
