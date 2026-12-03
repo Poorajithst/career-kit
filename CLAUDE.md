@@ -12,6 +12,11 @@ Run `python3 engine/setup_write.py --status`. If it exits non-zero, run the setu
 `.claude/commands/setup.md` for the missing sections first (the user can also start it with `/setup`, or re-run one
 section with `/setup <section>`).
 
+Setup does not have to be finished in one sitting. When the only rows still missing are **data** (the DOL files
+are downloaded by hand) and, if the user chose to stop at the rarely-sponsored warning, the **pack** (data then shows
+missing too), do not block: name what is missing, offer `/setup data` or `/setup pack`, and continue with what the
+user asked.
+
 ## Job-search work
 
 Use the `career` skill (`.claude/skills/career/SKILL.md`) for anything in the search: sweeps, postings, sponsor and

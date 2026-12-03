@@ -30,6 +30,16 @@ def read(path):
     return path.read_text(encoding="utf-8")
 
 
+def flat(text: str) -> str:
+    """The text with every run of whitespace (line breaks included) as one space, so a phrase may wrap."""
+    return " ".join(text.split())
+
+
+def section(text: str, start: str, end: str) -> str:
+    """The part of `text` from the heading `start` up to the heading `end`."""
+    return text.split(start, 1)[1].split(end, 1)[0]
+
+
 def docs():
     return [SETUP, CLAUDE, README]
 
@@ -111,6 +121,34 @@ class SetupCommandTest(unittest.TestCase):
             for phrase in ("claims row", "CAPTCHA", "Submit", "H-1B filings", "human pace", "hash", "Easy Apply"):
                 self.assertIn(phrase, text)
             self.assertIn("`py`", text)
+
+    def test_resume_skips_done_sections_and_data_can_wait(self):
+        """A user part-way through is not re-interviewed or blocked: only missing sections run, done ones are
+        skipped, data can be put off, and the first run happens once."""
+        start = flat(section(read(SETUP), "## 1. Start", "## Fixed rules"))
+        self.assertIn("run only the sections `--status` shows as `missing`", start)
+        self.assertIn("Skip every section that is `done`", start)
+        self.assertIn("there is no built resume in `me/out/pdf/`", start)
+        self.assertNotIn("starting from the first one", start)
+        data = flat(section(read(SETUP), "### data", "### forms"))
+        self.assertIn("come back with `/setup data`", data)
+        self.assertIn("go on to **forms**", data)
+        claude = flat(read(CLAUDE))
+        for phrase in ("**data**", "**pack**", "`/setup data`", "`/setup pack`", "do not block",
+                       "continue with what the user asked"):
+            self.assertIn(phrase, claude)
+
+    def test_written_answers_are_ones_the_writer_takes(self):
+        """Links must be https (the profile refuses http); languages are a contact key, not a forms key."""
+        from kitsetup import profile
+        text = read(SETUP)
+        self.assertNotIn("http(s)", text)
+        self.assertIn("Each link must start with `https://`", flat(section(text, "### links", "### visa")))
+        self.assertNotIn("languages", profile.FORMS_KEYS)
+        self.assertIn("languages", profile.CONTACT_KEYS)
+        forms = flat(section(text, "### forms", "## 5. First run"))
+        self.assertNotIn("languages (from", forms)
+        self.assertIn("write the contact section again", forms)
 
     def test_readme_setup_section(self):
         text = read(README)

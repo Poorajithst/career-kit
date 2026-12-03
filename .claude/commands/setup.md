@@ -26,8 +26,11 @@ Arguments: `$ARGUMENTS`
      no claim is duplicated, and a claim the user already verified is never changed.
    - `$ARGUMENTS` is `tracker`: run `python3 engine/ct.py init`, then stop.
    - `$ARGUMENTS` is anything else: list the section names above and ask which one they meant.
-   - No arguments: go through the sections in the interview order below, starting from the first one that
-     `--status` shows as `missing`. On a first run (nothing done yet), ask the optional **links** section too.
+   - No arguments: run only the sections `--status` shows as `missing`, in the interview order below. Skip every
+     section that is `done`: do not ask its questions again or write it again. On a first run (nothing done yet),
+     ask the optional **links** section too. A missing `tracker` row is handled by the first run's `init`.
+   - When the last missing section is done (or the user put **data** off), do the first run, once: only if it has
+     not been done yet, that is, there is no built resume in `me/out/pdf/`.
 4. On a first run, show the fixed rules below once, in full. Tell the user they apply to everyone and cannot be
    turned off. If they ask to turn one off, say no and explain why that rule exists.
 
@@ -114,7 +117,7 @@ contact:
     - {school: "<school>", degree: "<degree>", fieldOfStudy: "<field>", gradYear: <year>}
   languages:                               # optional
     - {language: "<language>", proficiency: "<Native, Fluent, Advanced, Intermediate or Basic>"}
-links:                                     # all optional; http(s) addresses or null
+links:                                     # all optional; https:// addresses only, or null
   linkedin: https://example.com/...
   portfolio: null
   github: null
@@ -169,8 +172,8 @@ and `languages` are optional; they help fill application forms. Write the sectio
 ### links
 
 All optional. Ask for LinkedIn, a portfolio and GitHub. For academia and research, also ask for Google Scholar and
-ORCID. For healthcare, ask for the public license lookup page that shows their license. Leave out anything they do
-not have. Write the section.
+ORCID. For healthcare, ask for the public license lookup page that shows their license. Each link must start with
+`https://`; the writer refuses `http://`. Leave out anything they do not have. Write the section.
 
 ### visa
 
@@ -224,16 +227,20 @@ not have. Write the section.
 1. Run `python3 engine/ct.py data check`. For each `MISSING` line, give the user the download page and the folder
    from its `fix:` text: the LCA disclosure files go in `me/data/lca/`, the OFLC wage files in `me/data/oflc/`.
    The DOL sites block scripts, so the user downloads these by hand.
-2. Wait until the user says the files are in place. Run `python3 engine/ct.py data check` again.
-3. Run `python3 engine/ct.py wages-load`, then `python3 engine/discover.py`, and show where the sponsor list was
+2. Ask whether they want to download the files now or later. If later, the data step can wait: say they can come
+   back with `/setup data` once the files are in place, and go on to **forms**. The sponsor list and wage checks
+   stay empty until then.
+3. If now, wait until the user says the files are in place. Run `python3 engine/ct.py data check` again.
+4. Run `python3 engine/ct.py wages-load`, then `python3 engine/discover.py`, and show where the sponsor list was
    written. Remind the user that a cap-exempt mark in the list is a likely signal for the employer to confirm.
 
 ### forms
 
 1. Ask, one at a time: are they authorized to work in the US now (`workAuthorization`); will they need sponsorship
    (`sponsorshipNeeded`); relocation (`willingToRelocate`, `needsRelocationAssistance`); travel
-   (`willingToTravel`); languages (from `contact.languages`). The accepted keys and labels are `STANDARD_KEYS` in
-   `engine/autofill.py`; the writer refuses any other.
+   (`willingToTravel`). The accepted keys and labels are `STANDARD_KEYS` in `engine/autofill.py`; the writer
+   refuses any other. Languages are not a forms key: they live in `contact.languages`, so to change them, write the
+   contact section again.
 2. Questions their forms ask often that `standard` does not cover go in `custom` as `{match, answer}` entries.
    Answers about their record (years, degrees, languages) must trace to a claims row: a new fact goes into
    `about.facts` and the about section is written again first.
