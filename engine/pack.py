@@ -236,6 +236,8 @@ def _check_resume(raw: dict, problems: list[str]) -> None:
     headings = res.get("headings") or {}
     if not isinstance(headings, dict) or any(k not in SECTIONS for k in headings):
         problems.append(f"resume.headings: keys must be section names ({', '.join(SECTIONS)})")
+    if not all(isinstance(v, str) for v in headings.values() if isinstance(headings, dict)):
+        problems.append("resume.headings: values must be text")
     _optional_list(res, "keywords", problems, "resume.keywords")
     lints = _optional_list(res, "lints", problems, "resume.lints")
     bad = [x for x in lints if x not in BUILTIN_LINTS]
@@ -262,6 +264,10 @@ def _check_rest(raw: dict, problems: list[str]) -> None:
         if not isinstance(visa, dict) or visa.get("h1b_fit") not in H1B_FITS:
             fit = visa.get("h1b_fit") if isinstance(visa, dict) else visa
             problems.append(f"visa_notes.h1b_fit: must be one of {', '.join(H1B_FITS)}, got {fit!r}")
+    if isinstance(visa, dict) and visa.get("pitfalls") is not None and not _is_str_list(visa["pitfalls"]):
+        problems.append("visa_notes.pitfalls: must be a list of text values")
+    if raw.get("vocabulary") is not None and not isinstance(raw["vocabulary"], dict):
+        problems.append("vocabulary: must be a mapping such as {verbs: [], terms: []}")
     cited = raw.get("sources_cited")
     if "sources_cited" in raw:
         if not isinstance(cited, list) or not cited:
@@ -283,8 +289,11 @@ def _check_rest(raw: dict, problems: list[str]) -> None:
         problems.append("packet_documents: must be a list of text values")
 
 
-def validate(raw: dict, template: dict | None = None) -> list[str]:
-    """Every problem with a pack mapping, each as '<field.path>: <problem>'. Empty when the pack is valid."""
+def validate(raw: dict, template: dict | None = None, stated: dict | None = None) -> list[str]:
+    """Every problem with a pack mapping, each as '<field.path>: <problem>'. Empty when the pack is valid.
+
+    The template's `requires` fields are checked against `stated` (the pack as the user wrote it) when given,
+    else against `raw`."""
     problems: list[str] = []
     for key in REQUIRED:
         if key not in raw:
@@ -304,9 +313,10 @@ def validate(raw: dict, template: dict | None = None) -> list[str]:
     _check_sources(raw, problems)
     _check_resume(raw, problems)
     _check_rest(raw, problems)
+    present = raw if stated is None else stated
     for key in (template or {}).get("requires") or []:
-        if key not in raw:
-            problems.append(f"{key}: required by the {template.get('sector', 'sector')} sector")
+        if key not in present:
+            problems.append(f"{key}: required by the sector template")
     return problems
 
 
@@ -370,13 +380,7 @@ def load(path: Path | None = None, sectors_dir: Path | None = None) -> Pack:
         else:
             extra.append(f"sector: no template sectors/{sector}.yaml")
     merged = deep_merge((template or {}).get("defaults") or {}, raw)
-    problems = validate(merged, template)
-    # a template's `requires` is checked against the raw pack, not the merged one
-    problems = [p for p in problems if not p.endswith(f"required by the {sector} sector")]
-    for key in (template or {}).get("requires") or []:
-        if key not in raw:
-            problems.append(f"{key}: required by the {sector} sector")
-    problems += extra
+    problems = validate(merged, template, stated=raw) + extra
     if problems:
         raise PackError(path, problems)
     return _build(merged)

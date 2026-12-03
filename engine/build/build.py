@@ -6,7 +6,7 @@ Usage:
   python3 engine/build/build.py --variant content/variants/<name>.yaml   (run from your me/ folder)
 Outputs (since 30 Nov 2026) land in out/pdf/, out/docx/, out/html/ and out/checks/ (<stem>.txt + <stem>.report.txt).
 """
-import argparse, copy, json, pathlib, re, shutil, subprocess, sys
+import argparse, json, pathlib, re, shutil, subprocess, sys
 import yaml
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
@@ -14,7 +14,7 @@ ENGINE = pathlib.Path(__file__).resolve().parent.parent
 if str(ENGINE) not in sys.path:
     sys.path.insert(0, str(ENGINE))
 import paths  # noqa: E402
-from merge import deep_merge  # noqa: E402,F401
+from merge import deep_merge  # noqa: E402
 
 CONTENT = paths.content()
 BUILD = pathlib.Path(__file__).resolve().parent  # template.html

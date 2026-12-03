@@ -113,11 +113,38 @@ class PackTest(unittest.TestCase):
             "defaults": {"packet_documents": ["cover_letter"]}, "sources_cited": []}))
         with self.assertRaises(pack.PackError) as ctx:
             pack.load(A, sectors_dir=sectors)
-        self.assertIn("credentials: required by the corporate sector", str(ctx.exception))
+        self.assertIn("credentials: required by the sector template", str(ctx.exception))
         raw = raw_a()
         raw["credentials"] = [{"name": "x"}]
         p = pack.load(self.write(raw), sectors_dir=sectors)
         self.assertEqual(p.packet_documents, ("cover_letter",))
+
+    def test_requires_checks_raw_pack_once(self):
+        sectors = self.tmp / "sectors"
+        sectors.mkdir()
+        (sectors / "corporate.yaml").write_text(yaml.safe_dump({
+            "label": "Corporate", "requires": ["credentials"],
+            "defaults": {"credentials": [{"name": "x"}]}}))
+        with self.assertRaises(pack.PackError) as ctx:
+            pack.load(A, sectors_dir=sectors)
+        self.assertEqual(str(ctx.exception).count("credentials:"), 1)
+
+    def test_vocabulary_must_be_mapping(self):
+        raw = raw_a()
+        raw["vocabulary"] = "abc"
+        self.assertEqual([m.split(":")[0] for m in pack.validate(raw)], ["vocabulary"])
+
+    def test_pitfalls_must_be_list(self):
+        raw = raw_a()
+        raw["visa_notes"]["pitfalls"] = "abc"
+        self.assertEqual([m.split(":")[0] for m in pack.validate(raw)], ["visa_notes.pitfalls"])
+
+    def test_headings_values_and_keys_checked(self):
+        raw = raw_a()
+        raw["resume"]["headings"] = {"summary": 5}
+        self.assertEqual([m.split(":")[0] for m in pack.validate(raw)], ["resume.headings"])
+        raw["resume"]["headings"] = {"nope": "X"}
+        self.assertEqual([m.split(":")[0] for m in pack.validate(raw)], ["resume.headings"])
 
     def test_missing_and_bad_files(self):
         with self.assertRaises(pack.MissingPack) as ctx:
