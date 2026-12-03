@@ -115,6 +115,17 @@ class SetupProfileTest(unittest.TestCase):
         self.assertIs(load(self.profile)["approved"], True)
         self.assertEqual(load(self.home / "settings.yaml")["outbound"], "resume_only")
 
+    def test_forms_rerun_without_outbound_keeps_the_choice(self):
+        base = fixture_answers("corporate")
+        answers = self.full_run(forms={**base["forms"], "outbound": "resume_only"})
+        data = load(answers)
+        data["forms"].pop("outbound")
+        data["forms"]["approved"] = True
+        answers.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
+        code, out = run(answers, "--section", "forms")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(load(self.home / "settings.yaml")["outbound"], "resume_only")
+
     def test_new_link_keys_valid_and_shown(self):
         links = {"scholar": "https://scholar.example.com/jordan", "orcid": "https://orcid.example.org/0000-0000",
                  "licenseLookup": "https://licenses.example.org/jordan"}

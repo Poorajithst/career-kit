@@ -100,9 +100,41 @@ class SetupAboutTest(unittest.TestCase):
         kept = r.list("claims", {"claim": BULLET_1})[0]
         self.assertEqual(kept["status"], "verified")
         self.assertEqual(kept["value"], row["value"])
-        self.assertIn("kept verified 1", out)
+        self.assertIn("kept 1 (verified or retired)", out)
         self.assertEqual(len(list(backups.glob("master.yaml-*"))), 1, list(backups.iterdir()))
         self.assertEqual(len(list(backups.iterdir())), 1)
+
+    def test_rerun_keeps_retired_claims(self):
+        answers = answers_copy("corporate", self.home)
+        self.assertEqual(run(answers, "--section", "about")[0], 0)
+        r = repo.Repo(self.home / "tracker.db", sent_dir=self.home / "sent")
+        row = r.list("claims", {"claim": BULLET_1})[0]
+        r.update("claims", row["id"], {"status": "retired"})
+        data = load(answers)
+        data["about"]["content"]["experience"][0]["positions"][0]["groups"][0]["bullets"][0]["text"] = \
+            "Built a weekly operations dashboard."
+        answers.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
+        code, out = run(answers, "--section", "about", "--dry-run")
+        self.assertEqual(code, 0, out)
+        self.assertIn("keep 1 (verified or retired)", out)
+        code, out = run(answers, "--section", "about")
+        self.assertEqual(code, 0, out)
+        kept = r.list("claims", {"claim": BULLET_1})[0]
+        self.assertEqual((kept["status"], kept["value"]), ("retired", row["value"]))
+        self.assertIn("kept 1 (verified or retired)", out)
+
+    def test_existing_file_not_utf8_is_a_problem_not_a_traceback(self):
+        answers = answers_copy("corporate", self.home)
+        master = self.home / "content" / "master.yaml"
+        master.parent.mkdir(parents=True)
+        master.write_bytes(b"summary: caf\xe9\n")
+        for extra in (("--dry-run",), ()):
+            code, out = run(answers, "--section", "about", *extra)
+            self.assertEqual(code, 1, out)
+            self.assertIn("content/master.yaml", out)
+            self.assertNotIn("Traceback", out)
+        self.assertFalse((self.home / "tracker.db").exists())
+        self.assertEqual(master.read_bytes(), b"summary: caf\xe9\n")
 
     def test_yaml_special_text_round_trips(self):
         section = copy.deepcopy(self.about)

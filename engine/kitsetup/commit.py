@@ -14,6 +14,7 @@ import repo
 from kitsetup.state import Staged
 
 CLAIM_FIELDS = ("value", "status", "source", "source_date")  # what setup may change on a claim it wrote before
+KEPT_STATUSES = ("verified", "retired")  # the user's own decisions on a claim: setup never changes these rows
 PRIVATE_FILES = ("profile.yaml",)  # owner-only permissions
 
 
@@ -30,13 +31,13 @@ def _norm(value):
 
 
 def _sort_claims(claims: list[dict], existing: dict[str, dict]):
-    """(rows to add, (id, changes) to update, number of verified rows kept as they are)."""
+    """(rows to add, (id, changes) to update, number of verified or retired rows kept as they are)."""
     add, update, kept = [], [], 0
     for row in claims:
         old = existing.get(row["claim"])
         if old is None:
             add.append(row)
-        elif old["status"] == "verified":
+        elif old["status"] in KEPT_STATUSES:
             kept += 1
         else:
             changes = {k: row.get(k) for k in CLAIM_FIELDS if _norm(row.get(k)) != _norm(old.get(k))}
@@ -58,15 +59,24 @@ def _claims_read_only(db: Path) -> dict[str, dict]:
         con.close()
 
 
-def _same_text(path: Path, text: str) -> bool:
-    return path.exists() and path.read_text(encoding="utf-8") == text
+def _same_text(home: Path, rel: str, text: str) -> bool:
+    """True when home/rel already holds `text`. Raises CommitError when the existing file cannot be read as UTF-8
+    text (or at all), so the user gets one problem line rather than a traceback."""
+    path = Path(home) / rel
+    if not path.exists():
+        return False
+    try:
+        return path.read_text(encoding="utf-8") == text
+    except (OSError, UnicodeDecodeError) as e:
+        raise CommitError(f"{rel}: the existing file cannot be read as UTF-8 text ({e}); nothing was written. "
+                          f"Move it aside or fix it, then run setup again") from None
 
 
 def describe(st: Staged) -> list[str]:
     lines = []
     for rel, text in st.files.items():
         path = Path(st.home) / rel
-        if _same_text(path, text):
+        if _same_text(st.home, rel, text):
             lines.append(f"unchanged {rel}")
         elif path.exists():
             lines.append(f"would write {rel} (the old copy goes to setup/backups/)")
@@ -76,7 +86,7 @@ def describe(st: Staged) -> list[str]:
         lines.append(f"would sync {len(st.tracks)} tracks")
     if st.claims:
         add, update, kept = _sort_claims(st.claims, _claims_read_only(paths.db()))
-        lines.append(f"would add {len(add)} claims, update {len(update)}, keep verified {kept}")
+        lines.append(f"would add {len(add)} claims, update {len(update)}, keep {kept} (verified or retired)")
     return lines
 
 
@@ -104,7 +114,7 @@ def _write_files(st: Staged, now: dt.datetime) -> list[str]:
     lines = []
     for rel, text in st.files.items():
         path = Path(st.home) / rel
-        if _same_text(path, text):
+        if _same_text(st.home, rel, text):
             lines.append(f"unchanged {rel}")
             continue
         backup = _backup(path, now) if path.exists() else None
@@ -140,7 +150,7 @@ def _tracker_transaction(r: repo.Repo, st: Staged) -> list[str]:
                 _insert(con, row)
             for row_id, changes in update:
                 _update(con, row_id, changes)
-            lines.append(f"claims: added {len(add)}, updated {len(update)}, kept verified {kept}")
+            lines.append(f"claims: added {len(add)}, updated {len(update)}, kept {kept} (verified or retired)")
     return lines
 
 
@@ -169,7 +179,10 @@ def _write_tracker(st: Staged) -> list[str]:
 def commit(st: Staged, now: dt.datetime) -> list[str]:
     """Write the staged tracks and claims in one transaction, then (only if that committed) every staged file:
     atomically, an existing file whose text changes copied to setup/backups/ first. Claims are matched by name;
-    a verified claim is never changed. Raises CommitError, with nothing written, if the tracker write fails."""
+    a verified or retired claim is never changed. Raises CommitError, with nothing written, if an existing file
+    cannot be read or the tracker write fails."""
+    for rel, text in st.files.items():  # an unreadable existing file stops everything before the tracker is touched
+        _same_text(st.home, rel, text)
     lines = _write_tracker(st) if st.claims or st.tracks is not None else []
     try:
         return _write_files(st, now) + lines

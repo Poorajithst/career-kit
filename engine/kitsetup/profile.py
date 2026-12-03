@@ -96,7 +96,8 @@ def stage_forms(section: dict, st: Staged, problems: list[str]) -> None:
         else:
             problems.append("forms.approved: expected true or false")
             ok = False
-    outbound = section.get("outbound", "ask")
+    # Left out: keep the choice already in settings.yaml; `ask` only when there is none yet.
+    outbound = section["outbound"] if "outbound" in section else st.read_yaml(SETTINGS).get("outbound", "ask")
     if outbound not in OUTBOUND:
         problems.append(f"forms.outbound: must be one of: {', '.join(OUTBOUND)}")
         ok = False
