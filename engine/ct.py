@@ -20,6 +20,7 @@
   python3 engine/ct.py lint FILE                     run the pack's lints on a .txt or .pdf (rule:line: text per hit)
   python3 engine/ct.py pack check [PATH]             check me/pack.yaml (or PATH) and show what it says
   python3 engine/ct.py autofill-token [--rotate]      scoped token for the autofill extension (me/.autofill_token)
+  python3 engine/ct.py doctor                        check Python, packages, Chrome or Edge, and poppler
 
 Database path: $CT_DB, else me/tracker.db next to this file. Packet, JD and built-resume folders:
 $CT_PACKETS_DIR, $CT_JD_DIR, $CT_OUT_DIR, else packets, jd and out/. Autofill token and profile:
@@ -408,6 +409,16 @@ def wages_load(rest):
     return "\n".join(lines)
 
 
+def doctor():
+    """`ct.py doctor`: one line per dependency; exit 1 with the lines when any is missing. Needs no database."""
+    import deps
+    rows = deps.check()
+    text = deps.format_rows(rows)
+    if not all(r.ok for r in rows):
+        raise SystemExit(text)
+    return text
+
+
 def main(argv):
     if not argv or argv[0] in ("-h", "--help"):
         return __doc__
@@ -420,6 +431,8 @@ def main(argv):
         return pack_check(rest[1:])
     if cmd == "lint":
         return lint_file(rest)
+    if cmd == "doctor":
+        return doctor()
     if not DB.exists():
         raise SystemExit(f"{DB} not found; run: python3 engine/ct.py init")
     if cmd == "add" and rest:

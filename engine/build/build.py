@@ -60,10 +60,11 @@ def render_html(data, rules):
 
 
 def chrome_pdf(html_path, pdf_path):
-    chrome = shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("chromium-browser")
+    import deps
+    chrome = deps.find_chrome()
     if not chrome:
-        sys.exit("Chrome not found")
-    cmd = [chrome, "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
+        sys.exit("Chrome or Edge not found: run python3 engine/ct.py doctor")
+    cmd = [str(chrome), "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
            f"--print-to-pdf={pdf_path}", html_path.as_uri()]
     subprocess.run(cmd, check=True, capture_output=True)
 
