@@ -50,7 +50,7 @@ class SetupProfileTest(unittest.TestCase):
         data = load(self.profile)
         autofill.validate_profile(data)
         self.assertEqual(data["firstName"], "Jordan")
-        self.assertEqual(data["linkedin"], "https://www.linkedin.com/in/jordan-example")
+        self.assertEqual(data["linkedin"], "https://linkedin.example.org/in/jordan-example")
         self.assertIs(data["standard"]["sponsorshipNeeded"], True)
         self.assertIs(data["approved"], False)
         self.assertEqual(data["version"], 1)

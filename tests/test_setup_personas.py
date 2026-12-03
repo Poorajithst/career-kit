@@ -80,6 +80,23 @@ def bullets(content: dict) -> list[str]:
             for g in pos["groups"] for b in g["bullets"]]
 
 
+def expected_claim_texts(content: dict) -> list[str]:
+    """Every resume string that must reach a claim: bullets, summary, skill details, degrees and schools, and
+    every item (a string, or each value of a mapping) of any other list section (research, publications, ...)."""
+    found = bullets(content)
+    if content.get("summary"):
+        found.append(content["summary"])
+    found += [sk["detail"] for sk in content.get("skills") or []]
+    for edu in content.get("education") or []:
+        found += [edu["degree"], edu["school"]]
+    for key, value in content.items():
+        if key in ("meta", "header", "summary", "skills", "experience", "education") or not isinstance(value, list):
+            continue
+        for item in value:
+            found += [item] if isinstance(item, str) else [str(v) for v in item.values()]
+    return found
+
+
 def needles(sector: str) -> list[str]:
     """What identifies a persona: owner, email, employers and schools."""
     a = fixture_answers(sector)
@@ -144,8 +161,14 @@ class PersonaSetupTest(unittest.TestCase):
                 self.assertTrue(profile["approved"])
 
                 values = {r["value"] for r in repo.Repo(home / "tracker.db", sent_dir=home / "sent").list("claims")}
-                for bullet in bullets(answers["about"]["content"]):
-                    self.assertIn(bullet, values)
+                expected = expected_claim_texts(answers["about"]["content"])
+                self.assertTrue(expected)
+                for text in expected:
+                    self.assertTrue(any(text in v for v in values), f"no claim holds: {text}")
+                if sector != "academia":
+                    self.assertTrue(bullets(answers["about"]["content"]))
+                else:
+                    self.assertGreaterEqual(len(expected), 8)  # CV lines, not bullets, carry this persona
 
     def test_first_resume_passes_pack_checks(self):
         for sector in SECTORS:
@@ -160,6 +183,10 @@ class PersonaSetupTest(unittest.TestCase):
 
     def test_no_persona_leaks(self):
         homes = {sector: set_up(self, sector) for sector in SECTORS}
+        for x in SECTORS:  # positive control: the search does find a persona's own details
+            blob = b"".join(p.read_bytes() for p in homes[x].rglob("*") if p.is_file())
+            for needle in needles(x)[:2]:
+                self.assertIn(needle.encode("utf-8"), blob, f"{x}: {needle}")
         for x, y in itertools.permutations(SECTORS, 2):
             files = [p for p in homes[y].rglob("*") if p.is_file()]
             self.assertTrue(files)

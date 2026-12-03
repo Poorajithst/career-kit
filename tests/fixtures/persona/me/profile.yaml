@@ -8,9 +8,9 @@ phone: "+1 555 555 0100"
 city: Springfield
 state: IL
 country: United States
-linkedin: https://www.linkedin.com/in/jordan-example
+linkedin: https://linkedin.example.org/in/jordan-example
 portfolio: https://jordan.example.com
-github: https://github.com/jordan-example
+github: https://github.example.org/jordan-example
 languages:
   - {language: English, proficiency: Native}
 workExperience:
