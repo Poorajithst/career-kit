@@ -11,7 +11,8 @@ Usage (from the kit folder):
 Outputs me/out/sponsor-discovery.csv (all employers, column `list`) and me/out/sponsor-discovery.md (top 150 each).
 Only employer-level counts leave the source files; contact names and emails are never read into outputs.
 The first run caches the matching rows to me/data/lca/lca_rows-<hash>.csv, named by the pack's job codes and title
-words; change the pack and a new cache is built. Delete the file to re-read the xlsx files.
+words and by the xlsx files present; change the pack or the files and a new cache is built. The xlsx files are
+downloaded by hand; with none in me/data/lca, nothing is cached and the run stops with a message.
 """
 import argparse
 import csv
@@ -128,23 +129,36 @@ def read_xlsx(path):
     wb.close()
 
 
-def cache_path(data_dir: Path, pk: Pack) -> Path:
-    key = json.dumps({"socs": list(pk.socs), "titles_include": list(pk.titles_include),
-                      "titles_exclude": list(pk.titles_exclude)}, sort_keys=True)
-    return data_dir / f"lca_rows-{hashlib.sha256(key.encode('utf-8')).hexdigest()[:12]}.csv"
-
-
 def lca_files(data_dir: Path) -> list[Path]:
     return sorted(data_dir.glob("*.xlsx"))
 
 
-def load(data_dir: Path, pk: Pack) -> list[dict]:
+def cache_path(data_dir: Path, pk: Pack) -> Path:
+    """Named by the pack's job codes and title words and by which xlsx files exist (name, size, mtime), so adding
+    or replacing a file builds a new cache."""
+    files = []
+    for p in lca_files(data_dir):
+        st = p.stat()
+        files.append([p.name, st.st_size, st.st_mtime_ns])
+    key = json.dumps({"socs": list(pk.socs), "titles_include": list(pk.titles_include),
+                      "titles_exclude": list(pk.titles_exclude), "files": files}, sort_keys=True)
+    return data_dir / f"lca_rows-{hashlib.sha256(key.encode('utf-8')).hexdigest()[:12]}.csv"
+
+
+def load(data_dir: Path, pk: Pack) -> tuple[list[dict], str]:
+    """The kept rows and a line saying where they came from. Exits with a message when there are no xlsx files."""
+    files = lca_files(data_dir)
+    if not files:
+        where = "is empty" if data_dir.is_dir() else "does not exist"
+        raise SystemExit(f"No LCA files found: {data_dir} {where}. Download the DOL LCA disclosure files (xlsx) by "
+                         f"hand from the Department of Labor OFLC performance data page and put them in me/data/lca, "
+                         f"then run discover again.")
     cache = cache_path(data_dir, pk)
     if cache.exists():
         with cache.open(newline="", encoding="utf-8") as f:
-            return list(csv.DictReader(f))
+            return list(csv.DictReader(f)), f"rows came from the cache {cache.name}; no xlsx file was read"
     kept = []
-    for p in lca_files(data_dir):
+    for p in files:
         n0 = len(kept)
         kept.extend(r for r in read_xlsx(p) if keep(r, pk))
         print(f"read {p.name}: kept {len(kept) - n0}", file=sys.stderr)
@@ -152,7 +166,7 @@ def load(data_dir: Path, pk: Pack) -> list[dict]:
         w = csv.DictWriter(f, fieldnames=COLS)
         w.writeheader()
         w.writerows(kept)
-    return kept
+    return kept, "LCA files read: " + ", ".join(p.name for p in files)
 
 
 def tracked_keys(db=None) -> dict[str, tuple[str, str]]:
@@ -243,7 +257,8 @@ def main(argv) -> str:
         raise SystemExit(str(e)) from None
     states = {s.strip().upper() for s in args.states.split(",") if s.strip()} if args.states else None
     ddir = data_dir()
-    rows = [r for r in load(ddir, pk) if not states or (r.get("WORKSITE_STATE") or "").upper() in states]
+    loaded, source = load(ddir, pk)
+    rows = [r for r in loaded if not states or (r.get("WORKSITE_STATE") or "").upper() in states]
     res = run(rows, pk, route, tracked_keys(), args.min_filings)
     listed = [dict(e, list="cap_exempt") for e in res.cap_exempt] + [dict(e, list="cap_subject") for e in res.cap_subject]
     out = paths.out()
@@ -253,14 +268,13 @@ def main(argv) -> str:
         w = csv.DictWriter(f, fieldnames=fields)
         w.writeheader()
         w.writerows(listed)
-    files = ", ".join(p.name for p in lca_files(ddir)) or cache_path(ddir, pk).name
     levels = ", ".join(pk.level_rule.accept_levels)
     floor = pk.level_rule.blank_level_floor
     lines = [f"# Sponsor discovery: {pk.name}", "",
              f"Job codes: {', '.join(pk.socs)}. Title words: {', '.join(pk.titles_include)}. "
              f"Accepted wage levels: {levels} (cap-subject list only)"
              + (f"; blank level counts from ${floor:,} a year" if floor is not None else "") + ".",
-             f"LCA files read: {files}.",
+             f"{source[0].upper() + source[1:]}.",
              f"Filter: min {args.min_filings} filings" + (f"; worksite states {','.join(sorted(states))}" if states else "; US-wide"),
              f"Employers: {len(res.cap_exempt)} cap-exempt (likely), {len(res.cap_subject)} cap-subject"
              f", {sum(1 for e in listed if not e['in_tracker'])} not yet in the tracker.", "",

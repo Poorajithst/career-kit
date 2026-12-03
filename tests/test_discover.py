@@ -216,6 +216,46 @@ class MainTest(unittest.TestCase):
         self.assertTrue(any(paths.data().joinpath("lca").glob("lca_rows-*.csv")))
         self.assertFalse((self.lca / "pm_rows.csv").exists())
 
+    def test_missing_lca_folder_exits_with_message(self):
+        with self.assertRaises(SystemExit) as cm:
+            discover.main([])
+        msg = str(cm.exception)
+        self.assertIn("me/data/lca", msg)
+        self.assertIn("by hand", msg)
+        self.assertIn("does not exist", msg)
+
+    def test_empty_lca_folder_exits_and_writes_no_cache(self):
+        self.lca.mkdir(parents=True)
+        with self.assertRaises(SystemExit) as cm:
+            discover.main([])
+        self.assertIn("me/data/lca", str(cm.exception))
+        self.assertEqual(list(self.lca.glob("lca_rows-*.csv")), [])
+        self.assertFalse(paths.out().exists())
+
+    def test_cache_hit_reuses_rows_and_says_so(self):
+        self.make_xlsx()
+        discover.main([])
+        with mock.patch.object(discover, "read_xlsx", side_effect=AssertionError("xlsx read")):
+            discover.main([])
+        md = (paths.out() / "sponsor-discovery.md").read_text(encoding="utf-8")
+        self.assertIn("came from the cache lca_rows-", md)
+        self.assertNotIn("LCA files read", md)
+
+    def test_first_read_lists_files(self):
+        self.make_xlsx()
+        discover.main([])
+        md = (paths.out() / "sponsor-discovery.md").read_text(encoding="utf-8")
+        self.assertIn("LCA files read: LCA_test.xlsx.", md)
+
+    def test_adding_or_changing_an_xlsx_changes_the_cache_path(self):
+        self.make_xlsx()
+        before = discover.cache_path(self.lca, A)
+        (self.lca / "LCA_more.xlsx").write_bytes(b"x")
+        added = discover.cache_path(self.lca, A)
+        self.assertNotEqual(before, added)
+        (self.lca / "LCA_more.xlsx").write_bytes(b"xyz")
+        self.assertNotEqual(added, discover.cache_path(self.lca, A))
+
     def test_main_states_filter(self):
         self.make_xlsx()
         discover.main(["--states", "tx"])
