@@ -290,7 +290,7 @@ def _check_rest(raw: dict, problems: list[str]) -> None:
     creds = raw.get("credentials") or []
     if not isinstance(creds, list) or any(not isinstance(c, dict) or not c.get("name") for c in creds):
         problems.append("credentials: must be a list of {name, required, note}")
-    if "pack_version" in raw and raw["pack_version"] != 1:
+    if "pack_version" in raw and (isinstance(raw["pack_version"], bool) or raw["pack_version"] != 1):
         problems.append(f"pack_version: must be 1, got {raw['pack_version']!r}")
     if raw.get("packet_documents") is not None and not _is_str_list(raw["packet_documents"]):
         problems.append("packet_documents: must be a list of text values")
@@ -365,6 +365,10 @@ def _read_yaml(path: Path):
         return yaml.safe_load(path.read_text(encoding="utf-8"))
     except yaml.YAMLError as e:
         raise PackError(path, [f"not valid YAML ({str(e).splitlines()[0]})"]) from None
+    except UnicodeDecodeError:
+        raise PackError(path, ["not readable as text: save it as UTF-8"]) from None
+    except OSError as e:
+        raise PackError(path, [f"could not be read ({e.strerror or e})"]) from None
 
 
 def load(path: Path | None = None, sectors_dir: Path | None = None) -> Pack:

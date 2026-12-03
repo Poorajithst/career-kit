@@ -84,6 +84,15 @@ class LensWebTest(unittest.TestCase):
         self.assertEqual(resp.status_code, 503)
         self.assertIn("pack.yaml", resp.get_data(as_text=True))
 
+    def test_non_utf8_pack_is_503_not_500(self):
+        client = self.make()
+        (self.home / "pack.yaml").write_bytes("name: Caf\xe9\n".encode("latin-1"))
+        resp = client.get("/postings", base_url=BASE)
+        self.assertEqual(resp.status_code, 503)
+        html = resp.get_data(as_text=True)
+        self.assertIn("pack.yaml", html)
+        self.assertIn("UTF-8", html)
+
     def test_sort_by_wage(self):
         client = self.make()
         with mock.patch.dict(os.environ, {"KIT_HOME": str(self.home)}):

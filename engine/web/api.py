@@ -129,9 +129,12 @@ def skip_postings():
 
 @bp.post("/build")
 def build_resume():
+    """Build a resume variant. HTTP 200 with the usual envelope whenever the files were written, even if the checks
+    failed: then data.ok is false and data carries headline, pdf, docx and output, so the caller can still use the
+    files. Only a build that wrote nothing is a 500 build_failed."""
     result = actions.build(_body().get("variant", ""), current_app.config["CAREER_DIR"],
                            runner=current_app.config.get("BUILD_RUNNER", actions.subprocess.run))
-    if not result["ok"]:
+    if not result["ok"] and not result.get("built"):
         return security.api_error(500, "build_failed", f"Build failed: {result['output']}")
     return ok(result)
 

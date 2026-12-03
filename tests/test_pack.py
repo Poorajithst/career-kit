@@ -169,6 +169,38 @@ class PackTest(unittest.TestCase):
         with self.assertRaises(pack.PackError):
             pack.load(bad)
 
+    def test_non_utf8_pack_is_a_pack_error(self):
+        bad = self.tmp / "latin.yaml"
+        bad.write_bytes("name: Caf\xe9\n".encode("latin-1"))
+        with self.assertRaises(pack.PackError) as ctx:
+            pack.load(bad)
+        self.assertIn("latin.yaml", str(ctx.exception))
+        self.assertIn("save it as UTF-8", str(ctx.exception))
+        bad.write_bytes("name: x\n".encode("utf-16"))
+        with self.assertRaises(pack.PackError):
+            pack.load(bad)
+
+    def test_non_utf8_template_is_a_pack_error(self):
+        sectors = self.tmp / "sectors"
+        sectors.mkdir()
+        (sectors / "corporate.yaml").write_bytes(b"defaults: {x: '\xe9'}\n")
+        with self.assertRaises(pack.PackError) as ctx:
+            pack.load(A, sectors_dir=sectors)
+        self.assertIn("corporate.yaml", str(ctx.exception))
+        self.assertIn("UTF-8", str(ctx.exception))
+
+    def test_unreadable_file_is_a_pack_error(self):
+        path = self.write(raw_a())
+        with mock.patch.object(Path, "read_text", side_effect=PermissionError(13, "Permission denied")):
+            with self.assertRaises(pack.PackError) as ctx:
+                pack.load(path)
+        self.assertIn("could not be read", str(ctx.exception))
+
+    def test_pack_version_true_is_invalid(self):
+        raw = raw_a()
+        raw["pack_version"] = True
+        self.assertEqual([m.split(":")[0] for m in pack.validate(raw)], ["pack_version"])
+
     def test_ct_pack_check(self):
         out = ct.main(["pack", "check"])
         self.assertIn("Data analyst", out)

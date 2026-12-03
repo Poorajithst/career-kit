@@ -268,6 +268,19 @@ class ApiActionTest(ActionTest):
         self.assertEqual(r.status_code, 500)
         self.assertEqual(r.get_json()["error"]["code"], "build_failed")
 
+    def test_api_build_with_failed_checks_still_returns_the_files(self):
+        self.fake(stdout=("PDF: Stem_Resume.pdf\nPages: 3\nWords: 812\nMissing keywords: none\n"
+                          "Problem: Pages: 3 over the limit of 2\n"), code=1, files=["Stem_Resume.pdf", "docx/Stem_Resume.docx"])
+        r = self.api("/api/v1/build", {"variant": "master"})
+        self.assertEqual(r.status_code, 200)
+        body = r.get_json()
+        self.assertTrue(body["ok"])
+        data = body["data"]
+        self.assertFalse(data["ok"])
+        self.assertTrue(data["built"])
+        self.assertEqual(data["headline"], "Pages: 3 over the limit of 2")
+        self.assertEqual((data["pdf"], data["docx"]), ("Stem_Resume.pdf", "docx/Stem_Resume.docx"))
+
     def test_api_sweep(self):
         body = self.api("/api/v1/sweep", {"dry_run": True}).get_json()
         self.assertTrue(body["ok"])
