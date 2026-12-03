@@ -84,6 +84,18 @@ class LensWebTest(unittest.TestCase):
         self.assertEqual(resp.status_code, 503)
         self.assertIn("pack.yaml", resp.get_data(as_text=True))
 
+    def test_sort_by_wage(self):
+        client = self.make()
+        with mock.patch.dict(os.environ, {"KIT_HOME": str(self.home)}):
+            self.repo.replace_wages(["15-2051"], [ROW, ("20000", "Tye, TX", "15-2051", 1, 2, 3, 200000)])
+            emp = self.repo.create("employers", {"name": "Other Co", "track": 1})
+            self.repo.create("postings", {"employer_id": emp["id"], "title": "Tye Analyst", "url": "https://x/2",
+                                          "location": "Tye, Texas, USA", "soc": "15-2051"})
+        resp = client.get("/postings?sort=wage", base_url=BASE)
+        html = resp.get_data(as_text=True)
+        self.assertEqual(resp.status_code, 200)
+        self.assertLess(html.index("Tye Analyst"), html.index("Data Analyst"))
+
     def test_posting_page_lists_target_levels_only(self):
         self.client = self.make()
         resp = self.client.get(f"/postings/{self.pid}", base_url=BASE)

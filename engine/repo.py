@@ -748,7 +748,7 @@ class Repo(PacketsMixin):
         socs = list(socs)
         rows = list(rows)
         with self.connect() as con:
-            con.executemany("DELETE FROM wages WHERE soc = ?", [(s,) for s in socs])
+            con.executemany("DELETE FROM wages WHERE soc = ?", [(s[:7],) for s in socs])
             con.executemany("INSERT OR REPLACE INTO wages (area, area_name, soc, level1, level2, level3, level4) "
                             "VALUES (?, ?, ?, ?, ?, ?, ?)", rows)
         return len(rows)

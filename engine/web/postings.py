@@ -14,11 +14,11 @@ from .pages import bp
 FILTERS = ("status", "employer_id", "fit", "q", "age")
 DECISIONS = (("apply", "Apply"), ("stretch", "Apply as stretch"), ("skip", "Skip with reason"))
 # Sort control: (key, label). "fit" is the default and groups the list (found postings by fit, then the rest).
-SORTS = (("fit", "Best fit"), ("wage", "Level IV wage"), ("posted", "Newest posted"), ("newest", "Newest found"),
+SORTS = (("fit", "Best fit"), ("wage", "Wage, highest target level"), ("posted", "Newest posted"), ("newest", "Newest found"),
          ("employer", "Employer"))
 _SORT_KEYS = {
     "fit": wagelens.sort_key,
-    "wage": lambda p: (-(p["wl"]["l4"] if p["wl"] else 0), -(p["fit"] or 0), p["id"]),
+    "wage": lambda p: (-(p["wl"]["levels"][0][1] if p["wl"] else 0), -(p["fit"] or 0), p["id"]),
     "posted": None,                                      # newest dates first, unknown last: freshness.newest
     "newest": None,
     "employer": lambda p: ((p["employer"] or "").lower(), -(p["fit"] or 0), p["id"]),

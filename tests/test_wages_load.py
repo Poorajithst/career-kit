@@ -78,6 +78,12 @@ class ReplaceWagesTest(unittest.TestCase):
         self.assertEqual(self.repo.replace_wages(A.socs, rows), 1)
         self.assertEqual(len(self.repo.wage("15-2051")), 1)
 
+    def test_reload_with_suffixed_soc_replaces_old_rows(self):
+        self.repo.replace_wages(["15-2051"], wages_load.read_oflc(self.folder, A.socs))
+        new = [("99999", "Other, TX", "15-2051", 1, 2, 3, 4)]
+        self.repo.replace_wages(["15-2051.00"], new)
+        self.assertEqual([r["area"] for r in self.repo.wage("15-2051")], ["99999"])
+
     def test_cli_wages_load(self):
         os.environ["CT_DB"] = str(self.folder / "c.db")
         try:
