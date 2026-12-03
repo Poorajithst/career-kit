@@ -1,6 +1,6 @@
 ---
-description: "Set up the career kit for a new user, or re-run one setup section: /setup, or /setup about, contact, links, visa, targets, pack, data, forms or tracker."
-argument-hint: "[about | contact | links | visa | targets | pack | data | forms | tracker]"
+description: "Set up the career kit for a new user, or re-run one setup section: /setup, or /setup about, contact, links, visa, targets, pack, data, forms, mira or tracker."
+argument-hint: "[about | contact | links | visa | targets | pack | data | forms | mira | tracker]"
 ---
 
 # Setup interview
@@ -21,7 +21,7 @@ Arguments: `$ARGUMENTS`
 2. Run `python3 engine/setup_write.py --status`. It prints one row per section: `done`, `missing` or `optional`.
    It exits 0 when nothing required is missing, else 2.
 3. Pick where to start:
-   - `$ARGUMENTS` names a section (`about`, `contact`, `links`, `visa`, `targets`, `pack`, `data`, `forms`): run only
+   - `$ARGUMENTS` names a section (`about`, `contact`, `links`, `visa`, `targets`, `pack`, `data`, `forms`, `mira`): run only
      that section, then stop and show `--status` again. Re-running a section is safe: the old file is backed up,
      no claim is duplicated, and a claim the user already verified is never changed.
    - `$ARGUMENTS` is `tracker`: run `python3 engine/ct.py init`, then stop.
@@ -41,7 +41,7 @@ Arguments: `$ARGUMENTS`
    user they apply to everyone and cannot be turned off. If they ask to turn one off, say no and explain why that
    rule exists.
 
-Interview order: **about**, **contact**, **links**, **visa**, **targets**, **pack**, **data**, **forms**, then the
+Interview order: **about**, **contact**, **links**, **visa**, **targets**, **pack**, **data**, **forms**, **mira**, then the
 first build.
 
 ## Fixed rules (shown once, cannot be turned off)
@@ -275,8 +275,50 @@ ORCID. For healthcare, ask for the public license lookup page that shows their l
 
 ### mira
 
-This step installs and connects the Mira browser extension and records the user's choices through
-`python3 engine/setup_write.py --section mira`. If they put it off, `/setup mira` brings it back.
+Mira is the browser extension that fills application forms from `me/profile.yaml` and reports each fill to the
+tracker. Nothing is typed twice. Claude does not click in the browser: give the user each step, one at a time, and
+wait for them to say it is done.
+
+**8a. Install.**
+
+1. Run `python3 engine/ct.py doctor`. Its `chrome` row must be ok (Chrome or Edge).
+2. Start the tracker with `python3 engine/web.py` and leave it running in the background. Run
+   `python3 engine/ct.py mira check` and confirm the `extension`, `web` and `profile` rows are ok. On any
+   `MISSING` row, give its `fix:` text and run it again.
+3. Give the user these clicks, one at a time, waiting for each: open `chrome://extensions` (Edge:
+   `edge://extensions`); turn on Developer mode; choose Load unpacked; pick this kit's `extension/dist` folder.
+4. Run `python3 engine/ct.py autofill-token` to create the token. Ask the user to run
+   `python3 engine/ct.py autofill-token --show` in their own terminal window (not through Claude, not with `!`),
+   copy the token, and in Mira open Settings, then Tracker, paste it, press Save token, then Test connection. Never
+   ask for the token in the chat. If they share it anyway, tell them to run `python3 engine/ct.py autofill-token
+   --rotate` and repeat this step with the new token.
+5. Run `python3 engine/ct.py mira check` until the `connected` row is ok; on any `MISSING` row give its `fix:`
+   text. When it is ok, report success with the connection time it shows.
+
+**8b. Customize.** Ask: "Do you want to customize Mira?" and offer three levels:
+
+| Level | Meaning |
+|---|---|
+| **no** | Kit defaults. |
+| **settings** | Switches only, no code. |
+| **code** | Changes to Mira itself, in the user's own copy. |
+
+- **settings:** propose switches from earlier answers and ask about one switch at a time. For example `skipEeo:
+  true` when the user wants to answer EEO questions by hand, and `skipSalary: true` when `forms.standard` has no
+  salary. The accepted keys are `hideOverlay`, `overlayDismissMs`, `skipEeo`, `skipSalary`, `saveApplications`,
+  `mlDisabled` and `verboseLogging`. Form answers come from `me/profile.yaml`. Fill the `mira` section (`install`,
+  `browser`, `customize`, `switches`), dry-run, confirm, write, as in section 2. Then run
+  `python3 engine/ct.py mira check`, show the switch lines it prints (for example set "Skip EEO questions" to on),
+  and ask the user to set each one in Mira, Settings.
+- **code:** run `python3 engine/ct.py mira check --code`; for a `node` or `pnpm` row that is not ok, give the line it
+  prints. Claude edits only files under `extension/`. From `extension/`, run `pnpm install --frozen-lockfile`,
+  `pnpm test` and `pnpm build`. Then ask the user to press reload on Mira in `chrome://extensions`, and run
+  `python3 engine/ct.py mira check` again. Changes stay in the user's copy; never push them. Sites without a
+  dedicated scanner (Taleo, PeopleAdmin, Interfolio) are filled on a best-effort basis, and the fill report lists
+  what it left.
+
+**Not now.** If the user does not want Mira yet, write `mira: {install: false}` and say they can come back with
+`/setup mira`.
 
 ## 5. First build
 
@@ -292,6 +334,6 @@ This step installs and connects the Mira browser extension and records the user'
 
 ## Not in this version yet
 
-Installing and customizing the autofill browser extension, and the automation choices (submitting approved
-packets, a daily cap, filling logins), are not part of setup yet. If the user asks, say so plainly: those steps
-will come in a later version of the kit, and until then they fill and submit every form themselves.
+The automation choices (submitting approved packets, a daily cap, filling logins) are not part of setup yet. If the
+user asks, say so plainly: those steps will come in a later version of the kit, and until then they submit every
+form themselves.

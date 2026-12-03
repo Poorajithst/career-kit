@@ -46,4 +46,4 @@ Truthful, short, and by route (`route` in `me/settings.yaml`). The user's own an
 | Contact details and links | `me/profile.yaml` | `/setup contact`, `/setup links` |
 | Packets for the extension | `me/packets/` | `python3 engine/ct.py packet <posting id> show` |
 
-The extension fills only from the packet and the profile, and submits only packets the user approved.
+The extension fills only from the packet and the profile, and submits only packets the user approved. When a fill does not reach the tracker, run `python3 engine/ct.py mira check`: it names the row that is not ok and how to fix it.

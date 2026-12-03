@@ -38,6 +38,7 @@ Claude interviews you one question at a time, in this order:
 | pack | Claude drafts your profession pack from public sources, each fact dated; you review it | `pack.yaml` |
 | data | You download the DOL files by hand; setup checks and loads them | `data/`, wage table, sponsor list |
 | forms | Work authorization, sponsorship, visa type, relocation, travel, what may leave `me/` | `profile.yaml`, `settings.yaml` |
+| mira | Installs the Mira autofill extension, connects it to the tracker, and asks whether to customize it | `settings.yaml` |
 
 Then it builds your first resume, tailors one for a sample posting, previews the job sweep and starts the tracker.
 
@@ -46,7 +47,18 @@ Claude never writes these files directly. It records your answers in `me/setup/a
 is copied to `me/setup/backups/` first. Setup never asks for a password. To see what is done, run
 `python3 engine/setup_write.py --status`; to redo one section, run `/setup <section>` (for example `/setup pack`).
 
-Not in this version yet: installing the autofill extension and the automation choices.
+Not in this version yet: the automation choices (submitting approved packets, a daily cap, filling logins).
+
+## Autofill (Mira)
+
+Mira is a browser extension that fills application forms from your `me/profile.yaml` and reports each fill to the
+tracker. It never presses Submit. It is a fork of [Mira](https://github.com/hyunwoo312/mira) by Hyunwoo Kim (MIT).
+
+- Install: run `/setup mira`. You load the prebuilt extension unpacked from the kit's `extension/dist` folder in
+  `chrome://extensions` (Edge: `edge://extensions`), so no Node is needed. Claude walks you through each click.
+- Check it any time with `python3 engine/ct.py mira check`; it lists what is missing and how to fix it.
+- To change Mira's code you need Node and pnpm (`python3 engine/ct.py mira check --code` checks them). Edit only
+  `extension/`, then run `pnpm install --frozen-lockfile`, `pnpm test` and `pnpm build` in that folder.
 
 ## Where your data lives
 

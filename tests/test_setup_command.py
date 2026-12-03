@@ -215,6 +215,41 @@ class SetupCommandTest(unittest.TestCase):
         self.assertIn("ct.py doctor", text)
         self.assertIn("`py`", text)
 
+    def test_mira_section(self):
+        mira = flat(section(read(SETUP), "### mira", "## 5. First build"))
+        for phrase in ("chrome://extensions", "edge://extensions", "Developer mode", "Load unpacked",
+                       "extension/dist", "autofill-token --show", "in their own terminal window", "Test connection",
+                       "ct.py mira check", "ct.py doctor", "Do you want to customize Mira?", "--code", "pnpm build",
+                       "pnpm install --frozen-lockfile", "install: false", "/setup mira", "switch lines",
+                       "autofill-token --rotate", "Claude does not click"):
+            self.assertIn(phrase, mira)
+        for phrase in ("cat ", "paste the token here", "paste it into the chat"):
+            self.assertNotIn(phrase, mira)
+
+    def test_mira_in_order_and_arguments(self):
+        text = read(SETUP)
+        meta = yaml.safe_load(FRONTMATTER.match(text).group(1))
+        self.assertIn("mira", meta["argument-hint"])
+        self.assertIn("mira", meta["description"])
+        start = flat(section(text, "## 1. Start", "## Fixed rules"))
+        order = start.split("Interview order:", 1)[1]
+        self.assertLess(order.index("**forms**"), order.index("**mira**"))
+        self.assertIn("`mira`", start)
+        tail = flat(text.split("## Not in this version yet", 1)[1])
+        self.assertNotIn("extension", tail)
+        self.assertIn("automation", tail)
+
+    def test_mira_in_claude_md_readme_and_campaign(self):
+        self.assertIn("ct.py mira check", read(CLAUDE).split("## Commands", 1)[1])
+        readme = read(README)
+        self.assertIn("## Autofill (Mira)", readme)
+        auto = flat(section(readme, "## Autofill (Mira)", "\n## "))
+        for phrase in ("extension/dist", "/setup mira", "ct.py mira check", "pnpm", "github.com/hyunwoo312/mira"):
+            self.assertIn(phrase, auto)
+        self.assertNotIn("Not in this version yet: installing", readme)
+        campaign = paths.ROOT / ".claude" / "skills" / "career" / "references" / "campaign.md"
+        self.assertIn("ct.py mira check", read(campaign))
+
 
 if __name__ == "__main__":
     unittest.main()
