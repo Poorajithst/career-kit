@@ -16,6 +16,7 @@
         [--account-email E] [--applicants N] [--source S] [--notes T] [--status draft|ready]
                                                       create or update the posting's application packet
   python3 engine/ct.py packet 36 show | submitted | abandon [--reason T]
+  python3 engine/ct.py pack check [PATH]             check me/pack.yaml (or PATH) and show what it says
   python3 engine/ct.py autofill-token [--rotate]      scoped token for the autofill extension (me/.autofill_token)
 
 Database path: $CT_DB, else me/tracker.db next to this file. Packet, JD and built-resume folders:
@@ -33,6 +34,7 @@ import sys
 
 import repo as repo_mod
 import paths  # noqa: E402
+import pack as pack_mod  # noqa: E402
 import person  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -330,6 +332,22 @@ def report():
     return msg
 
 
+def pack_check(rest):
+    path = pathlib.Path(rest[0]) if rest else paths.pack()
+    try:
+        p = pack_mod.load(path)
+    except (pack_mod.MissingPack, pack_mod.PackError) as e:
+        raise SystemExit(str(e)) from None
+    pages = p.resume.max_pages if p.resume.max_pages is not None else "no cap"
+    lines = [f"Pack: {p.name} ({p.sector})", f"Job codes: {', '.join(p.socs)}",
+             f"Accepted levels: {', '.join(p.level_rule.accept_levels)}", f"Page cap: {pages}"]
+    if p.visa_notes.h1b_fit == "rare":
+        lines.append("WARNING: this profession is rarely sponsored for H-1B (visa_notes.h1b_fit: rare). "
+                     "Read visa_notes before going further.")
+    lines.append("OK")
+    return "\n".join(lines)
+
+
 def main(argv):
     if not argv or argv[0] in ("-h", "--help"):
         return __doc__
@@ -338,6 +356,8 @@ def main(argv):
         return init()
     if cmd == "autofill-token":
         return autofill_token(rest)
+    if cmd == "pack" and rest[:1] == ["check"]:
+        return pack_check(rest[1:])
     if not DB.exists():
         raise SystemExit(f"{DB} not found; run: python3 engine/ct.py init")
     if cmd == "add" and rest:

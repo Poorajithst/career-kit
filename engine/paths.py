@@ -17,7 +17,7 @@ ROOT = ENGINE.parent
 
 def home() -> Path:
     override = os.environ.get("KIT_HOME")
-    return Path(override) if override else ROOT / "me"
+    return Path(override).expanduser().resolve() if override else ROOT / "me"
 
 
 def db() -> Path:
@@ -66,6 +66,18 @@ def api_token() -> Path:
 
 def autofill_token() -> Path:
     return home() / ".autofill_token"
+
+
+def pack() -> Path:
+    return home() / "pack.yaml"
+
+
+def sectors_dir() -> Path:
+    return ROOT / "sectors"
+
+
+def packs_dir() -> Path:
+    return ROOT / "packs"
 
 
 def skill_dir() -> Path:

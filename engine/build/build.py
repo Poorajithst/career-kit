@@ -14,21 +14,12 @@ ENGINE = pathlib.Path(__file__).resolve().parent.parent
 if str(ENGINE) not in sys.path:
     sys.path.insert(0, str(ENGINE))
 import paths  # noqa: E402
+from merge import deep_merge  # noqa: E402,F401
 
 CONTENT = paths.content()
 BUILD = pathlib.Path(__file__).resolve().parent  # template.html
 OUT = paths.out()
 OUT_PDF, OUT_DOCX, OUT_HTML, OUT_CHECKS = OUT / "pdf", OUT / "docx", OUT / "html", OUT / "checks"
-
-
-def deep_merge(base, overlay):
-    """Overlay wins. Dicts merge recursively; lists and scalars replace."""
-    if isinstance(base, dict) and isinstance(overlay, dict):
-        out = copy.deepcopy(base)
-        for k, v in overlay.items():
-            out[k] = deep_merge(out[k], v) if k in out else copy.deepcopy(v)
-        return out
-    return copy.deepcopy(overlay)
 
 
 def load(variant):
