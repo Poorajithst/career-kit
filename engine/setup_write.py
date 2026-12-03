@@ -83,7 +83,11 @@ def main(argv: list[str]) -> int:
     if st.stop:
         print(st.stop)
         return 3
-    lines = commit.describe(st) if args.dry_run else commit.commit(st, dt.datetime.now())
+    try:
+        lines = commit.describe(st) if args.dry_run else commit.commit(st, dt.datetime.now())
+    except commit.CommitError as e:
+        print(e)
+        return 1
     print("\n".join(lines))
     return 0
 

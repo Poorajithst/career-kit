@@ -2,9 +2,11 @@
 import contextlib
 import copy
 import io
+import sqlite3
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import yaml
 
@@ -14,7 +16,7 @@ from _setup import answers_copy, fixture_answers, fresh_home, use_home  # noqa: 
 
 import repo  # noqa: E402
 import setup_write  # noqa: E402
-from kitsetup import about  # noqa: E402
+from kitsetup import about, commit  # noqa: E402
 
 BULLET_1 = "Acme Analytics · Data Analyst · Jun 2027 – Present · bullet 1"
 
@@ -160,6 +162,53 @@ class SetupAboutTest(unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertIn("nonsense", out)
         self.assertFalse(self.home.exists())
+
+    def test_over_long_text_is_a_problem(self):
+        section = copy.deepcopy(self.about)
+        section["content"]["experience"][0]["positions"][0]["groups"][0]["bullets"][0]["text"] = \
+            "x" * (repo.MAX_TEXT + 1)
+        section["facts"][1]["claim"] = "c" * (repo.MAX_TEXT + 1)
+        answers = answers_copy("corporate", self.home, about=section)
+        code, out = run(answers, "--section", "about")
+        self.assertEqual(code, 1, out)
+        self.assertIn("about.content.experience[0].positions[0].groups[0].bullets[0].text: text longer than", out)
+        self.assertIn("about.facts[1]: claim claim longer than", out)
+        self.assertFalse(self.home.exists())
+
+    def test_tracker_failure_on_a_new_home_writes_nothing(self):
+        answers = answers_copy("corporate", self.home)
+        real, calls = commit._insert, []
+
+        def flaky(con, row):
+            calls.append(row["claim"])
+            if len(calls) > 3:
+                raise sqlite3.OperationalError("disk I/O error (injected)")
+            real(con, row)
+
+        with mock.patch.object(commit, "_insert", flaky):
+            code, out = run(answers, "--section", "about")
+        self.assertEqual(code, 1, out)
+        self.assertEqual(len(calls), 4)
+        self.assertIn("disk I/O error (injected)", out)
+        self.assertNotIn("Traceback", out)
+        self.assertFalse(self.home.exists(), list(self.home.rglob("*")) if self.home.exists() else None)
+
+    def test_tracker_failure_keeps_everything_as_it_was(self):
+        answers = answers_copy("corporate", self.home)
+        self.assertEqual(run(answers, "--section", "about")[0], 0)
+        master = (self.home / "content" / "master.yaml").read_text(encoding="utf-8")
+        before = claims(self.home)
+        data = load(answers)
+        data["about"]["content"]["experience"][0]["positions"][0]["groups"][0]["bullets"][1]["text"] = "Changed."
+        data["about"]["facts"].append({"claim": "New fact", "value": "Something new", "status": "pending"})
+        answers.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
+        with mock.patch.object(commit, "_update", side_effect=sqlite3.OperationalError("database is locked")):
+            code, out = run(answers, "--section", "about")
+        self.assertEqual(code, 1, out)
+        self.assertIn("database is locked", out)
+        self.assertEqual(claims(self.home), before)  # the new fact's insert was rolled back too
+        self.assertEqual((self.home / "content" / "master.yaml").read_text(encoding="utf-8"), master)
+        self.assertFalse((self.home / "setup").exists())
 
     def test_dry_run_writes_nothing(self):
         answers = answers_copy("corporate", self.home)

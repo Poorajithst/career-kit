@@ -5,11 +5,14 @@ from __future__ import annotations
 import copy
 import re
 
+import repo
 from kitsetup.answers import as_date
 from kitsetup.state import Staged
 
 FIELDS = ("owner", "resume_file", "stated_on", "content", "facts")
 FACT_STATUSES = ("candidate_stated", "pending")
+CLAIM_STATUSES = FACT_STATUSES  # the only statuses setup writes: never verified or retired
+CLAIM_REQUIRED = ("claim", "source")  # NOT NULL in the claims table
 OWN_LISTS = ("experience", "skills", "education")  # list sections with their own claim rules
 MASTER = "content/master.yaml"
 SETTINGS = "settings.yaml"
@@ -108,29 +111,32 @@ def _scalar_text(value) -> str | None:
     return str(value)
 
 
-def claims_from_content(content: dict, source: str, source_date: str) -> list[dict]:
-    """One candidate_stated claim per resume line of `content` (master.yaml shape). `source` is the claims'
-    source text (e.g. "resume file <name>")."""
+def _content_claims(content: dict, source: str, source_date: str) -> list[tuple[str, dict]]:
+    """(answers path, claim row) for each resume line of `content`; the path names where a problem comes from."""
     rows = []
+    where = "about.content"
 
-    def add(claim: str, value: str) -> None:
-        rows.append({"claim": claim, "value": value, "source": source, "source_date": source_date,
-                     "status": "candidate_stated", "used_in": "master.yaml", "notes": "from setup"})
+    def add(at: str, claim: str, value: str) -> None:
+        rows.append((at, {"claim": claim, "value": value, "source": source, "source_date": source_date,
+                          "status": "candidate_stated", "used_in": "master.yaml", "notes": "from setup"}))
 
-    for emp in content.get("experience") or []:
-        for pos in emp.get("positions") or []:
+    for i, emp in enumerate(content.get("experience") or []):
+        for j, pos in enumerate(emp.get("positions") or []):
+            pw = f"{where}.experience[{i}].positions[{j}]"
             name = f"{emp['employer']} · {pos['title']} · {pos['dates']}"
-            add(name, f"{pos['title']}, {emp['employer']}, {pos['dates']}")
-            bullets = [b for group in pos.get("groups") or [] for b in group.get("bullets") or []]
-            for n, bullet in enumerate(bullets, 1):
-                add(f"{name} · bullet {n}", bullet["text"])
+            add(pw, name, f"{pos['title']}, {emp['employer']}, {pos['dates']}")
+            bullets = [(f"{pw}.groups[{k}].bullets[{n}].text", b) for k, group in enumerate(pos.get("groups") or [])
+                       for n, b in enumerate(group.get("bullets") or [])]
+            for n, (at, bullet) in enumerate(bullets, 1):
+                add(at, f"{name} · bullet {n}", bullet["text"])
     if content.get("summary") is not None:
-        add("summary", content["summary"])
-    for skill in content.get("skills") or []:
-        add(f"skills · {skill['label']}", skill["detail"])
-    for edu in content.get("education") or []:
+        add(f"{where}.summary", "summary", content["summary"])
+    for i, skill in enumerate(content.get("skills") or []):
+        add(f"{where}.skills[{i}]", f"skills · {skill['label']}", skill["detail"])
+    for i, edu in enumerate(content.get("education") or []):
         parts = [_scalar_text(edu.get(k)) for k in ("degree", "school", "year")]
-        add(f"education · {edu['school']} · {edu['degree']}", ", ".join(p for p in parts if p))
+        add(f"{where}.education[{i}]", f"education · {edu['school']} · {edu['degree']}",
+            ", ".join(p for p in parts if p))
     for key, value in content.items():
         if key in OWN_LISTS or not isinstance(value, list):
             continue
@@ -139,8 +145,27 @@ def claims_from_content(content: dict, source: str, source_date: str) -> list[di
                 text = " · ".join(t for t in map(_scalar_text, item.values()) if t)
             else:
                 text = item
-            add(f"{key} · {n}", text)
+            add(f"{where}.{key}[{n - 1}]", f"{key} · {n}", text)
     return rows
+
+
+def claims_from_content(content: dict, source: str, source_date: str) -> list[dict]:
+    """One candidate_stated claim per resume line of `content` (master.yaml shape). `source` is the claims'
+    source text (e.g. "resume file <name>")."""
+    return [row for _, row in _content_claims(content, source, source_date)]
+
+
+def _check_claim(row: dict, where: str, problems: list[str]) -> None:
+    """The limits the tracker enforces on a claims row, as problems at the answers path `where`."""
+    for key in CLAIM_REQUIRED:
+        if not str(row.get(key) or "").strip():
+            problems.append(f"{where}: the claim's {key} is empty")
+    if row.get("status") not in CLAIM_STATUSES:
+        problems.append(f"{where}: claim status must be {' or '.join(CLAIM_STATUSES)}, got {row.get('status')!r}")
+    for key, value in row.items():
+        if isinstance(value, str) and len(value.strip()) > repo.MAX_TEXT:
+            label = "text" if key == "value" else f"claim {key}"
+            problems.append(f"{where}: {label} longer than {repo.MAX_TEXT} characters ({len(value.strip())})")
 
 
 def _with_file_stem(content: dict, owner: str) -> dict:
@@ -171,16 +196,19 @@ def stage(section: dict, st: Staged, problems: list[str]) -> None:
 
     owner = section["owner"].strip()
     content = _with_file_stem(section["content"], owner)
-    rows = claims_from_content(content, f"resume file {resume_file}", stated_on.isoformat())
-    rows += [{"claim": f["claim"], "value": f["value"], "status": f["status"], "source": "setup interview",
-              "source_date": stated_on.isoformat(), "notes": "from setup"} for f in facts]
+    rows = _content_claims(content, f"resume file {resume_file}", stated_on.isoformat())
+    rows += [(f"about.facts[{i}]", {"claim": f["claim"], "value": f["value"], "status": f["status"],
+                                    "source": "setup interview", "source_date": stated_on.isoformat(),
+                                    "notes": "from setup"}) for i, f in enumerate(facts)]
     seen = set()
-    for row in rows:
-        if row["claim"] in seen:
-            problems.append(f"about: two entries give the same claim {row['claim']!r}; make them differ")
-        seen.add(row["claim"])
+    for where, row in rows:
+        _check_claim(row, where, problems)
+        name = row["claim"].strip()
+        if name in seen:
+            problems.append(f"{where}: gives the claim {name!r} a second time; make the entries differ")
+        seen.add(name)
     if len(problems) > start:
         return
     st.write_yaml(MASTER, content)
     st.update_yaml(SETTINGS, {"owner": owner})
-    st.claims.extend(rows)
+    st.claims.extend(row for _, row in rows)
