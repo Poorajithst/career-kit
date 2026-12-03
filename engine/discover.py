@@ -171,11 +171,10 @@ def tracked_keys(db=None) -> dict[str, tuple[str, str]]:
 
 
 def tracker_entry(key: str, tracked: dict) -> tuple[str, str] | None:
-    """Tracker name 'amazon' matches LCA 'amazon com services'; whole-word prefix match only."""
-    for k, entry in tracked.items():
-        if k and (key == k or key.startswith(k + " ")):
-            return entry
-    return None
+    """The tracker row for an LCA employer key, for the In tracker column only: whole-word prefix match
+    ('amazon' matches 'amazon com services'), longest tracked name wins so the result does not depend on order."""
+    best = max((k for k in tracked if k and (key == k or key.startswith(k + " "))), key=len, default=None)
+    return tracked[best] if best is not None else None
 
 
 class Result(NamedTuple):
@@ -191,8 +190,9 @@ def run(rows, pk: Pack, route: str, tracked: dict, min_filings: int = 3) -> Resu
         by_key[norm(r["EMPLOYER_NAME"])].append(r)
     labels, tracker_verdict = {}, {}
     for key, rs in by_key.items():
-        entry = tracker_entry(key, tracked)
-        tracker_verdict[key] = (entry[0] or "tracked") if entry else ""
+        near = tracker_entry(key, tracked)
+        tracker_verdict[key] = (near[0] or "tracked") if near else ""
+        entry = tracked.get(key)   # cap-exempt calls need an exact name match: 'Columbia' is not 'Columbia Sportswear'
         if entry and entry[1] in ("yes", "likely"):
             labels[key] = f"tracker: {entry[1]}"
         elif not (entry and entry[1] == "no"):

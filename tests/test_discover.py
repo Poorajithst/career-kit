@@ -127,6 +127,25 @@ class RunTest(unittest.TestCase):
         acme = next(e for e in res.cap_exempt if e["employer"] == "Acme Analytics Inc.")
         self.assertEqual(acme["cap_exempt"], "tracker: yes")
 
+    def test_prefix_tracker_row_never_labels(self):
+        rows = three("Columbia Sportswear Company", "III")
+        res = discover.run(rows, A, "cap_subject", {"columbia": ("SPONSORS", "yes")})
+        self.assertEqual(res.cap_exempt, [])
+        self.assertEqual(res.cap_subject[0]["cap_exempt"], "")
+        self.assertEqual(res.cap_subject[0]["in_tracker"], "SPONSORS")
+
+    def test_prefix_tracker_no_does_not_override(self):
+        res = discover.run(three("Example State University Press", "I", "611310"), A, "cap_subject",
+                           {"example state university": ("X", "no")})
+        self.assertEqual(self.names(res.cap_exempt), ["Example State University Press"])
+
+    def test_longest_tracker_match_regardless_of_order(self):
+        rows = three("Acme Analytics Inc.", "III")
+        a, b = ("ACME_V", ""), ("ANALYTICS_V", "")
+        for tracked in ({"acme": a, "acme analytics": b}, {"acme analytics": b, "acme": a}):
+            res = discover.run(rows, A, "cap_subject", tracked)
+            self.assertEqual(res.cap_subject[0]["in_tracker"], "ANALYTICS_V")
+
     def test_no_label_is_yes(self):
         res = discover.run(self.rows, A, "both", {})
         for e in res.cap_exempt + res.cap_subject:
