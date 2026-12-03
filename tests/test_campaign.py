@@ -152,6 +152,9 @@ def seed_wages(db_path):
     con.close()
 
 
+LENS = wagelens.Lens(PLAN.default_soc, ("III", "IV"), {})
+
+
 class WageLineTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -163,22 +166,17 @@ class WageLineTest(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def test_wage_line_alias_herndon(self):
-        w = wagelens.wage_line(self.repo, "Herndon, Virginia, USA", PLAN.default_soc)
-        self.assertIn("Washington-Arlington", w["area"])
-        self.assertEqual((w["soc"], w["l3"], w["l4"]), ("15-2051", 128814, 153192))
-
     def test_wage_line_direct_city_match(self):
-        w = wagelens.wage_line(self.repo, "Seattle, Washington, USA", "15-2051")
-        self.assertEqual(w["l4"], 158350)
+        w = wagelens.wage_line(self.repo, "Seattle, Washington, USA", "15-2051", LENS)
+        self.assertEqual(w["levels"], [("IV", 158350), ("III", 133349)])
 
     def test_wage_line_arlington_state_disambiguation(self):
-        self.assertIn("Washington-Arlington", wagelens.wage_line(self.repo, "Arlington, Virginia, USA", PLAN.default_soc)["area"])
-        self.assertIn("Dallas-Fort Worth", wagelens.wage_line(self.repo, "Arlington, Texas, USA", PLAN.default_soc)["area"])
+        self.assertIn("Washington-Arlington", wagelens.wage_line(self.repo, "Arlington, Virginia, USA", PLAN.default_soc, LENS)["area"])
+        self.assertIn("Dallas-Fort Worth", wagelens.wage_line(self.repo, "Arlington, Texas, USA", PLAN.default_soc, LENS)["area"])
 
     def test_wage_line_unknown_and_remote(self):
         for loc in ("Remote", "", None, "Nowhere, Kansas, USA", "Seattle, Texas, USA"):
-            self.assertIsNone(wagelens.wage_line(self.repo, loc, None), loc)
+            self.assertIsNone(wagelens.wage_line(self.repo, loc, None, LENS), loc)
 
     def test_money_format(self):
         self.assertEqual(wagelens.money(158350), "$158.4K")

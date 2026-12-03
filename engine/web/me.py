@@ -6,6 +6,7 @@ from flask import current_app, g
 
 import pack as pack_mod
 import person
+from . import wagelens
 
 
 def get() -> person.Person:
@@ -24,6 +25,14 @@ def pack() -> pack_mod.Pack | None:
         except pack_mod.MissingPack:
             g.pack = None
     return g.pack
+
+
+def lens() -> wagelens.Lens:
+    """The wage lens for this request: the pack's target levels and area aliases (all four levels, no aliases
+    when there is no pack yet) and the user's default job code."""
+    pk = pack()
+    levels = pk.level_rule.accept_levels if pk else ("I", "II", "III", "IV")
+    return wagelens.Lens(get().default_soc, tuple(levels), dict(pk.area_aliases) if pk else {})
 
 
 def _sync_tracks(p: person.Person) -> None:

@@ -35,5 +35,5 @@
 {%- endmacro %}
 
 {% macro wage_badge(p) -%}
-{% if p.wl %}<span class="badge badge-wage" title="Level III is {{ money(p.wl.l3) }}. {{ p.wl.area }}, SOC {{ p.wl.soc }}">L4 ≥ {{ money(p.wl.l4) }}{% if lottery_route() %} · {{ p.entries }} entries{% endif %}</span>{% else %}<span class="badge badge-wage is-unknown" title="Worksite area unknown: check the wage table">Wage unknown</span>{% endif %}
+{% if p.wl %}{% set low = p.wl.levels[-1] %}<span class="badge badge-wage" title="{% for lv, amt in p.wl.levels %}Level {{ lv }} is {{ money(amt) }}. {% endfor %}{{ p.wl.area }}, SOC {{ p.wl.soc }}">L{{ {'I': 1, 'II': 2, 'III': 3, 'IV': 4}[low[0]] }} ≥ {{ money(low[1]) }}{% if lottery_route() %} · {{ p.entries }} entries{% endif %}</span>{% else %}<span class="badge badge-wage is-unknown" title="Worksite area unknown: check the wage table">Wage unknown</span>{% endif %}
 {%- endmacro %}

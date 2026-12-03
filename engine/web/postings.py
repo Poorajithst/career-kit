@@ -88,7 +88,7 @@ def postings():
     sort = _sort()
     by = "found" if sort == "newest" else "posted"                 # the date the age filter reads
     today = dt.date.today()
-    rows = [p for p in wagelens.annotate(r, rows, me.get().default_soc) if freshness.within(p, by, f["age"], today)]
+    rows = [p for p in wagelens.annotate(r, rows, me.lens()) if freshness.within(p, by, f["age"], today)]
     rows = freshness.newest(rows, by) if _SORT_KEYS[sort] is None else sorted(rows, key=_SORT_KEYS[sort])
     counts = r.pipeline()["postings"]
     return render_template("postings.html", title="Postings", active="postings", rows=rows, f=f, sort=sort,
@@ -98,7 +98,7 @@ def postings():
 
 @bp.get("/postings/<int:posting_id>")
 def posting(posting_id):
-    p = wagelens.annotate(ui.the_repo(), [_one(posting_id)], me.get().default_soc)[0]
+    p = wagelens.annotate(ui.the_repo(), [_one(posting_id)], me.lens())[0]
     application = ui.the_repo().applications_view(p["application_id"])[0] if p["application_id"] else None
     return render_template("posting.html", title=p["title"], active="postings", p=p, application=application,
                            fit_table=fit_rows(p["notes"]), packet=ui.the_repo().packet_for_posting(posting_id),
@@ -110,7 +110,7 @@ def score_posting(posting_id):
     r = ui.the_repo()
     r.score_posting(posting_id, request.form.get("fit"), request.form.get("decision"),
                     request.form.get("reason", ""), request.form.get("status") or None, actor="user")
-    p = wagelens.annotate(r, [_one(posting_id)], me.get().default_soc)[0]
+    p = wagelens.annotate(r, [_one(posting_id)], me.lens())[0]
     return ui.done(f"Score saved: {p['title']} (fit {p['fit']}, {ui.label(p['status']).lower()}).",
                    url_for("ui.postings"), "_posting_rows.html", p=p, updated=True, **_context())
 

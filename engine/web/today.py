@@ -25,7 +25,7 @@ def campaign_runway(r) -> tuple[dict, dict]:
 
 def _with_lens(r, items: list[dict]) -> list[dict]:
     """Tonight's posting items get the wage line and gate badge, the same lens the Postings page uses."""
-    rows = wagelens.annotate(r, [i["posting"] for i in items if i["kind"] == "posting"], me.get().default_soc)
+    rows = wagelens.annotate(r, [i["posting"] for i in items if i["kind"] == "posting"], me.lens())
     lens = {row["id"]: row for row in rows}
     return [{**i, "posting": lens[i["id"]]} if i["kind"] == "posting" else i for i in items]
 

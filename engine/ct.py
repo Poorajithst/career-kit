@@ -9,6 +9,7 @@
   python3 engine/ct.py sent 4 out/pdf/<resume>.pdf   log a send: creates the application row with the file hash
   python3 engine/ct.py report                        write me/dashboard.md and dashboard.html
   python3 engine/ct.py wage 15-2051 Seattle          H-1B wage levels I-IV for a SOC code and area name
+  python3 engine/ct.py wages-load [FOLDER]           load OFLC wages for the pack's job codes (default me/data/oflc)
   python3 engine/ct.py sql "SELECT ..."              read-only query
   python3 engine/ct.py log [--days N]                activity log by local day (default 7, max 90)
   python3 engine/ct.py note "<text>" [--posting N]   add a note to the activity log
@@ -348,6 +349,26 @@ def pack_check(rest):
     return "\n".join(lines)
 
 
+@cli_errors
+def wages_load(rest):
+    """`ct.py wages-load [FOLDER]`: read ALC_Export.csv and Geography.csv from FOLDER for the pack's job codes."""
+    import wages_load as loader
+    if len(rest) > 1:
+        raise SystemExit("usage: ct.py wages-load [FOLDER]")
+    folder = pathlib.Path(rest[0]) if rest else paths.data() / "oflc"
+    try:
+        socs = pack_mod.load().socs
+        rows = loader.read_oflc(folder, socs)
+    except (pack_mod.MissingPack, pack_mod.PackError, FileNotFoundError, ValueError) as e:
+        raise SystemExit(str(e)) from None
+    REPO.replace_wages(socs, rows)
+    lines = []
+    for soc in socs:
+        n = sum(1 for r in rows if r[2] == soc[:7])
+        lines.append(f"loaded {n} areas for SOC {soc[:7]}" if n else f"no rows for SOC {soc[:7]}: check the code")
+    return "\n".join(lines)
+
+
 def main(argv):
     if not argv or argv[0] in ("-h", "--help"):
         return __doc__
@@ -374,6 +395,8 @@ def main(argv):
         return report()
     if cmd == "wage" and len(rest) >= 2:
         return wage(rest[0], " ".join(rest[1:]))
+    if cmd == "wages-load":
+        return wages_load(rest)
     if cmd == "sql" and rest:
         return sql(" ".join(rest))
     if cmd == "log":
