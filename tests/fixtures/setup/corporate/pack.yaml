@@ -1,0 +1,27 @@
+# Synthetic persona for tests. Not a real person.
+# Synthetic persona pack for tests. Not a real profession guide.
+pack_version: 1
+name: "Data analyst"
+sector: corporate
+occupations:
+  - {soc: "15-2051", title: "Data Scientists"}
+titles_include: ["data analyst", "analytics analyst"]
+titles_exclude: ["intern"]
+relevance_terms: ["demand forecasting", "supply chain analytics"]
+level_rule:
+  accept_levels: [II, III, IV]
+  blank_level_floor: 85000
+search: {queries: ["data analyst"]}
+sources:
+  feeds: [greenhouse, lever, workday]
+resume:
+  format: resume
+  max_pages: 2
+  sections: [summary, experience, skills, education]
+  required: [experience, education]
+  keywords: ["Tableau", "Looker"]
+  lints: [filler, first_person]
+visa_notes:
+  h1b_fit: common
+sources_cited:
+  - {fact: "Occupation code for data analysts", url: "https://example.org/soc", date: 2026-12-02}
