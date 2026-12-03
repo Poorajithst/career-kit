@@ -134,6 +134,14 @@ class StatusTest(unittest.TestCase):
         rows = {r.section: r for r in status.status(self.home)}
         for name in ("about", "contact", "visa", "targets", "pack", "forms", "tracker"):
             self.assertEqual(rows[name].state, "done", (name, rows[name]))
+        self.assertEqual([n for n, r in rows.items() if r.state == "missing"], ["mira", "data"])
+        (self.home / ".autofill_token").write_text("t" * 40, encoding="utf-8")
+        import mira
+        import repo as repo_module
+        repo_module.Repo(self.home / "tracker.db").record_extension_connected(mira.token_fingerprint("t" * 40))
+        code, out = run("--status")
+        self.assertEqual(code, 2, out)
+        rows = {r.section: r for r in status.status(self.home)}
         self.assertEqual([n for n, r in rows.items() if r.state == "missing"], ["data"])
 
         import repo

@@ -75,3 +75,7 @@ forms:
   custom: []
   approved: true
   outbound: ask
+mira:
+  install: true
+  browser: edge
+  customize: "no"

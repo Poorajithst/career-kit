@@ -81,14 +81,14 @@ class SetupCommandTest(unittest.TestCase):
 
     def test_answers_shape_matches_the_writer(self):
         """The YAML shape setup.md repeats parses, and each section uses only keys its writer accepts."""
-        from kitsetup import about, profile, settings
+        from kitsetup import about, mirastep, profile, settings
         block = re.search(r"```yaml\n(.*?)```", read(SETUP), re.S)
         self.assertIsNotNone(block, "setup.md has no yaml block for the answers file")
         shape = yaml.safe_load(block.group(1))
         self.assertEqual(list(shape), ["answers_version", *SECTION_ORDER])
         accepted = {"about": about.FIELDS, "contact": profile.CONTACT_KEYS, "links": profile.LINK_KEYS,
                     "visa": settings.VISA_KEYS, "targets": settings.TARGET_KEYS, "pack": ("file", "rare_ack"),
-                    "forms": profile.FORMS_KEYS}
+                    "forms": profile.FORMS_KEYS, "mira": mirastep.KEYS}
         for name, keys in accepted.items():
             self.assertLessEqual(set(shape[name]), set(keys), f"setup.md's {name} names a key the writer refuses")
 

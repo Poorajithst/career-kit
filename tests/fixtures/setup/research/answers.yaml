@@ -80,3 +80,5 @@ forms:
   custom: []
   approved: true
   outbound: ask
+mira:
+  install: false

@@ -5,10 +5,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+import mira
 import pack
 import paths
 
-REQUIRED = ("about", "contact", "visa", "targets", "pack", "forms", "tracker")
+REQUIRED = ("about", "contact", "visa", "targets", "pack", "forms", "mira", "tracker")
 LINK_KEYS = ("linkedin", "portfolio", "github", "scholar", "orcid", "licenseLookup")
 
 
@@ -55,6 +56,18 @@ def _data_row(home: Path) -> Row:
     return Row("data", "done", "DOL files in place and loaded")
 
 
+def _mira_row(home: Path) -> Row:
+    choice = _yaml(home / "settings.yaml").get("mira")
+    if isinstance(choice, dict) and choice.get("install") is False:
+        return Row("mira", "done", "not installed (the user's choice): /setup mira to install")
+    if isinstance(choice, dict) and choice.get("install") is True:
+        token = mira.read_token(home / ".autofill_token")
+        when = mira.connected_at(home / "tracker.db", mira.token_fingerprint(token)) if token else None
+        if when:
+            return Row("mira", "done", f"connected {when}")
+    return Row("mira", "missing", "run /setup mira")
+
+
 def status(home: Path) -> list[Row]:
     home = Path(home)
     profile, settings = _yaml(home / "profile.yaml"), _yaml(home / "settings.yaml")
@@ -67,6 +80,7 @@ def status(home: Path) -> list[Row]:
         _row("targets", bool(settings.get("tracks") and settings.get("pace_start")), "tracks and pace set"),
         _pack_row(home),
         _row("forms", bool(profile.get("standard")) and profile.get("approved") is True, "profile approved"),
+        _mira_row(home),
         _data_row(home),
         _row("tracker", (home / "tracker.db").is_file(), "tracker.db"),
     ]

@@ -156,6 +156,13 @@ forms:
     - {match: "<words in the form question>", answer: "<the user's answer>"}
   approved: false
   outbound: ask                            # ask or resume_only
+mira:
+  install: true                            # false: not now; nothing else allowed
+  browser: chrome                          # chrome or edge
+  customize: settings                      # no, settings or code
+  switches:                                # only with settings or code; only keys Mira has
+    skipEeo: true
+    overlayDismissMs: 15000                # 4000, 8000, 15000 or null
 ```
 
 ## 4. The sections
@@ -265,6 +272,11 @@ ORCID. For healthcare, ask for the public license lookup page that shows their l
    (only built resumes leave `me/`; messages stay drafts for them to rewrite and send).
 5. Write the section with `approved: false`. Ask the user to read `me/profile.yaml`. Only after they have read it
    and said yes, set `approved: true` and write the section again.
+
+### mira
+
+This step installs and connects the Mira browser extension and records the user's choices through
+`python3 engine/setup_write.py --section mira`. If they put it off, `/setup mira` brings it back.
 
 ## 5. First build
 

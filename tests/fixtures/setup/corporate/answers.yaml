@@ -85,3 +85,8 @@ forms:
   custom: []
   approved: false
   outbound: ask
+mira:
+  install: true
+  browser: chrome
+  customize: settings
+  switches: {skipEeo: true}
