@@ -1,19 +1,27 @@
 #!/usr/bin/env python3
 """Build resume PDF, DOCX and plain-text check from content/master.yaml (+ optional variant overlay).
 
+The section list, order, headings, page cap, keywords and lints come from me/pack.yaml.
+Exit status 1 when the report has a problem (over the page cap, contact not extractable, lint hits).
+
 Usage:
   python3 engine/build/build.py                # master
   python3 engine/build/build.py --variant content/variants/<name>.yaml   (run from your me/ folder)
 Outputs (since 30 Nov 2026) land in out/pdf/, out/docx/, out/html/ and out/checks/ (<stem>.txt + <stem>.report.txt).
 """
 import argparse, json, pathlib, re, shutil, subprocess, sys
+from dataclasses import dataclass, field
 import yaml
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 ENGINE = pathlib.Path(__file__).resolve().parent.parent
 if str(ENGINE) not in sys.path:
     sys.path.insert(0, str(ENGINE))
+if str(pathlib.Path(__file__).resolve().parent) not in sys.path:
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))  # lint.py, when imported as build.build
+import pack as pack_mod  # noqa: E402
 import paths  # noqa: E402
+import lint  # noqa: E402
 from merge import deep_merge  # noqa: E402
 
 CONTENT = paths.content()
@@ -30,9 +38,29 @@ def load(variant):
     return data
 
 
-def render_html(data):
+LIST_SECTIONS = ("highlights", "leadership", "certifications", "licenses", "publications", "presentations",
+                 "grants", "teaching", "research", "service")
+
+
+def sections(data, rules):
+    """(key, heading, content) for each section in rules.sections order, skipping keys with no entries."""
+    out = []
+    for key in rules.sections:
+        content = data.get(key)
+        if not content:
+            if key in rules.required:
+                raise ValueError(f"required section '{key}' has no entries in master.yaml")
+            continue
+        heading = rules.headings.get(key) or pack_mod.SECTIONS[key]
+        if key == "graduate_experience":
+            heading = rules.headings.get(key) or content.get("heading", "")
+        out.append((key, heading, content))
+    return out
+
+
+def render_html(data, rules):
     env = Environment(loader=FileSystemLoader(str(BUILD)), autoescape=select_autoescape(["html"]))
-    return env.get_template("template.html").render(**data)
+    return env.get_template("template.html").render(sections=sections(data, rules), **data)
 
 
 def chrome_pdf(html_path, pdf_path):
@@ -40,11 +68,11 @@ def chrome_pdf(html_path, pdf_path):
     if not chrome:
         sys.exit("Chrome not found")
     cmd = [chrome, "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
-           f"--print-to-pdf={pdf_path}", f"file://{html_path}"]
+           f"--print-to-pdf={pdf_path}", html_path.as_uri()]
     subprocess.run(cmd, check=True, capture_output=True)
 
 
-def build_docx(data, docx_path):
+def build_docx(data, rules, docx_path):
     from docx import Document
     from docx.shared import Pt, RGBColor, Inches
     from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -113,9 +141,13 @@ def build_docx(data, docx_path):
         p.paragraph_format.space_after = Pt(0)
         p.paragraph_format.keep_together = True
         if isinstance(text, dict):
-            r = p.add_run(text["lead"] + ": ")
-            r.bold = True
+            if text.get("lead"):
+                r = p.add_run(text["lead"] + ": ")
+                r.bold = True
             p.add_run(text["text"])
+            if text.get("year"):
+                r = p.add_run(f" ({text['year']})")
+                r.font.color.rgb = muted
         else:
             p.add_run(text)
         return p
@@ -147,92 +179,129 @@ def build_docx(data, docx_path):
             r = p.add_run(num); r.bold = True; r.font.size = Pt(11.3); r.font.color.rgb = accent
             r = p.add_run(" " + label); r.font.size = Pt(9.2); r.font.color.rgb = muted
 
-    heading("Summary")
-    para(data["summary"], space_after=2)
+    def experience(entries):
+        for r in entries:
+            role_line(r["employer"], r.get("location", ""))
+            if r.get("employer_note"):
+                para(r["employer_note"], size=9.2, italic=True, color=muted, space_after=1).paragraph_format.keep_with_next = True
+            for pos in r["positions"]:
+                role_line(pos["title"], pos["dates"], size=10)
+                if pos.get("note"):
+                    para(pos["note"], size=9.2, italic=True, color=muted, space_after=1)
+                if pos.get("scope"):
+                    para(pos["scope"], space_after=2)
+                for g in pos["groups"]:
+                    if g.get("label"):
+                        para(g["label"], bold=True, size=9.2, color=accent, space_after=1)
+                    for b in g["bullets"]:
+                        bullet(b)
 
-    if data.get("highlights"):
-        heading("Selected Results")
-        for x in data["highlights"]:
-            bullet(x)
+    def graduate_experience(ge):
+        if ge.get("context"):
+            para(ge["context"], size=9.2, italic=True, color=muted, space_after=2)
+        for r in ge["roles"]:
+            role_line(r["employer"], r.get("location", ""))
+            role_line(r["title"], r["dates"], size=10)
+            if r.get("note"):
+                para(r["note"], size=9.2, italic=True, color=muted, space_after=1).paragraph_format.keep_with_next = True
+            for b in r["bullets"]:
+                bullet(b)
 
-    heading("Professional Experience")
-    for r in data["experience"]:
-        role_line(r["employer"], r.get("location", ""))
-        if r.get("employer_note"):
-            para(r["employer_note"], size=9.2, italic=True, color=muted, space_after=1).paragraph_format.keep_with_next = True
-        for pos in r["positions"]:
-            role_line(pos["title"], pos["dates"], size=10)
-            if pos.get("note"):
-                para(pos["note"], size=9.2, italic=True, color=muted, space_after=1)
-            if pos.get("scope"):
-                para(pos["scope"], space_after=2)
-            for g in pos["groups"]:
-                if g.get("label"):
-                    para(g["label"], bold=True, size=9.2, color=accent, space_after=1)
-                for b in g["bullets"]:
-                    bullet(b)
+    def skills(entries):
+        for s in entries:
+            p = doc.add_paragraph()
+            p.paragraph_format.space_after = Pt(1)
+            r = p.add_run(s["label"] + ": ")
+            r.bold = True
+            p.add_run(s["detail"])
 
-    ge = data.get("graduate_experience")
-    if ge:
-        heading(ge["heading"])
-    if ge and ge.get("context"):
-        para(ge["context"], size=9.2, italic=True, color=muted, space_after=2)
-    for r in (ge["roles"] if ge else []):
-        role_line(r["employer"], r.get("location", ""))
-        role_line(r["title"], r["dates"], size=10)
-        if r.get("note"):
-            para(r["note"], size=9.2, italic=True, color=muted, space_after=1).paragraph_format.keep_with_next = True
-        for b in r["bullets"]:
-            bullet(b)
+    def education(entries):
+        for e in entries:
+            p = doc.add_paragraph()
+            p.paragraph_format.space_after = Pt(1)
+            r = p.add_run(e["degree"])
+            r.bold = True
+            p.add_run(f", {e['school']} ({e['year']})")
 
-    heading("Core Skills")
-    for s in data["skills"]:
-        p = doc.add_paragraph()
-        p.paragraph_format.space_after = Pt(1)
-        r = p.add_run(s["label"] + ": ")
-        r.bold = True
-        p.add_run(s["detail"])
-
-    heading("Community Leadership")
-    for x in data["leadership"]:
-        bullet(x)
-
-    heading("Education and Certifications")
-    for e in data["education"]:
-        p = doc.add_paragraph()
-        p.paragraph_format.space_after = Pt(1)
-        r = p.add_run(e["degree"])
-        r.bold = True
-        p.add_run(f", {e['school']} ({e['year']})")
-    p = doc.add_paragraph()
-    r = p.add_run("Certifications: "); r.bold = True
-    p.add_run("  \u00b7  ".join(data["certifications"]))
+    for key, title, content in sections(data, rules):
+        heading(title)
+        if key == "summary":
+            para(content, space_after=2)
+        elif key == "experience":
+            experience(content)
+        elif key == "graduate_experience":
+            graduate_experience(content)
+        elif key == "skills":
+            skills(content)
+        elif key == "education":
+            education(content)
+        else:
+            for x in content:
+                bullet(x)
 
     doc.save(docx_path)
 
 
-def checks(pdf_path, txt_path, report_path, data):
+@dataclass
+class Report:
+    pages: int
+    page_limit: int | None
+    words: int
+    contact_ok: bool
+    keywords: dict[str, int]
+    missing: list[str]
+    hits: list = field(default_factory=list)
+    problems: list[str] = field(default_factory=list)
+
+    @property
+    def ok(self) -> bool:
+        return not self.problems and not self.hits and self.contact_ok
+
+    def lines(self) -> list[str]:
+        out = [f"Pages: {self.pages}", f"Words: {self.words}", f"Contact extractable: {self.contact_ok}",
+               "Keyword counts: " + json.dumps(self.keywords),
+               "Missing keywords: " + (", ".join(self.missing) if self.missing else "none")]
+        if self.hits:
+            out += [f"Lint {h.rule}:{h.line_no}: {h.line}" for h in self.hits]
+        else:
+            out.append("Lint: none")
+        out += [f"Problem: {p}" for p in self.problems]
+        return out
+
+
+def squash(text):
+    return re.sub(r"\s+", " ", text)
+
+
+def evaluate(text, pages, data, rules):
+    """Judge the extracted resume text against the pack's rules. Pure: no files, no subprocesses."""
+    low = squash(text.lower())
+    kws = data.get("meta", {}).get("keywords") or list(rules.keywords)
+    found = {k: low.count(k.lower()) for k in kws}
+    h = data["header"]
+    flat = squash(text)
+    must = [h["name"], *h.get("contact", [])]
+    contact_ok = all(squash(str(m)) in flat for m in must)
+    problems = []
+    if rules.max_pages is not None and pages > rules.max_pages:
+        problems.append(f"Pages: {pages} over the limit of {rules.max_pages}")
+    if not contact_ok:
+        problems.append("contact details are not extractable from the PDF text")
+    return Report(pages=pages, page_limit=rules.max_pages, words=len(text.split()), contact_ok=contact_ok,
+                  keywords=found, missing=[k for k, n in found.items() if n == 0],
+                  hits=lint.run(text, rules.lints, rules.custom_lints), problems=problems)
+
+
+def checks(pdf_path, txt_path, report_path, data, rules):
     info = subprocess.run(["pdfinfo", str(pdf_path)], capture_output=True, text=True).stdout
     pages = int(re.search(r"Pages:\s+(\d+)", info).group(1))
     subprocess.run(["pdftotext", "-layout", str(pdf_path), str(txt_path)], check=True)
     text = txt_path.read_text(encoding="utf-8", errors="replace")
-    words = len(text.split())
-    # Keyword presence: the user's own list in meta.keywords (master.yaml or a variant). The profession pack
-    # supplies a default list from Plan 2 on; with none set, no keywords are checked.
-    kws = data.get("meta", {}).get("keywords") or []
-    low = re.sub(r"\s+", " ", text.lower())
-    found = {k: low.count(k.lower()) for k in kws}
-    missing = [k for k, n in found.items() if n == 0]
-    # Sanity: name, email, phone present in body text
-    must = [data["header"]["contact"][2], data["header"]["contact"][1]]
-    contact_ok = all(m in text for m in must)
-    lines = [f"PDF: {pdf_path.relative_to(OUT).as_posix()}", f"Pages: {pages}", f"Words: {words}",
-             f"Contact extractable: {contact_ok}",
-             "Keyword counts: " + json.dumps(found),
-             "Missing keywords: " + (", ".join(missing) if missing else "none")]
+    report = evaluate(text, pages, data, rules)
+    lines = [f"PDF: {pdf_path.relative_to(OUT).as_posix()}", *report.lines()]
     report_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
-    return pages
+    return report
 
 
 def main():
@@ -240,17 +309,26 @@ def main():
     ap.add_argument("--variant", default=None)
     ap.add_argument("--no-docx", action="store_true")
     a = ap.parse_args()
+    try:
+        rules = pack_mod.load().resume
+    except (pack_mod.MissingPack, pack_mod.PackError) as e:
+        sys.exit(str(e))
     for d in (OUT_PDF, OUT_DOCX, OUT_HTML, OUT_CHECKS):
         d.mkdir(parents=True, exist_ok=True)
     data = load(a.variant)
     stem = data["meta"]["file_stem"]
     html_path = OUT_HTML / f"{stem}.html"
     pdf_path = OUT_PDF / f"{stem}.pdf"
-    html_path.write_text(render_html(data), encoding="utf-8")
+    try:
+        html_path.write_text(render_html(data, rules), encoding="utf-8")
+    except ValueError as e:
+        sys.exit(str(e))
     chrome_pdf(html_path, pdf_path)
     if not a.no_docx:
-        build_docx(data, OUT_DOCX / f"{stem}.docx")
-    checks(pdf_path, OUT_CHECKS / f"{stem}.txt", OUT_CHECKS / f"{stem}.report.txt", data)
+        build_docx(data, rules, OUT_DOCX / f"{stem}.docx")
+    report = checks(pdf_path, OUT_CHECKS / f"{stem}.txt", OUT_CHECKS / f"{stem}.report.txt", data, rules)
+    if not report.ok:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

@@ -17,6 +17,7 @@
         [--account-email E] [--applicants N] [--source S] [--notes T] [--status draft|ready]
                                                       create or update the posting's application packet
   python3 engine/ct.py packet 36 show | submitted | abandon [--reason T]
+  python3 engine/ct.py lint FILE                     run the pack's lints on a .txt or .pdf (rule:line: text per hit)
   python3 engine/ct.py pack check [PATH]             check me/pack.yaml (or PATH) and show what it says
   python3 engine/ct.py autofill-token [--rotate]      scoped token for the autofill extension (me/.autofill_token)
 
@@ -349,6 +350,36 @@ def pack_check(rest):
     return "\n".join(lines)
 
 
+def lint_file(rest):
+    """`ct.py lint FILE`: the pack's lints over a .txt (or a .pdf, read through pdftotext -layout)."""
+    import subprocess
+    import tempfile
+    from build import lint as lint_mod
+    if len(rest) != 1:
+        raise SystemExit("usage: ct.py lint FILE")
+    path = pathlib.Path(rest[0])
+    if not path.is_file():
+        raise SystemExit(f"{path} not found")
+    try:
+        rules = pack_mod.load().resume
+    except (pack_mod.MissingPack, pack_mod.PackError) as e:
+        raise SystemExit(str(e)) from None
+    if path.suffix.lower() == ".pdf":
+        with tempfile.TemporaryDirectory(prefix="ct lint ") as tmp:
+            out = pathlib.Path(tmp) / "resume.txt"
+            try:
+                subprocess.run(["pdftotext", "-layout", str(path), str(out)], check=True, capture_output=True)
+            except (OSError, subprocess.CalledProcessError) as e:
+                raise SystemExit(f"could not read {path.name} with pdftotext: {e}") from None
+            text = out.read_text(encoding="utf-8", errors="replace")
+    else:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    hits = lint_mod.run(text, rules.lints, rules.custom_lints)
+    if not hits:
+        return "lint: none"
+    raise SystemExit("\n".join(f"{h.rule}:{h.line_no}: {h.line}" for h in hits))
+
+
 @cli_errors
 def wages_load(rest):
     """`ct.py wages-load [FOLDER]`: read ALC_Export.csv and Geography.csv from FOLDER for the pack's job codes."""
@@ -379,6 +410,8 @@ def main(argv):
         return autofill_token(rest)
     if cmd == "pack" and rest[:1] == ["check"]:
         return pack_check(rest[1:])
+    if cmd == "lint":
+        return lint_file(rest)
     if not DB.exists():
         raise SystemExit(f"{DB} not found; run: python3 engine/ct.py init")
     if cmd == "add" and rest:
