@@ -20,6 +20,9 @@ LINKS = (
     ("github", "GitHub", "url"),
     ("medium", "Medium", "url"),
     ("portfolio", "Website", "url"),
+    ("scholar", "Google Scholar", "url"),
+    ("orcid", "ORCID", "url"),
+    ("licenseLookup", "License lookup", "url"),
     ("email", "Email", "email"),
     ("phone", "Phone", "phone"),
 )
