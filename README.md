@@ -66,6 +66,10 @@ python3 engine/ct.py wages-load           # or: ct.py wages-load FOLDER
 `me/settings.yaml` is cap-exempt, only the cap-exempt list is shown. Cap-exempt is a likely signal: confirm with the
 employer before relying on it.
 
+**Job sweep.** The sweep reads the feeds in `me/sources.yaml`; the pack's title words decide what is kept. Its
+`min_relevance` now defaults to 0, so relevance words only rank postings. RSS and Atom feed fields are described in
+`packs/README.md`.
+
 ## Run the tracker
 
 ```

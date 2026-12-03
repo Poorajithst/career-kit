@@ -171,10 +171,11 @@ def bad_settings(e):
 
 def bad_pack(e):
     """me/pack.yaml exists but cannot be used: name the file and the problems, instead of a 500."""
-    message = f"Your profession pack file (pack.yaml) has a problem: {e} Run /setup pack to rewrite it."
+    message = str(e)   # already names the file, lists the problems one per line and ends with the /setup pack hint
     if security._is_api():
         return security.api_error(503, "pack_invalid", message)
-    return render_template("error.html", title="Pack needs fixing", message=message, active=None), 503
+    return render_template("error.html", title="Pack needs fixing", message=message, active=None,
+                           multiline=True), 503
 
 
 def install(app):

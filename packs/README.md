@@ -59,11 +59,28 @@ packet_documents: [cover_letter]         # documents in an application packet
 sources_cited: [{fact: "...", url: "https://...", date: 2026-12-02}]   # at least one
 ```
 
+## Job sweep sources
+
+The feeds the sweep reads are listed in `me/sources.yaml` (kinds: amazon, greenhouse, lever, workday, ashby, rss). A
+feed can be a plain RSS 2.0 or Atom address:
+
+```yaml
+sources:
+  - {employer: "Example Hospital", kind: rss, url: "https://jobs.example.org/feed.xml", location: "Springfield, IL"}
+```
+
+- `kind: rss` and `url` (must start with `http://` or `https://`) are required.
+- `location` is the default place for items that do not name one; an item with its own location keeps it.
+- `queries` is not used by rss feeds.
+- An item without a link is skipped. For Atom, the entry's `rel="alternate"` link (or a link with no `rel`) is the page.
+- `min_relevance` now defaults to 0: the pack's title words decide which postings are kept, and `relevance_terms` only
+  rank them. Set `min_relevance` on the file or on a source if you want a stricter cut.
+
 Resume sections you can use, with their default headings: `summary` Summary, `highlights` Selected Results,
 `experience` Professional Experience, `graduate_experience` (takes its heading from its own `heading` field),
 `skills` Core Skills, `leadership` Community Leadership, `education` Education, `certifications` Certifications,
 `licenses` Licenses, `publications` Publications, `presentations` Presentations, `grants` Grants and Funding,
 `teaching` Teaching, `research` Research Experience, `service` Service.
 
-Built-in lints, both case-insensitive: `first_person` flags I, my, we and our; `filler` flags phrases such as
+Built-in lints: `first_person` flags a capital I standing alone, and my, we and our in any capitals (not "Level I", "Phase I/II", "Type I", "i.e." or an address like my.name@example.com); `filler` flags phrases such as
 "responsible for", "helped", "results-driven" and "team player". Add your own under `custom_lints`.

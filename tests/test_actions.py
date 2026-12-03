@@ -222,6 +222,14 @@ class SweepPackWebTest(ActionTest):
         self.assertIn("pack.yaml", html)
         self.assertIn("/setup pack", html)
 
+    def test_bad_pack_page_says_setup_pack_once_and_keeps_line_breaks(self):
+        self.use_pack("name: x\n")
+        html = self.post("/sweep", {"mode": "preview"}).get_data(as_text=True)
+        self.assertEqual(html.count("/setup pack"), 1)
+        self.assertIn('class="lede multiline"', html)
+        css = (pathlib.Path(__file__).resolve().parent.parent / "engine" / "web" / "static" / "pages.css").read_text()
+        self.assertRegex(css, r"\.multiline\s*\{\s*white-space:\s*pre-line")
+
     def test_missing_pack_is_a_message_on_the_page(self):
         self.use_pack()
         r = self.post("/sweep", {"mode": "preview"})

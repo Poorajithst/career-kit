@@ -60,8 +60,14 @@ def http_json(url, body=None):
             time.sleep(RETRY_WAITS[attempt])
 
 
+def _require_http(url) -> None:
+    if not str(url).lower().startswith(("http://", "https://")):
+        raise ValueError(f"feed url must start with http:// or https://, got {str(url)[:60]!r}")
+
+
 def http_text(url) -> str:
-    """GET a public page as text; same user agent and HTTP 429 retry as http_json."""
+    """GET a public page as text; same user agent and HTTP 429 retry as http_json. Only http(s) URLs."""
+    _require_http(url)
     for attempt in range(len(RETRY_WAITS) + 1):
         req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/rss+xml, application/atom+xml, "
                                                                            "application/xml, text/xml, */*"})
@@ -154,19 +160,34 @@ def _text(el, *names):
     return ""
 
 
+def _atom_href(entry) -> str:
+    """The entry's page: a link with rel="alternate", else one with no rel; self/replies/etc. are never the page."""
+    links = entry.findall(ATOM + "link")
+    for want in ("alternate", None):
+        for link in links:
+            if link.get("rel") == want and link.get("href"):
+                return link.get("href")
+    return ""
+
+
 def fetch_rss(src):
     """An RSS 2.0 or Atom feed. A document with a DOCTYPE is refused (entity tricks), not parsed."""
+    _require_http(src["url"])
     text = http_text(src["url"])
     if "<!doctype" in text.lower():
         raise ValueError("feed contains a DOCTYPE declaration; refusing to parse it")
     root = ET.fromstring(text)
     default_loc = src.get("location", "")
     for item in root.iter("item"):
+        if not _text(item, "link"):
+            continue
         yield (_text(item, "title"), _text(item, "link"), _text(item, "location") or default_loc,
                iso_date(_text(item, "pubDate")))
     for entry in root.iter(ATOM + "entry"):
-        link = entry.find(ATOM + "link")
-        yield (_text(entry, ATOM + "title"), (link.get("href", "") if link is not None else ""),
+        href = _atom_href(entry)
+        if not href:
+            continue
+        yield (_text(entry, ATOM + "title"), href,
                _text(entry, "location", ATOM + "location") or default_loc,
                iso_date(_text(entry, ATOM + "published", ATOM + "updated")))
 
@@ -223,6 +244,8 @@ def sweep(cfg, pk, dry_run=False, fetchers=FETCHERS, connect=ct.connect, actor="
             kept = 0
             for hit in hits:
                 title, url, loc = hit[:3]
+                if not url:
+                    continue   # a posting without a link cannot be tracked or de-duplicated
                 posted = hit[3] if len(hit) > 3 else None   # feeds give the post date; older fakes give 3 fields
                 score = relevance(title, pk)
                 floor = src.get("min_relevance", cfg.get("min_relevance", 0))

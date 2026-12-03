@@ -40,6 +40,53 @@ class FetchRssTest(unittest.TestCase):
         self.assertEqual(self.fetch(ATOM), [("Analytics Analyst", "https://jobs.example/a1", "United States",
                                              "2026-11-28")])
 
+    def test_atom_prefers_alternate_link(self):
+        text = ('<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>T</title>'
+                '<link rel="replies" href="https://jobs.example/replies"/>'
+                '<link rel="self" href="https://jobs.example/self"/>'
+                '<link rel="alternate" href="https://jobs.example/page"/>'
+                '<published>2026-11-20T10:00:00Z</published></entry></feed>')
+        self.assertEqual(self.fetch(text), [("T", "https://jobs.example/page", "United States", "2026-11-20")])
+
+    def test_atom_link_without_rel_is_used_and_non_page_links_alone_skip_the_entry(self):
+        text = ('<feed xmlns="http://www.w3.org/2005/Atom">'
+                '<entry><title>Plain</title><link href="https://jobs.example/p"/></entry>'
+                '<entry><title>OnlySelf</title><link rel="self" href="https://jobs.example/s"/></entry></feed>')
+        self.assertEqual([h[:2] for h in self.fetch(text)], [("Plain", "https://jobs.example/p")])
+
+    def test_atom_entry_with_only_published(self):
+        text = ('<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>P</title>'
+                '<link href="https://jobs.example/q"/><published>2026-11-21T08:00:00Z</published></entry></feed>')
+        self.assertEqual(self.fetch(text)[0][3], "2026-11-21")
+
+    def test_rss_item_without_link_is_skipped(self):
+        text = '<rss><channel><item><title>No link</title></item></channel></rss>'
+        self.assertEqual(self.fetch(text), [])
+
+    def test_non_http_urls_are_refused(self):
+        for url in ("file:///etc/passwd", "ftp://x/y", "javascript:1", ""):
+            with self.assertRaises(ValueError):
+                list(sweep.fetch_rss({"url": url}))
+            with self.assertRaises(ValueError):
+                sweep.http_text(url)
+
+    def test_sweep_never_inserts_an_empty_url(self):
+        import ct, os, tempfile, importlib, pack
+        from _persona import FIXTURES
+        with tempfile.TemporaryDirectory() as tmp:
+            os.environ["CT_DB"] = str(Path(tmp) / "t.db")
+            try:
+                importlib.reload(ct).init()
+                s = importlib.reload(sweep)
+                fetchers = {"fake": lambda src: iter([("Data Analyst", "", "Springfield, IL", None)])}
+                out = s.sweep({"sources": [{"employer": "R", "kind": "fake"}]},
+                              pack.load(FIXTURES / "persona" / "me" / "pack.yaml"), fetchers=fetchers)
+                self.assertIn("ok     R: 1 fetched, 0 new", out)
+                n = ct.connect().execute("SELECT COUNT(*) FROM postings").fetchone()[0]
+                self.assertEqual(n, 0)
+            finally:
+                os.environ.pop("CT_DB", None)
+
     def test_doctype_refused(self):
         with self.assertRaises(ValueError):
             self.fetch('<?xml version="1.0"?><!DOCTYPE rss [<!ENTITY x "y">]><rss><channel/></rss>')
