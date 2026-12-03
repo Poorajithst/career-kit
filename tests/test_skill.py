@@ -99,7 +99,8 @@ class SkillTest(unittest.TestCase):
     def test_jd_intake_flags_acwia_wages_for_cap_subject_postings(self):
         text = " ".join(read(SKILL / "references" / "jd-intake.md").split())
         self.assertIn("If `pack show` says ACWIA", text)
-        self.assertIn("lower bound of the required level", text)
+        self.assertIn("upper bound of the required level", text)
+        self.assertNotIn("lower bound", text)
 
     def test_pack_show(self):
         out = ct.main(["pack", "show", str(FIXTURES / "persona_b" / "me" / "pack.yaml")])

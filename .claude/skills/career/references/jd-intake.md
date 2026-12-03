@@ -22,7 +22,7 @@ Read `route` from `me/settings.yaml`. With `both`, run both columns and say whic
 |---|---|---|
 | Sponsor evidence | The employer's H-1B filings for this kind of role (`python3 engine/discover.py`, the Employers page) | A cap-exempt label (university, affiliated hospital, nonprofit research) is a signal only |
 | Label meaning | Filings, not size or fame | `possibly: … confirm` and `likely` are never a yes; only the employer's own page or a DSO/attorney makes it yes |
-| Wage | `python3 engine/ct.py wage <SOC> <area>` gives the level line (its first line names the wage source); compare the posted pay with it. If `pack show` says ACWIA, the level read is overstated for cap-subject employers, which file at ALC levels: say so and treat it as a lower bound of the required level (the ALC wage for that level is higher) | Note the level; no level filter |
+| Wage | `python3 engine/ct.py wage <SOC> <area>` gives the level line (its first line names the wage source); compare the posted pay with it. If `pack show` says ACWIA, the level read is overstated for cap-subject employers, which file at ALC levels: say so and treat it as an upper bound of the required level (the ALC level for that wage may be lower) | Note the level; no level filter |
 | Pass when | The pay reaches a level the pack accepts (`python3 engine/ct.py pack check` lists them) | The user has confirmed, or plans to confirm, cap-exempt status with the employer |
 
 Skip at once, whatever the fit: the posting says no sponsorship, requires citizenship or permanent residence, or
