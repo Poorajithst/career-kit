@@ -16,6 +16,7 @@ import paths
 
 ROUTES = ("cap_subject", "cap_exempt", "both")
 MILESTONE_KINDS = ("start", "gate", "registration", "later")
+OUTBOUND = ("ask", "resume_only")
 KEYS = ("owner", "goal", "route", "milestones", "weekly_target", "pace_start", "tracks", "default_soc")
 
 
@@ -41,6 +42,13 @@ class Milestone(NamedTuple):
     note: str
 
 
+class Search(NamedTuple):
+    sector: str
+    locations: tuple[str, ...]
+    remote: bool
+    pay_floor: int | None
+
+
 @dataclass(frozen=True)
 class Person:
     owner: str
@@ -51,6 +59,8 @@ class Person:
     pace_start: dt.date
     tracks: dict[int, str] = field(hash=False)
     default_soc: str
+    outbound: Literal["ask", "resume_only"] = "ask"
+    search: Search | None = None
 
 
 def _date(value, where: str) -> dt.date:
@@ -95,6 +105,20 @@ def _tracks(raw) -> dict[int, str]:
     return {int(t["id"]): str(t["name"]) for t in raw or []}
 
 
+def _search(raw) -> Search | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise ValueError("search must have sector, locations, remote and pay_floor")
+    locations = raw.get("locations") or []
+    if not isinstance(locations, list):
+        raise ValueError("search.locations must be a list of places")
+    floor = raw.get("pay_floor")
+    if floor is not None and (isinstance(floor, bool) or not isinstance(floor, int)):
+        raise ValueError(f"search.pay_floor must be a whole number or empty, got {floor!r}")
+    return Search(str(raw.get("sector") or ""), tuple(str(x) for x in locations), bool(raw.get("remote")), floor)
+
+
 def _parse(raw: dict) -> Person:
     missing = [k for k in KEYS if k not in raw]
     if missing:
@@ -104,6 +128,9 @@ def _parse(raw: dict) -> Person:
     target = raw["weekly_target"] or {}
     if not isinstance(target, dict):
         raise ValueError("weekly_target must have applications and outreach numbers")
+    outbound = raw.get("outbound", "ask")
+    if outbound not in OUTBOUND:
+        raise ValueError(f"outbound must be one of {', '.join(OUTBOUND)}, got {outbound!r}")
     return Person(
         owner=str(raw["owner"]),
         goal=str(raw["goal"]),
@@ -113,4 +140,6 @@ def _parse(raw: dict) -> Person:
         pace_start=_date(raw["pace_start"], "pace_start"),
         tracks=_tracks(raw["tracks"]),
         default_soc=str(raw["default_soc"]),
+        outbound=outbound,
+        search=_search(raw.get("search")),
     )

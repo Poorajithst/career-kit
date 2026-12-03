@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 import paths
-from kitsetup import about, answers, commit, profile
+from kitsetup import about, answers, commit, profile, settings
 from kitsetup.state import Staged
 
 # One stage function per section: stage(section_data, staged, problems). Sections without one cannot be written yet.
@@ -25,6 +25,8 @@ STAGERS = {
     "about": about.stage,
     "contact": profile.stage_contact,
     "links": profile.stage_links,
+    "visa": settings.stage_visa,
+    "targets": settings.stage_targets,
     "forms": profile.stage_forms,
 }
 
