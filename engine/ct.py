@@ -19,6 +19,7 @@
   python3 engine/ct.py packet 36 show | submitted | abandon [--reason T]
   python3 engine/ct.py lint FILE                     run the pack's lints on a .txt or .pdf (rule:line: text per hit)
   python3 engine/ct.py pack check [PATH]             check me/pack.yaml (or PATH) and show what it says
+  python3 engine/ct.py pack show [PATH]              the pack's vocabulary, credentials, sites and visa notes
   python3 engine/ct.py autofill-token [--rotate]      scoped token for the autofill extension (me/.autofill_token)
   python3 engine/ct.py doctor                        check Python, packages, Chrome or Edge, and poppler
   python3 engine/ct.py data check                    are the downloaded DOL files in me/data/ and loaded?
@@ -337,12 +338,16 @@ def report():
     return msg
 
 
-def pack_check(rest):
+def _load_pack_or_exit(rest):
     path = pathlib.Path(rest[0]) if rest else paths.pack()
     try:
-        p = pack_mod.load(path)
+        return pack_mod.load(path)
     except (pack_mod.MissingPack, pack_mod.PackError) as e:
         raise SystemExit(str(e)) from None
+
+
+def pack_check(rest):
+    p = _load_pack_or_exit(rest)
     pages = p.resume.max_pages if p.resume.max_pages is not None else "no cap"
     lines = [f"Pack: {p.name} ({p.sector})", f"Job codes: {', '.join(p.socs)}",
              f"Accepted levels: {', '.join(p.level_rule.accept_levels)}", f"Page cap: {pages}",
@@ -351,6 +356,28 @@ def pack_check(rest):
         lines.append("WARNING: this profession is rarely sponsored for H-1B (visa_notes.h1b_fit: rare). "
                      "Read visa_notes before going further.")
     lines.append("OK")
+    return "\n".join(lines)
+
+
+def _items(values) -> list[str]:
+    return [f"  - {v}" for v in values] or ["  (none)"]
+
+
+def pack_show(rest):
+    """`ct.py pack show [PATH]`: the fields the career skill reads, as plain text sections."""
+    p = _load_pack_or_exit(rest)
+    vocab = [f"  {key}: {', '.join(map(str, v)) if isinstance(v, (list, tuple)) else v}"
+             for key, v in p.vocabulary.items()] or ["  (none)"]
+    creds = [f"  - {c['name']} ({'required' if c.get('required') else 'optional'})"
+             + (f": {c['note']}" if c.get("note") else "") for c in p.credentials] or ["  (none)"]
+    sites = [f"  - {s.name}: {s.url}" + (f" ({s.note})" if s.note else "") for s in p.sites] or ["  (none)"]
+    v = p.visa_notes
+    visa = [f"  H-1B fit: {v.h1b_fit}", f"  Specialty occupation: {v.specialty_occupation or '(not stated)'}",
+            f"  Cap-exempt: {v.cap_exempt or '(not stated)'}", "  Pitfalls:"]
+    visa += [f"    - {x}" for x in v.pitfalls] or ["    (none)"]
+    lines = [f"Pack: {p.name} ({p.sector})", "", "Vocabulary", *vocab, "", "Credentials", *creds, "", "Sites", *sites,
+             "", "Visa notes", *visa, "", "Packet documents", *_items(p.packet_documents), "",
+             "Wage source", f"  {_wage_source_label(p.wage_source)}"]
     return "\n".join(lines)
 
 
@@ -460,6 +487,8 @@ def main(argv):
         return autofill_token(rest)
     if cmd == "pack" and rest[:1] == ["check"]:
         return pack_check(rest[1:])
+    if cmd == "pack" and rest[:1] == ["show"]:
+        return pack_show(rest[1:])
     if cmd == "lint":
         return lint_file(rest)
     if cmd == "doctor":
