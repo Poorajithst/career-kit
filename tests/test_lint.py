@@ -41,5 +41,21 @@ class LintTest(unittest.TestCase):
         self.assertIn("filler:2:", str(cm.exception))
 
 
+
+class FirstPersonTest(unittest.TestCase):
+    def count(self, text):
+        return len(lint.run(text, ["first_person"], []))
+
+    def test_real_first_person_is_caught(self):
+        for text in ("I led the audit", "Reduced cost; my team grew", "We built it", "Ran our clinic", "so did I and MY team"):
+            self.assertEqual(self.count(text), 1, text)
+
+    def test_roman_numerals_and_abbreviations_pass(self):
+        for text in ("Level I Trauma Center", "Phase I/II oncology trials", "Type I diabetes", "Title I schools",
+                     "Part I of the exam", "Staged care, i.e. rounds", "Contact my.name@example.com",
+                     "Led Phase II trials", "level I unit"):
+            self.assertEqual(self.count(text), 0, text)
+
+
 if __name__ == "__main__":
     unittest.main()

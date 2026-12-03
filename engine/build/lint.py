@@ -8,8 +8,16 @@ import re
 from dataclasses import dataclass
 from typing import Sequence
 
+# "I" counts only as a capital letter on its own: not after a label word ("Level I", "Phase I/II", "Type I",
+# "Title I"), not before "/" or "." ("I/II", "i.e."). my/we/our match in any case but not inside an address
+# or dotted name ("my.name@example.com").
+_LABELS = ("level", "phase", "type", "title", "part", "stage", "grade", "class", "tier")
+_NOT_AFTER_LABEL = "".join(rf"(?<!(?i:{w})\s)" for w in _LABELS)
+_FIRST_PERSON = re.compile(
+    rf"(?<![\w@])(?<!\w\.){_NOT_AFTER_LABEL}(?:I(?![\w/.@])|(?i:my|we|our)(?![\w@])(?!\.\w))")
+
 BUILTIN = {
-    "first_person": re.compile(r"\b(I|my|we|our)\b", re.IGNORECASE),
+    "first_person": _FIRST_PERSON,
     "filler": re.compile(r"responsible for|helped|assisted|results-driven|passionate|team player|"
                          r"strategic thinker|proven track record|spearhead|orchestrat|pioneer", re.IGNORECASE),
 }
