@@ -105,5 +105,13 @@ def main(argv: list[str]) -> int:
     return 0
 
 
+def _utf8_console() -> None:
+    """Print UTF-8 whatever the console's code page (a Windows pipe defaults to cp1252)."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
+
+
 if __name__ == "__main__":
+    _utf8_console()
     sys.exit(main(sys.argv[1:]))

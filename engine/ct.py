@@ -535,5 +535,14 @@ def main(argv):
     raise SystemExit(__doc__)
 
 
+def _utf8_console() -> None:
+    """Print UTF-8 whatever the console's code page (a Windows pipe defaults to cp1252, which has no check mark,
+    arrow or "at least" sign)."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
+
+
 if __name__ == "__main__":
+    _utf8_console()
     print(main(sys.argv[1:]))
