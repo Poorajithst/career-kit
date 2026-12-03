@@ -1,0 +1,14 @@
+# Your own data: never committed
+me/
+*.db
+*.db-*
+*.pdf
+*.docx
+.api_token
+.autofill_token
+
+# Build and tool output
+__pycache__/
+*.pyc
+node_modules/
+.superpowers/
