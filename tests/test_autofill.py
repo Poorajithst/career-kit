@@ -47,7 +47,7 @@ MATCH_200 = json.loads("""
   "packet": {
     "id": 12, "posting_id": 36, "status": "ready", "ats": "greenhouse", "generic": false,
     "employer": "Example Co", "title": "Analyst, Data",
-    "apply_url": "https://job-boards.greenhouse.io/exampleco/jobs/1234500001",
+    "apply_url": "https://job-boards.greenhouse.io/example-research/jobs/1234500001",
     "match_key": "greenhouse/1234500001", "account_email": null,
     "prepared_at": "2026-11-29T21:04:05Z", "prefilled_at": null,
     "resume": {"filename": "resume.pdf",
@@ -75,7 +75,7 @@ MATCH_200 = json.loads("""
 # Contract section 3.4 request body, verbatim.
 REPORT = json.loads("""
 {
-  "url": "https://job-boards.greenhouse.io/exampleco/jobs/1234500001",
+  "url": "https://job-boards.greenhouse.io/example-research/jobs/1234500001",
   "filled": [
     {"label": "First Name", "category": "firstName", "value": "Jordan", "source": "static-map"},
     {"label": "Resume/CV", "category": "resume", "value": "Jordan_Example_Resume_Data_Analyst.pdf", "source": "static-map"}
@@ -91,7 +91,7 @@ REPORT = json.loads("""
 def packet_row(ats="greenhouse", answers=None):
     """A joined packet row as T6 builds it: the packets columns plus employer, title and a resume sub-dict."""
     return {"id": 12, "posting_id": 36, "status": "ready", "ats": ats, "employer": "Example Co",
-            "title": "Analyst, Data", "apply_url": "https://job-boards.greenhouse.io/exampleco/jobs/1234500001",
+            "title": "Analyst, Data", "apply_url": "https://job-boards.greenhouse.io/example-research/jobs/1234500001",
             "match_key": "greenhouse/1234500001", "account_email": None, "prepared_at": "2026-11-29T21:04:05Z",
             "prefilled_at": None, "resume_file": "out/resume.pdf", "resume_sha256": "f" * 64, "notes": "x",
             "answers_json": json.dumps(answers or {"standard": {}, "custom": []}),

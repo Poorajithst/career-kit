@@ -22,9 +22,9 @@ from test_packets import GH_URL, REPORT  # noqa: E402
 from web import create_app  # noqa: E402
 
 EVIL = "https://evil-phish.example/apply?gh_jid=1234500001"
-EX3 = "https://www.exampleco.com/careers/jobs?gh_jid=1234500001"                       # contract 6, example 3
-EX7 = "https://openai.com/careers/x?ashby_jid=c414f15f-60c4-40b5-a896-d2ad6c7f4415"     # example 7
-ASHBY = "https://jobs.ashbyhq.com/openai/c414f15f-60c4-40b5-a896-d2ad6c7f4415/application"
+EX3 = "https://www.example.test/careers/jobs?gh_jid=1234500001"                       # contract 6, example 3
+EX7 = "https://acme.example.test/careers/x?ashby_jid=0a1b2c3d-1111-4222-8333-444455556666"     # example 7
+ASHBY = "https://jobs.ashbyhq.com/acme/0a1b2c3d-1111-4222-8333-444455556666/application"
 
 
 class QueryIdHostTest(ApiBase):
@@ -53,7 +53,7 @@ class QueryIdHostTest(ApiBase):
 
     def test_same_host_or_ats_host_is_200(self):
         pk = self.save(url=EX3)                       # the packet's apply_url is on the employer's own site
-        for url in (EX3, "https://exampleco.com/careers/jobs?gh_jid=1234500001&src=x",
+        for url in (EX3, "https://example.test/careers/jobs?gh_jid=1234500001&src=x",
                     "https://boards.greenhouse.io/embed/job_board?gh_jid=1234500001", GH_URL):
             with self.subTest(url=url):
                 r = self.match(url)
