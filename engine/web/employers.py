@@ -44,7 +44,7 @@ def employer(employer_id):
     meta = r.meta("employers")
     return render_template(
         "employer.html", title=e["name"], active="employers", e=e,
-        postings=wagelens.annotate(r, r.postings_view(employer_id=employer_id), me.get().default_soc),
+        postings=wagelens.annotate(r, r.postings_view(employer_id=employer_id), me.lens()),
         contacts=r.list("contacts", {"employer_id": employer_id}, order="name"),
         verdicts=meta["enums"]["verdict"], priorities=meta["enums"]["priority"], tracks=me.get().tracks)
 

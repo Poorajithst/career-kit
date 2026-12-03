@@ -106,7 +106,7 @@ class TonightTest(PageTest):
     def test_posting_rows_carry_badges_and_actions(self):
         q = tonight_html(self.html("/overview"))
         row = re.search(r'<li class="due-item" id="due-posting-%d".*?</li>' % self.seattle["id"], q, re.S).group(0)
-        self.assertIn("L4 ≥ $158.4K", row)
+        self.assertIn("L2 ≥ $108.3K", row)
         self.assertIn("Sponsors", row)
         self.assertIn('href="https://jobs.example/s" target="_blank" rel="noopener noreferrer"', row)
         self.assertIn(">Open posting<", row)

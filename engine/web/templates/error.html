@@ -2,7 +2,7 @@
 {% block content %}
 <section class="panel error-page">
   {% if message %}
-    <p class="lede">{{ message }}</p>
+    <p class="lede{% if multiline %} multiline{% endif %}">{{ message }}</p>
   {% else %}
     <p class="lede">The app hit an unexpected error. The details are in the terminal window where the app is running.</p>
   {% endif %}

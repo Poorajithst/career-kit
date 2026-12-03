@@ -1,0 +1,25 @@
+# Synthetic persona pack for tests. Not a real profession guide.
+pack_version: 1
+name: "Registered nurse"
+sector: healthcare
+occupations:
+  - {soc: "29-1141", title: "Registered Nurses"}
+titles_include: ["registered nurse", "staff nurse"]
+titles_exclude: ["licensed practical nurse", "travel nurse"]
+relevance_terms: ["intensive care", "telemetry unit"]
+level_rule:
+  accept_levels: [I, II, III, IV]
+  blank_level_floor: null
+resume:
+  format: resume
+  max_pages: 2
+  sections: [summary, experience, education, licenses]
+  required: [experience, licenses]
+  custom_lints:
+    - {name: patient-identifiers, pattern: "\\bMRN\\b", why: "no medical record numbers"}
+credentials:
+  - {name: "RN license", required: true}
+visa_notes:
+  h1b_fit: possible
+sources_cited:
+  - {fact: "Occupation code for registered nurses", url: "https://example.org/soc", date: 2026-12-02}

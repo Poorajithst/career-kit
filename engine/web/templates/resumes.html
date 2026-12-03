@@ -24,7 +24,8 @@
     {% if result %}
     <section class="panel result" id="build-result" aria-labelledby="result-h" tabindex="-1">
       <h2 id="result-h">{{ variant }}</h2>
-      {% if result.ok %}
+      {% if result.built %}
+      {% if not result.ok %}<p class="form-error" role="alert">Built, but the checks failed: {{ result.headline }}</p>{% endif %}
       <dl class="stats">
         <div><dt>Pages</dt><dd>{{ result.pages if result.pages is not none else 'unknown' }}</dd></div>
         <div><dt>Words</dt><dd>{{ result.words if result.words is not none else 'unknown' }}</dd></div>
@@ -34,6 +35,7 @@
         {% if result.pdf %}<a class="btn" href="{{ url_for('ui.files', area='out', name=result.pdf) }}">PDF</a>{% endif %}
         {% if result.docx %}<a class="btn btn-quiet" href="{{ url_for('ui.files', area='out', name=result.docx) }}">DOCX</a>{% endif %}
       </p>
+      {% if not result.ok and result.output.splitlines()|length > 1 %}<pre class="cmd"><code>{{ result.output }}</code></pre>{% endif %}
       {% else %}
       <p class="form-error" role="alert">Build failed: {{ result.output.splitlines()[0] if result.output else 'no output' }}</p>
       {% if result.output.splitlines()|length > 1 %}<pre class="cmd"><code>{{ result.output }}</code></pre>{% endif %}

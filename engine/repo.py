@@ -743,6 +743,16 @@ class Repo(PacketsMixin):
                 "WHERE soc = ? AND (area_name LIKE ? ESCAPE '\\' OR area = ?) ORDER BY area_name LIMIT 200",
                 (soc, like, area))]
 
+    def replace_wages(self, socs, rows) -> int:
+        """Replace the wage rows of these job codes with `rows` in one transaction; returns the number inserted."""
+        socs = list(socs)
+        rows = list(rows)
+        with self.connect() as con:
+            con.executemany("DELETE FROM wages WHERE soc = ?", [(s[:7],) for s in socs])
+            con.executemany("INSERT OR REPLACE INTO wages (area, area_name, soc, level1, level2, level3, level4) "
+                            "VALUES (?, ?, ?, ?, ?, ?, ?)", rows)
+        return len(rows)
+
     def read_only_query(self, query) -> list[dict]:
         """Run a SELECT/WITH on a read-only connection (the CLI `sql` command)."""
         if not query.lstrip().lower().startswith(("select", "with")):

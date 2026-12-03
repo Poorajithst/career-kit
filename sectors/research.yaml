@@ -1,0 +1,31 @@
+# Research-institute and national-lab roles. Some employers in this sector (colleges and universities, their affiliated nonprofits, nonprofit or
+# government research organisations) may be cap-exempt; confirm with the employer before relying on it. Levels are not a
+# filter by default.
+# Each lab applies through its own career site; the entries below are the labs' own career pages.
+# Feeds stay empty: no site read for this sector documents a public RSS feed.
+sector: research
+label: Research
+requires: []
+defaults:
+  level_rule: {accept_levels: [I, II, III, IV], blank_level_floor: null}
+  resume:
+    format: cv
+    max_pages: null
+    sections: [summary, research, publications, grants, experience, education, presentations, skills]
+    required: [publications, education]
+    lints: [filler, first_person]
+  sources:
+    feeds: []
+    sites:
+      - {name: "National Laboratories careers", url: "https://nationallabs.org/work-here/careers/", note: "Directory run by the National Laboratory Directors' Council; links to the careers pages of the 17 DOE labs. Not a job list."}
+      - {name: "Oak Ridge National Laboratory careers", url: "https://www.ornl.gov/careers-at-ornl/", note: "Research and postdoctoral roles across computing, energy, neutron science and more. Jobs are on the lab's own site (jobs.ornl.gov)."}
+      - {name: "Lawrence Livermore National Laboratory careers", url: "https://www.llnl.gov/join-our-team/careers", note: "Open positions, career areas and postdoc programs; talent community sign-up. Warns of fake job offers."}
+      - {name: "Brookhaven National Laboratory careers", url: "https://www.bnl.gov/careers/", note: "Scientist, postdoc and fellowship roles; openings on the lab's own site (jobs.bnl.gov)."}
+      - {name: "RTI International careers", url: "https://www.rti.org/careers", note: "Nonprofit research institute; applications only through its own career site (careers.rti.org)."}
+  packet_documents: [cover_letter, research_statement]
+sources_cited:
+  - {fact: "The national labs directory links to the careers pages of the 17 DOE labs", url: "https://nationallabs.org/work-here/careers/", date: 2026-12-02}
+  - {fact: "ORNL careers lists research and postdoctoral roles and links to its own job site", url: "https://www.ornl.gov/careers-at-ornl/", date: 2026-12-02}
+  - {fact: "LLNL careers points to its Find Your Job page and postdoc programs", url: "https://www.llnl.gov/join-our-team/careers", date: 2026-12-02}
+  - {fact: "BNL careers covers scientist, postdoc and fellowship roles and links to its own job site", url: "https://www.bnl.gov/careers/", date: 2026-12-02}
+  - {fact: "RTI International is a nonprofit research institute that hires only through its own application process", url: "https://www.rti.org/careers", date: 2026-12-02}

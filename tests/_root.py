@@ -18,4 +18,6 @@ if "_KIT_TEST_HOME" not in os.environ:
     _home = persona_home()
     os.environ["_KIT_TEST_HOME"] = str(_home)
     atexit.register(shutil.rmtree, _home.parent, True)
+for _k in [k for k in os.environ if k.startswith("CT_")]:
+    del os.environ[_k]
 os.environ["KIT_HOME"] = os.environ["_KIT_TEST_HOME"]

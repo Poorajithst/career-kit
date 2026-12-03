@@ -118,11 +118,12 @@ class SweepPostedTest(unittest.TestCase):
         self.assertIsNone(s.workday_date("", TODAY))
 
     def test_sweep_saves_posted_and_accepts_three_field_hits(self):
-        cfg = {"titles_include": ["program manager"], "titles_exclude": [], "relevance_terms": ["security"], "min_relevance": 1,
-               "sources": [{"employer": "Acme", "kind": "fake"}]}
-        hits = [("Security Program Manager", "u1", "Boston, MA", "2026-11-26"),
-                ("Security Program Manager II", "u2", "Austin, TX")]
-        self.assertIn("added 2", self.sweep.sweep(cfg, fetchers={"fake": lambda src: iter(hits)}))
+        import pack
+        import paths
+        cfg = {"min_relevance": 1, "sources": [{"employer": "Acme", "kind": "fake"}]}
+        hits = [("Data Analyst, Demand Forecasting", "u1", "Boston, MA", "2026-11-26"),
+                ("Senior Data Analyst, Demand Forecasting", "u2", "Austin, TX")]
+        self.assertIn("added 2", self.sweep.sweep(cfg, pack.load(paths.pack()), fetchers={"fake": lambda src: iter(hits)}))
         con = sqlite3.connect(os.environ["CT_DB"])
         self.assertEqual(dict(con.execute("SELECT url, posted FROM postings")), {"u1": "2026-11-26", "u2": None})
 

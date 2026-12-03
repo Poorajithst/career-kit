@@ -6,6 +6,7 @@ Never runs the real build or the network: BUILD_RUNNER, SWEEP_FETCHERS and SWEEP
 Run from career/:  python3 -m unittest discover -s tracker -p 'test_*.py'
 """
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -109,6 +110,22 @@ class BuildTest(ActionTest):
         self.assertIn("Build failed:", html)
         self.assertIn("Traceback: boom", html)
 
+    def test_build_check_failure_shows_problem_and_links_pdf(self):
+        out = ("PDF: pdf/Stem_Resume.pdf\nPages: 3\nWords: 900\nContact extractable: True\n"
+               "Keyword counts: {}\nMissing keywords: none\nLint: none\nProblem: Pages: 3 over the limit of 2\n")
+        self.fake(stdout=out, code=1, files=("pdf/Stem_Resume.pdf", "docx/Stem_Resume.docx"))
+        html = self.post("/resumes/build", {"variant": "master"}).get_data(as_text=True)
+        self.assertIn("Built, but the checks failed: Pages: 3 over the limit of 2", html)
+        self.assertNotIn("Build failed", html)
+        self.assertIn("Stem_Resume.pdf", html)
+        self.assertIn("Stem_Resume.docx", html)
+
+    def test_build_error_only_shows_message_as_headline(self):
+        self.fake(stdout="pack.yaml not found at /x. Run /setup pack.\n", code=1)
+        html = self.post("/resumes/build", {"variant": "master"}).get_data(as_text=True)
+        self.assertIn("Build failed: pack.yaml not found at /x. Run /setup pack.", html)
+        self.assertNotIn("Built, but", html)
+
     def test_build_requires_csrf(self):
         self.fake()
         self.assertEqual(self.post("/resumes/build", {"variant": "master"}, csrf=False).status_code, 400)
@@ -152,12 +169,11 @@ class LogSendTest(ActionTest):
 
 
 class SweepTest(ActionTest):
-    CFG = {"sources": [{"employer": "Fake Co", "kind": "fake"}], "titles_include": ["program"],
-           "titles_exclude": [], "relevance_terms": ["program"], "min_relevance": 1}
+    CFG = {"sources": [{"employer": "Fake Co", "kind": "fake"}], "min_relevance": 1}
 
     def setUp(self):
         super().setUp()
-        hit = [("Program Manager", "https://jobs.example/sweep-1", "Austin, TX")]
+        hit = [("Data Analyst, Demand Forecasting", "https://jobs.example/sweep-1", "Austin, TX")]
         self.app.config.update(SWEEP_CONFIG=self.CFG, SWEEP_FETCHERS={"fake": lambda src: iter(hit)})
 
     def found(self):
@@ -165,7 +181,7 @@ class SweepTest(ActionTest):
 
     def test_sweep_preview_adds_nothing(self):
         html = self.post("/sweep", {"mode": "preview"}).get_data(as_text=True)
-        self.assertIn("Program Manager", html)
+        self.assertIn("Data Analyst, Demand Forecasting", html)
         self.assertIn("would add 1", html)
         self.assertEqual(self.found(), [])
 
@@ -183,6 +199,50 @@ class SweepTest(ActionTest):
         self.app.config["SWEEP_FETCHERS"] = {"fake": lambda src: (_ for _ in ()).throw(RuntimeError("feed down"))}
         html = self.post("/sweep", {"mode": "preview"}).get_data(as_text=True)
         self.assertIn("feed down", html)
+
+
+class SweepPackWebTest(ActionTest):
+    def setUp(self):
+        super().setUp()
+        self.app.config.update(SWEEP_CONFIG=SweepTest.CFG, SWEEP_FETCHERS={"fake": lambda src: iter([])})
+        self.home = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.home, True)
+
+    def use_pack(self, text=None):
+        path = self.home / "pack.yaml"
+        if text is not None:
+            path.write_text(text)
+        self.app.config["PACK_PATH"] = path
+
+    def test_invalid_pack_is_a_503_naming_pack_yaml(self):
+        self.use_pack("name: x\n")
+        r = self.post("/sweep", {"mode": "preview"})
+        self.assertEqual(r.status_code, 503)
+        html = r.get_data(as_text=True)
+        self.assertIn("pack.yaml", html)
+        self.assertIn("/setup pack", html)
+
+    def test_bad_pack_page_says_setup_pack_once_and_keeps_line_breaks(self):
+        self.use_pack("name: x\n")
+        html = self.post("/sweep", {"mode": "preview"}).get_data(as_text=True)
+        self.assertEqual(html.count("/setup pack"), 1)
+        self.assertIn('class="lede multiline"', html)
+        css = (pathlib.Path(__file__).resolve().parent.parent / "engine" / "web" / "static" / "pages.css").read_text()
+        self.assertRegex(css, r"\.multiline\s*\{\s*white-space:\s*pre-line")
+
+    def test_missing_pack_is_a_message_on_the_page(self):
+        self.use_pack()
+        r = self.post("/sweep", {"mode": "preview"})
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("pack.yaml not found", r.get_data(as_text=True))
+
+    def test_api_missing_pack_is_a_400_not_a_500(self):
+        self.use_pack()
+        token = self.app.config["API_TOKEN"]
+        r = self.client.post("/api/v1/sweep", json={"dry_run": True}, headers={"Authorization": f"Bearer {token}"},
+                             base_url=BASE)
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("pack.yaml", r.get_data(as_text=True))
 
 
 class ApiActionTest(ActionTest):
@@ -215,6 +275,19 @@ class ApiActionTest(ActionTest):
         r = self.api("/api/v1/build", {"variant": "master"})
         self.assertEqual(r.status_code, 500)
         self.assertEqual(r.get_json()["error"]["code"], "build_failed")
+
+    def test_api_build_with_failed_checks_still_returns_the_files(self):
+        self.fake(stdout=("PDF: Stem_Resume.pdf\nPages: 3\nWords: 812\nMissing keywords: none\n"
+                          "Problem: Pages: 3 over the limit of 2\n"), code=1, files=["Stem_Resume.pdf", "docx/Stem_Resume.docx"])
+        r = self.api("/api/v1/build", {"variant": "master"})
+        self.assertEqual(r.status_code, 200)
+        body = r.get_json()
+        self.assertTrue(body["ok"])
+        data = body["data"]
+        self.assertFalse(data["ok"])
+        self.assertTrue(data["built"])
+        self.assertEqual(data["headline"], "Pages: 3 over the limit of 2")
+        self.assertEqual((data["pdf"], data["docx"]), ("Stem_Resume.pdf", "docx/Stem_Resume.docx"))
 
     def test_api_sweep(self):
         body = self.api("/api/v1/sweep", {"dry_run": True}).get_json()

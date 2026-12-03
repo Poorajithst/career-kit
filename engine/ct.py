@@ -9,6 +9,7 @@
   python3 engine/ct.py sent 4 out/pdf/<resume>.pdf   log a send: creates the application row with the file hash
   python3 engine/ct.py report                        write me/dashboard.md and dashboard.html
   python3 engine/ct.py wage 15-2051 Seattle          H-1B wage levels I-IV for a SOC code and area name
+  python3 engine/ct.py wages-load [FOLDER]           load OFLC wages for the pack's job codes (default me/data/oflc)
   python3 engine/ct.py sql "SELECT ..."              read-only query
   python3 engine/ct.py log [--days N]                activity log by local day (default 7, max 90)
   python3 engine/ct.py note "<text>" [--posting N]   add a note to the activity log
@@ -16,6 +17,8 @@
         [--account-email E] [--applicants N] [--source S] [--notes T] [--status draft|ready]
                                                       create or update the posting's application packet
   python3 engine/ct.py packet 36 show | submitted | abandon [--reason T]
+  python3 engine/ct.py lint FILE                     run the pack's lints on a .txt or .pdf (rule:line: text per hit)
+  python3 engine/ct.py pack check [PATH]             check me/pack.yaml (or PATH) and show what it says
   python3 engine/ct.py autofill-token [--rotate]      scoped token for the autofill extension (me/.autofill_token)
 
 Database path: $CT_DB, else me/tracker.db next to this file. Packet, JD and built-resume folders:
@@ -33,6 +36,7 @@ import sys
 
 import repo as repo_mod
 import paths  # noqa: E402
+import pack as pack_mod  # noqa: E402
 import person  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -330,6 +334,73 @@ def report():
     return msg
 
 
+def pack_check(rest):
+    path = pathlib.Path(rest[0]) if rest else paths.pack()
+    try:
+        p = pack_mod.load(path)
+    except (pack_mod.MissingPack, pack_mod.PackError) as e:
+        raise SystemExit(str(e)) from None
+    pages = p.resume.max_pages if p.resume.max_pages is not None else "no cap"
+    lines = [f"Pack: {p.name} ({p.sector})", f"Job codes: {', '.join(p.socs)}",
+             f"Accepted levels: {', '.join(p.level_rule.accept_levels)}", f"Page cap: {pages}"]
+    if p.visa_notes.h1b_fit == "rare":
+        lines.append("WARNING: this profession is rarely sponsored for H-1B (visa_notes.h1b_fit: rare). "
+                     "Read visa_notes before going further.")
+    lines.append("OK")
+    return "\n".join(lines)
+
+
+@cli_errors
+def lint_file(rest):
+    """`ct.py lint FILE`: the pack's lints over a .txt (or a .pdf, read through pdftotext -layout)."""
+    import subprocess
+    import tempfile
+    from build import lint as lint_mod
+    if len(rest) != 1:
+        raise SystemExit("usage: ct.py lint FILE")
+    path = pathlib.Path(rest[0])
+    if not path.is_file():
+        raise SystemExit(f"{path} not found")
+    try:
+        rules = pack_mod.load().resume
+    except (pack_mod.MissingPack, pack_mod.PackError) as e:
+        raise SystemExit(str(e)) from None
+    if path.suffix.lower() == ".pdf":
+        with tempfile.TemporaryDirectory(prefix="ct lint ") as tmp:
+            out = pathlib.Path(tmp) / "resume.txt"
+            try:
+                subprocess.run(["pdftotext", "-layout", str(path), str(out)], check=True, capture_output=True)
+            except (OSError, subprocess.CalledProcessError) as e:
+                raise SystemExit(f"could not read {path.name} with pdftotext: {e}") from None
+            text = out.read_text(encoding="utf-8", errors="replace")
+    else:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    hits = lint_mod.run(text, rules.lints, rules.custom_lints)
+    if not hits:
+        return "lint: none"
+    raise SystemExit("\n".join(f"{h.rule}:{h.line_no}: {h.line}" for h in hits))
+
+
+@cli_errors
+def wages_load(rest):
+    """`ct.py wages-load [FOLDER]`: read ALC_Export.csv and Geography.csv from FOLDER for the pack's job codes."""
+    import wages_load as loader
+    if len(rest) > 1:
+        raise SystemExit("usage: ct.py wages-load [FOLDER]")
+    folder = pathlib.Path(rest[0]) if rest else paths.data() / "oflc"
+    try:
+        socs = pack_mod.load().socs
+        rows = loader.read_oflc(folder, socs)
+    except (pack_mod.MissingPack, pack_mod.PackError, FileNotFoundError, ValueError) as e:
+        raise SystemExit(str(e)) from None
+    REPO.replace_wages(socs, rows)
+    lines = []
+    for soc in socs:
+        n = sum(1 for r in rows if r[2] == soc[:7])
+        lines.append(f"loaded {n} areas for SOC {soc[:7]}" if n else f"no rows for SOC {soc[:7]}: check the code")
+    return "\n".join(lines)
+
+
 def main(argv):
     if not argv or argv[0] in ("-h", "--help"):
         return __doc__
@@ -338,6 +409,10 @@ def main(argv):
         return init()
     if cmd == "autofill-token":
         return autofill_token(rest)
+    if cmd == "pack" and rest[:1] == ["check"]:
+        return pack_check(rest[1:])
+    if cmd == "lint":
+        return lint_file(rest)
     if not DB.exists():
         raise SystemExit(f"{DB} not found; run: python3 engine/ct.py init")
     if cmd == "add" and rest:
@@ -354,6 +429,8 @@ def main(argv):
         return report()
     if cmd == "wage" and len(rest) >= 2:
         return wage(rest[0], " ".join(rest[1:]))
+    if cmd == "wages-load":
+        return wages_load(rest)
     if cmd == "sql" and rest:
         return sql(" ".join(rest))
     if cmd == "log":

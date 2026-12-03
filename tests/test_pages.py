@@ -235,8 +235,8 @@ class WageLensPageTest(PageTest):
     def test_postings_row_shows_wage_and_gate(self):
         h = self.html("/postings")
         row = re.search(r'<tbody id="posting-%d".*?</tbody>' % self.seattle["id"], h, re.S).group(0)
-        self.assertIn("L4 ≥ $158.4K", row)
-        self.assertIn("4 entries", row)
+        self.assertIn("L2 ≥ $108.3K", row)
+        self.assertIn("2 entries", row)
         self.assertIn("Sponsors", row)
 
     def test_postings_default_sort_found_then_fit_then_l4(self):
@@ -269,7 +269,7 @@ class WageLensPageTest(PageTest):
     def test_fragment_after_scoring_keeps_wage(self):
         r = self.post("/postings/%d/score" % self.seattle["id"],
                       {"fit": "5", "decision": "apply"}, fragment=True)
-        self.assertIn("L4 ≥ $158.4K", r.get_data(as_text=True))
+        self.assertIn("L2 ≥ $108.3K", r.get_data(as_text=True))
 
 
 class PipelineTest(PageTest):

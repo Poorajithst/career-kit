@@ -43,13 +43,9 @@
     <dt>Gate</dt><dd>{{ m.gate_badge(p.gate) }}</dd>
     {% if p.wl %}
     <dt>Worksite area</dt><dd>{{ p.wl.area }}</dd>
-    {% if lottery_route() %}
-    <dt>Level IV</dt><dd>{{ money(p.wl.l4) }} a year, {{ p.entries }} lottery entries</dd>
-    <dt>Level III</dt><dd>{{ money(p.wl.l3) }} a year, 3 entries</dd>
-    {% else %}
-    <dt>Level IV</dt><dd>{{ money(p.wl.l4) }} a year</dd>
-    <dt>Level III</dt><dd>{{ money(p.wl.l3) }} a year</dd>
-    {% endif %}
+    {% for lv, amt in p.wl.levels %}
+    <dt>Level {{ lv }}</dt><dd>{{ money(amt) }} a year{% if lottery_route() %}, {{ {'I': 1, 'II': 2, 'III': 3, 'IV': 4}[lv] }} lottery {{ 'entry' if lv == 'I' else 'entries' }}{% endif %}</dd>
+    {% endfor %}
     <dt>SOC</dt><dd>{{ p.wl.soc }}</dd>
     {% else %}
     <dt>Worksite area</dt><dd>Worksite area unknown: check the wage table. <a href="{{ url_for('ui.wages', soc=p.soc or default_soc(), area=(p.location or '').split(',')[0].strip()) }}">Look up the wage for this city</a></dd>

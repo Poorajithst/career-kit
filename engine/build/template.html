@@ -61,7 +61,7 @@
   .position { margin: 2pt 0 0 0; }
   .group-label { font-weight: 700; font-size: 9.2pt; color: var(--accent); margin: 2.5pt 0 1pt 0; page-break-after: avoid; }
   .context { color: var(--muted); font-size: 9.2pt; font-style: italic; margin: 0 0 2pt 0; }
-  .edu span.year { color: var(--muted); }
+  .edu span.year, li span.year { color: var(--muted); }
   li, p { orphans: 2; widows: 2; }
   li { break-inside: avoid; page-break-inside: avoid; }
   /* Lead-ins stay in ink so navy is reserved for the name, headings and figures */
@@ -72,20 +72,16 @@
 
 <h1>{{ header.name }}</h1>
 <p class="headline">{{ header.headline }}</p>
-{% macro item(b) %}{% if b is mapping %}<b>{{ b.lead }}:</b> {{ b.text }}{% else %}{{ b }}{% endif %}{% endmacro %}
+{% macro item(b) %}{% if b is mapping %}{% if b.lead %}<b>{{ b.lead }}:</b> {% endif %}{{ b.text }}{% if b.year %} <span class="year">({{ b.year }})</span>{% endif %}{% else %}{{ b }}{% endif %}{% endmacro %}
 <p class="contact">{% for c in header.contact %}<span>{{ c }}</span>{% endfor %}</p>
 {% if header.impact %}<p class="impact">{% for i in header.impact %}{% set parts = i.split(" ", 1) %}<span><b>{{ parts[0] }}</b> {{ parts[1] if parts|length > 1 else "" }}</span>{% endfor %}</p>{% endif %}
 
-<h2>Summary</h2>
-<p>{{ summary }}</p>
-
-{% if highlights %}
-<h2>Selected Results</h2>
-<ul>{% for h in highlights %}<li>{{ item(h) }}</li>{% endfor %}</ul>
-{% endif %}
-
-<h2>Professional Experience</h2>
-{% for r in experience %}
+{% for key, title, content in sections %}
+<h2>{{ title }}</h2>
+{% if key == "summary" %}
+<p>{{ content }}</p>
+{% elif key == "experience" %}
+{% for r in content %}
 <div class="employer-block">
   <div class="role-head"><span class="employer">{{ r.employer }}</span><span class="location">{{ r.location }}</span></div>
   {% if r.employer_note %}<p class="note">{{ r.employer_note }}</p>{% endif %}
@@ -102,11 +98,9 @@
   {% endfor %}
 </div>
 {% endfor %}
-
-{% if graduate_experience %}
-<h2>{{ graduate_experience.heading }}</h2>
-{% if graduate_experience.context %}<p class="context">{{ graduate_experience.context }}</p>{% endif %}
-{% for r in graduate_experience.roles %}
+{% elif key == "graduate_experience" %}
+{% if content.context %}<p class="context">{{ content.context }}</p>{% endif %}
+{% for r in content.roles %}
 <div class="employer-block">
   <div class="role-head"><span class="employer">{{ r.employer }}</span><span class="location">{{ r.location }}</span></div>
   <div class="role-head"><span class="role-title">{{ r.title }}</span><span class="dates">{{ r.dates }}</span></div>
@@ -114,21 +108,18 @@
   <ul>{% for b in r.bullets %}<li>{{ item(b) }}</li>{% endfor %}</ul>
 </div>
 {% endfor %}
-{% endif %}
-
-<h2>Core Skills</h2>
+{% elif key == "skills" %}
 <div class="skills">
-{% for s in skills %}<p><b>{{ s.label }}:</b> {{ s.detail }}</p>{% endfor %}
+{% for s in content %}<p><b>{{ s.label }}:</b> {{ s.detail }}</p>{% endfor %}
 </div>
-
-<h2>Community Leadership</h2>
-<ul>{% for l in leadership %}<li>{{ item(l) }}</li>{% endfor %}</ul>
-
-<h2>Education and Certifications</h2>
+{% elif key == "education" %}
 <div class="edu">
-{% for e in education %}<p><b>{{ e.degree }}</b>, {{ e.school }} <span class="year">({{ e.year }})</span></p>{% endfor %}
-<p><b>Certifications:</b> {{ certifications | join("  ·  ") }}</p>
+{% for e in content %}<p><b>{{ e.degree }}</b>, {{ e.school }} <span class="year">({{ e.year }})</span></p>{% endfor %}
 </div>
+{% else %}
+<ul>{% for b in content %}<li>{{ item(b) }}</li>{% endfor %}</ul>
+{% endif %}
+{% endfor %}
 
 </body>
 </html>

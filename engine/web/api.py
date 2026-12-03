@@ -9,7 +9,7 @@ from flask import Blueprint, current_app, jsonify, request, url_for
 
 import repo
 
-from . import actions, security
+from . import actions, me, security
 
 bp = Blueprint("api", __name__, url_prefix="/api/v1")
 RESOURCES = repo.TABLES
@@ -129,9 +129,12 @@ def skip_postings():
 
 @bp.post("/build")
 def build_resume():
+    """Build a resume variant. HTTP 200 with the usual envelope whenever the files were written, even if the checks
+    failed: then data.ok is false and data carries headline, pdf, docx and output, so the caller can still use the
+    files. Only a build that wrote nothing is a 500 build_failed."""
     result = actions.build(_body().get("variant", ""), current_app.config["CAREER_DIR"],
                            runner=current_app.config.get("BUILD_RUNNER", actions.subprocess.run))
-    if not result["ok"]:
+    if not result["ok"] and not result.get("built"):
         return security.api_error(500, "build_failed", f"Build failed: {result['output']}")
     return ok(result)
 
@@ -142,7 +145,8 @@ def run_sweep():
     if not isinstance(dry_run, bool):
         raise repo.ValidationError("dry_run must be true or false")
     cfg = current_app.config
-    return ok(actions.sweep_run(dry_run, fetchers=cfg.get("SWEEP_FETCHERS"), cfg=cfg.get("SWEEP_CONFIG"), repo_=_repo()))
+    return ok(actions.sweep_run(dry_run, fetchers=cfg.get("SWEEP_FETCHERS"), cfg=cfg.get("SWEEP_CONFIG"), repo_=_repo(),
+                                   pk=me.pack()))
 
 
 @bp.get("/<name>")

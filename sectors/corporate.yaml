@@ -1,0 +1,18 @@
+# Corporate roles. The pack must state its own level_rule (the wage-level lens depends on the field).
+sector: corporate
+label: Corporate
+requires: [level_rule]
+defaults:
+  resume:
+    format: resume
+    max_pages: 2
+    sections: [summary, highlights, experience, graduate_experience, skills, leadership, education, certifications]
+    required: [experience, education]
+    lints: [filler, first_person]
+  sources:
+    feeds: [greenhouse, lever, ashby, workday, amazon]
+  packet_documents: [cover_letter]
+sources_cited:
+  - {fact: "Greenhouse Job Board API documents public JSON access to published jobs (GET needs no key)", url: "https://docs.greenhouse.io/job-board.html", date: 2026-12-02}
+  - {fact: "Lever Postings API documents public read-only GET access to published postings", url: "https://github.com/lever/postings-api", date: 2026-12-02}
+  - {fact: "Ashby public job posting API documents published postings for an organization job board", url: "https://developers.ashbyhq.com/docs/public-job-posting-api", date: 2026-12-02}

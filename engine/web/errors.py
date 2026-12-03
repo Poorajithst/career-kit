@@ -15,6 +15,7 @@ import time
 from flask import flash, redirect, render_template, request, session, url_for
 from werkzeug.exceptions import HTTPException
 
+import pack
 import person
 import repo
 
@@ -168,12 +169,22 @@ def bad_settings(e):
     return render_template("error.html", title="Settings need fixing", message=message, active=None), 503
 
 
+def bad_pack(e):
+    """me/pack.yaml exists but cannot be used: name the file and the problems, instead of a 500."""
+    message = str(e)   # already names the file, lists the problems one per line and ends with the /setup pack hint
+    if security._is_api():
+        return security.api_error(503, "pack_invalid", message)
+    return render_template("error.html", title="Pack needs fixing", message=message, active=None,
+                           multiline=True), 503
+
+
 def install(app):
     app.jinja_env.globals["draft"] = draft
     app.register_error_handler(HTTPException, http_error)
     app.register_error_handler(repo.RepoError, repo_error)
     app.register_error_handler(person.MissingSettings, missing_settings)
     app.register_error_handler(person.SettingsError, bad_settings)
+    app.register_error_handler(pack.PackError, bad_pack)
 
     @app.errorhandler(Exception)
     def unexpected(e):

@@ -1,0 +1,25 @@
+# Clinical roles. The pack must list its licenses and certifications under credentials.
+# Most hospitals and health systems take applications only through their own systems (iCIMS, Taleo,
+# Workday and similar), so the boards below are for discovery; apply on the employer's own site.
+# Feeds stay empty: no site read for this sector documents a public RSS feed.
+sector: healthcare
+label: Healthcare
+requires: [credentials]
+defaults:
+  resume:
+    format: resume
+    max_pages: 2
+    sections: [summary, licenses, experience, education, certifications, skills]
+    required: [licenses, experience, education]
+    lints: [filler, first_person]
+  sources:
+    feeds: []
+    sites:
+      - {name: "HospitalRecruiting", url: "https://www.hospitalrecruiting.com/", note: "Nationwide board for physicians, advanced practitioners, nurses and allied health, with job alerts. Postings link out to the employer's own application system."}
+      - {name: "AlliedHealthJobCafe", url: "https://www.alliedhealthjobcafe.com/", note: "Allied health board: therapists, technologists, radiology, respiratory, lab and social work roles."}
+      - {name: "PracticeLink", url: "https://www.practicelink.com/", note: "Physician job search by specialty and location, plus virtual career fairs."}
+  packet_documents: [cover_letter]
+sources_cited:
+  - {fact: "HospitalRecruiting lists physician, advanced practitioner, nursing and allied health jobs", url: "https://www.hospitalrecruiting.com/", date: 2026-12-02}
+  - {fact: "AlliedHealthJobCafe lists allied health jobs", url: "https://www.alliedhealthjobcafe.com/", date: 2026-12-02}
+  - {fact: "PracticeLink is a physician job search with filters by specialty and location", url: "https://www.practicelink.com/", date: 2026-12-02}
