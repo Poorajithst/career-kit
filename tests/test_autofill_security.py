@@ -22,9 +22,9 @@ from test_packets import GH_URL, REPORT  # noqa: E402
 from web import create_app  # noqa: E402
 
 EVIL = "https://evil-phish.example/apply?gh_jid=1234500001"
-EX3 = "https://www.exampleco.com/careers/jobs?gh_jid=1234500001"                       # contract 6, example 3
-EX7 = "https://openai.com/careers/x?ashby_jid=c414f15f-60c4-40b5-a896-d2ad6c7f4415"     # example 7
-ASHBY = "https://jobs.ashbyhq.com/openai/c414f15f-60c4-40b5-a896-d2ad6c7f4415/application"
+EX3 = "https://www.example.test/careers/jobs?gh_jid=1234500001"                       # contract 6, example 3
+EX7 = "https://acme.example.test/careers/x?ashby_jid=0a1b2c3d-1111-4222-8333-444455556666"     # example 7
+ASHBY = "https://jobs.ashbyhq.com/acme/0a1b2c3d-1111-4222-8333-444455556666/application"
 
 
 class QueryIdHostTest(ApiBase):
@@ -47,13 +47,13 @@ class QueryIdHostTest(ApiBase):
     def test_contract_examples_3_and_7_on_ats_apply_urls(self):
         gh = self.save()
         self.assert_confirm_needed(EX3, gh["id"])
-        other = self.repo.create("postings", {"employer_id": self.emp["id"], "title": "OpenAI role"})
+        other = self.repo.create("postings", {"employer_id": self.emp["id"], "title": "Acme Analytics role"})
         ash = self.save(other["id"], url=ASHBY)
         self.assert_confirm_needed(EX7, ash["id"])
 
     def test_same_host_or_ats_host_is_200(self):
         pk = self.save(url=EX3)                       # the packet's apply_url is on the employer's own site
-        for url in (EX3, "https://exampleco.com/careers/jobs?gh_jid=1234500001&src=x",
+        for url in (EX3, "https://example.test/careers/jobs?gh_jid=1234500001&src=x",
                     "https://boards.greenhouse.io/embed/job_board?gh_jid=1234500001", GH_URL):
             with self.subTest(url=url):
                 r = self.match(url)
@@ -80,7 +80,8 @@ class ScopedTokenTest(ApiBase):
             with self.subTest(path=path, method=method):
                 r = self.api(method, path, json=body, token=self.scoped)
                 self.assertEqual((r.status_code, r.get_json()), (401, UNAUTHORIZED))
-        self.assertEqual(self.repo.count("events", {"kind": "note"}), 0)
+        notes = self.repo.list("events", {"kind": "note"})      # only the one connection note, no "x" from the 401 POST
+        self.assertEqual([(n["actor"], n["summary"].startswith("Mira connected")) for n in notes], [("extension", True)])
         self.assertEqual(self.api("GET", "/api/v1/postings").status_code, 200)        # the full token still works
         self.assert_no_token()
 

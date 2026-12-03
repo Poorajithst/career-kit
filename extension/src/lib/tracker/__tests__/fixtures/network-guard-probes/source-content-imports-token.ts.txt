@@ -1,0 +1,2 @@
+import { loadTrackerToken } from '@/lib/tracker/token';
+export const t = loadTrackerToken;

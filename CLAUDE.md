@@ -38,6 +38,9 @@ wage checks, tailoring, sending and logging, messages, interviews, offers and th
 
 Never ask for, store or repeat a password.
 
+Never read, open or print `me/.autofill_token` or `me/.api_token`. The user copies the token with
+`python3 engine/ct.py autofill-token --show` in their own terminal.
+
 ## Where things live
 
 - Everything personal stays in `me/` (or the folder `KIT_HOME` points to): settings, profile, resume source, pack,
@@ -55,5 +58,6 @@ Commands run from this folder. The docs write `python3`; on Windows type `py` in
 | `python3 engine/setup_write.py --status` | Which setup sections are done or missing |
 | `python3 engine/ct.py doctor` | Checks Python, packages, Chrome or Edge, and poppler |
 | `python3 engine/ct.py data check` | Are the downloaded DOL files in `me/data/` and loaded? |
+| `python3 engine/ct.py mira check` | Is the Mira extension built, the tracker running and Mira connected? (`--code` also checks Node and pnpm) |
 | `python3 engine/web.py` | Starts the tracker web app at http://127.0.0.1:5057 |
 | `python3 engine/build/build.py` | Builds the resume (PDF, DOCX and a text check) from `me/content/master.yaml` into `me/out/` |

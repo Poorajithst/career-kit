@@ -6,7 +6,9 @@ Everything that touches the machine is injectable so tests run on any OS: `which
 import importlib.util
 import os
 import pathlib
+import re
 import shutil
+import subprocess
 import sys
 from typing import Mapping, NamedTuple, Optional
 
@@ -29,6 +31,13 @@ POPPLER_FIX = {
 }
 POPPLER_FIX_DEFAULT = ("sudo apt install poppler-utils (Debian/Ubuntu) "
                        "or sudo dnf install poppler-utils (Fedora)")
+NODE_MIN = (20, 19)
+NODE_FIX = {
+    "win32": "winget install OpenJS.NodeJS.LTS",
+    "darwin": "brew install node",
+}
+NODE_FIX_DEFAULT = "install Node 20.19 or newer from https://nodejs.org/"
+PNPM_FIX = "corepack enable pnpm (or: npm install -g pnpm)"
 
 
 class Check(NamedTuple):
@@ -82,6 +91,35 @@ def check(env: Mapping[str, str] = os.environ, platform: str = sys.platform, whi
     for tool in ("pdfinfo", "pdftotext"):
         found = which(tool)
         rows.append(Check(tool, bool(found), str(found) if found else "not on PATH", fix))
+    return rows
+
+
+def _version(exe) -> str:
+    """`<exe> --version` output, or an empty string when it cannot run."""
+    try:
+        done = subprocess.run([str(exe), "--version"], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return done.stdout.strip() if done.returncode == 0 else ""
+
+
+def check_node(which=shutil.which, run=_version, platform: str = sys.platform) -> list:
+    """Node (20.19 or newer) and pnpm rows, for changing the extension's code."""
+    rows = []
+    fix = NODE_FIX.get(platform, NODE_FIX_DEFAULT)
+    node = which("node")
+    if not node:
+        rows.append(Check("node", False, "not on PATH", fix))
+    else:
+        out = run(node)
+        m = re.match(r"v?(\d+)\.(\d+)", out or "")
+        if not m:
+            rows.append(Check("node", False, "version not readable", fix))
+        else:
+            ok = (int(m.group(1)), int(m.group(2))) >= NODE_MIN
+            rows.append(Check("node", ok, out.strip(), fix))
+    pnpm = which("pnpm")
+    rows.append(Check("pnpm", bool(pnpm), str(pnpm) if pnpm else "not on PATH", PNPM_FIX))
     return rows
 
 

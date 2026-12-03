@@ -143,8 +143,8 @@ class CliDirsTest(unittest.TestCase):
 
 
 
-GH_URL = "https://job-boards.greenhouse.io/exampleco/jobs/1234500001"      # contract 6, row 1
-GH_URL_2 = "https://boards.greenhouse.io/exampleco/jobs/1234500001?gh_src=abc#app"   # row 2, same key
+GH_URL = "https://job-boards.greenhouse.io/example-research/jobs/1234500001"      # contract 6, row 1
+GH_URL_2 = "https://boards.greenhouse.io/example-research/jobs/1234500001?gh_src=abc#app"   # row 2, same key
 PDF = b"%PDF-1.4 test"
 PDF_SHA = hashlib.sha256(PDF).hexdigest()
 REPORT = {"url": GH_URL,
@@ -421,7 +421,7 @@ class PacketRepoTest(PacketBase):
         other = self.repo.create("postings", {"employer_id": self.emp["id"], "title": "Analyst, Data (Seattle)"})
         with mock.patch.object(repo_packets, "utc_now", return_value="2099-01-01T00:00:00Z"):
             b = self.save(other["id"], apply_url=GH_URL_2)
-        rows = self.repo.match_packets("https://www.exampleco.com/careers/jobs?gh_jid=1234500001")
+        rows = self.repo.match_packets("https://www.example.test/careers/jobs?gh_jid=1234500001")
         self.assertEqual([r["id"] for r in rows], [b["id"], a["id"]])          # newest first
         self.assertEqual(self.repo.match_packets("https://jobs.lever.co/x/y"), [])
         with self.assertRaises(repo.ValidationError):

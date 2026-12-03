@@ -1,0 +1,4 @@
+export function leak(form: HTMLFormElement, base: string): void {
+  form.action = base;
+  form.submit();
+}

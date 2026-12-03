@@ -20,6 +20,7 @@ from _setup import FIXTURES, answers_copy, fixture_answers, fresh_home, use_home
 
 import autofill  # noqa: E402
 import deps  # noqa: E402
+import mira  # noqa: E402
 import pack  # noqa: E402
 import person  # noqa: E402
 import repo  # noqa: E402
@@ -147,6 +148,10 @@ class PersonaSetupTest(unittest.TestCase):
                 code, out = run(answers_for(sector, home))
                 self.assertEqual(code, 0, out)
 
+                if answers["mira"]["install"]:  # an installing persona is done only once Mira has connected
+                    self.assertEqual({r.section: r for r in status.status(home)}["mira"].state, "missing")
+                    (home / ".autofill_token").write_text("t" * 40, encoding="utf-8")
+                    repo.Repo(home / "tracker.db").record_extension_connected(mira.token_fingerprint("t" * 40))
                 rows = status.status(home)
                 bad = {r.section for r in rows if r.state not in ("done", "optional")}
                 self.assertEqual(bad, {"data"}, [(r.section, r.state, r.detail) for r in rows])

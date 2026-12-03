@@ -3,6 +3,7 @@ section is covered, they name only real commands, engine files and setup_write.p
 field value, and they keep the password rule."""
 import contextlib
 import io
+import json
 import re
 import sys
 import unittest
@@ -81,14 +82,14 @@ class SetupCommandTest(unittest.TestCase):
 
     def test_answers_shape_matches_the_writer(self):
         """The YAML shape setup.md repeats parses, and each section uses only keys its writer accepts."""
-        from kitsetup import about, profile, settings
+        from kitsetup import about, mirastep, profile, settings
         block = re.search(r"```yaml\n(.*?)```", read(SETUP), re.S)
         self.assertIsNotNone(block, "setup.md has no yaml block for the answers file")
         shape = yaml.safe_load(block.group(1))
         self.assertEqual(list(shape), ["answers_version", *SECTION_ORDER])
         accepted = {"about": about.FIELDS, "contact": profile.CONTACT_KEYS, "links": profile.LINK_KEYS,
                     "visa": settings.VISA_KEYS, "targets": settings.TARGET_KEYS, "pack": ("file", "rare_ack"),
-                    "forms": profile.FORMS_KEYS}
+                    "forms": profile.FORMS_KEYS, "mira": mirastep.KEYS}
         for name, keys in accepted.items():
             self.assertLessEqual(set(shape[name]), set(keys), f"setup.md's {name} names a key the writer refuses")
 
@@ -214,6 +215,59 @@ class SetupCommandTest(unittest.TestCase):
         self.assertIn("/setup", text)
         self.assertIn("ct.py doctor", text)
         self.assertIn("`py`", text)
+
+    def test_mira_section(self):
+        mira = flat(section(read(SETUP), "### mira", "## 5. First build"))
+        for phrase in ("chrome://extensions", "edge://extensions", "Developer mode", "Load unpacked",
+                       "extension/dist", "autofill-token --show", "in their own terminal window", "Test connection",
+                       "ct.py mira check", "ct.py doctor", "Do you want to customize Mira?", "--code", "pnpm build",
+                       "pnpm install --frozen-lockfile", "install: false", "/setup mira", "switch lines",
+                       "autofill-token --rotate", "Claude does not click"):
+            self.assertIn(phrase, mira)
+        for phrase in ("cat ", "paste the token here", "paste it into the chat"):
+            self.assertNotIn(phrase, mira)
+
+    def test_mira_section_written_on_every_path(self):
+        mira = flat(section(read(SETUP), "### mira", "## 5. First build"))
+        for phrase in ("install: false", "install: true", "customize: no", "customize: settings",
+                       "customize: code", "browser", "chrome | edge", "setup_write.py --section mira",
+                       "dry-run", "confirm", "write", "run `python3 engine/ct.py init` first"):
+            self.assertIn(phrase, mira)
+        self.assertIn("`extension`, `web` and `profile` rows", mira)
+
+    def test_mira_in_order_and_arguments(self):
+        text = read(SETUP)
+        meta = yaml.safe_load(FRONTMATTER.match(text).group(1))
+        self.assertIn("mira", meta["argument-hint"])
+        self.assertIn("mira", meta["description"])
+        start = flat(section(text, "## 1. Start", "## Fixed rules"))
+        order = start.split("Interview order:", 1)[1]
+        self.assertLess(order.index("**forms**"), order.index("**mira**"))
+        self.assertIn("`mira`", start)
+        tail = flat(text.split("## Not in this version yet", 1)[1])
+        self.assertNotIn("extension", tail)
+        self.assertIn("automation", tail)
+
+    def test_token_files_are_never_read(self):
+        """Claude never reads the token files; the user copies the token in their own terminal."""
+        rule = "Never read, open or print `me/.autofill_token` or `me/.api_token`"
+        self.assertIn(rule, flat(read(CLAUDE)))
+        self.assertIn(rule, flat(section(read(SETUP), "### mira", "## 5. First build")))
+        settings = json.loads((paths.ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
+        deny = settings["permissions"]["deny"]
+        for name in (".autofill_token", ".api_token"):
+            self.assertIn(f"Read(./me/{name})", deny)
+
+    def test_mira_in_claude_md_readme_and_campaign(self):
+        self.assertIn("ct.py mira check", read(CLAUDE).split("## Commands", 1)[1])
+        readme = read(README)
+        self.assertIn("## Autofill (Mira)", readme)
+        auto = flat(section(readme, "## Autofill (Mira)", "\n## "))
+        for phrase in ("extension/dist", "/setup mira", "ct.py mira check", "pnpm", "github.com/hyunwoo312/mira"):
+            self.assertIn(phrase, auto)
+        self.assertNotIn("Not in this version yet: installing", readme)
+        campaign = paths.ROOT / ".claude" / "skills" / "career" / "references" / "campaign.md"
+        self.assertIn("ct.py mira check", read(campaign))
 
 
 if __name__ == "__main__":

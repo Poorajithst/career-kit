@@ -15,30 +15,30 @@ from match_key import detect_ats, match_key  # noqa: E402
 
 # Contract section 6, rows 1-16 (row 17 is the ValueError case).
 ROWS = {
-    1: ("https://job-boards.greenhouse.io/exampleco/jobs/1234500001", "greenhouse/1234500001"),
-    2: ("https://boards.greenhouse.io/exampleco/jobs/1234500001?gh_src=abc#app", "greenhouse/1234500001"),
-    3: ("https://www.exampleco.com/careers/jobs?gh_jid=1234500001", "greenhouse/1234500001"),
-    4: ("https://boards.greenhouse.io/embed/job_app?for=exampleco&token=1234500001", "greenhouse/1234500001"),
-    5: ("https://jobs.ashbyhq.com/openai/c414f15f-60c4-40b5-a896-d2ad6c7f4415/application",
-        "ashby/c414f15f-60c4-40b5-a896-d2ad6c7f4415"),
-    6: ("https://jobs.ashbyhq.com/openai/6fd50ace-941b-4559-992f-e53f9b76c9a0",
-        "ashby/6fd50ace-941b-4559-992f-e53f9b76c9a0"),
-    7: ("https://openai.com/careers/x?ashby_jid=c414f15f-60c4-40b5-a896-d2ad6c7f4415",
-        "ashby/c414f15f-60c4-40b5-a896-d2ad6c7f4415"),
-    8: ("https://kcura.wd1.myworkdayjobs.com/External_Career_Site/job/Illinois/"
-        "Senior-Program-Manager---Public-Sector_26-0562", "kcura.wd1.myworkdayjobs.com/_26-0562"),
-    9: ("https://kcura.wd1.myworkdayjobs.com/en-US/External_Career_Site/job/Illinois/"
-        "Senior-Program-Manager---Public-Sector_26-0562/apply/applyManually", "kcura.wd1.myworkdayjobs.com/_26-0562"),
+    1: ("https://job-boards.greenhouse.io/example-research/jobs/1234500001", "greenhouse/1234500001"),
+    2: ("https://boards.greenhouse.io/example-research/jobs/1234500001?gh_src=abc#app", "greenhouse/1234500001"),
+    3: ("https://www.example.test/careers/jobs?gh_jid=1234500001", "greenhouse/1234500001"),
+    4: ("https://boards.greenhouse.io/embed/job_app?for=example-research&token=1234500001", "greenhouse/1234500001"),
+    5: ("https://jobs.ashbyhq.com/acme/0a1b2c3d-1111-4222-8333-444455556666/application",
+        "ashby/0a1b2c3d-1111-4222-8333-444455556666"),
+    6: ("https://jobs.ashbyhq.com/acme/7e8f9a0b-5555-4666-8777-888899990000",
+        "ashby/7e8f9a0b-5555-4666-8777-888899990000"),
+    7: ("https://acme.example.test/careers/x?ashby_jid=0a1b2c3d-1111-4222-8333-444455556666",
+        "ashby/0a1b2c3d-1111-4222-8333-444455556666"),
+    8: ("https://example.wd1.myworkdayjobs.com/External_Career_Site/job/Springfield/"
+        "Senior-Data-Analyst_26-0001", "example.wd1.myworkdayjobs.com/_26-0001"),
+    9: ("https://example.wd1.myworkdayjobs.com/en-US/External_Career_Site/job/Springfield/"
+        "Senior-Data-Analyst_26-0001/apply/applyManually", "example.wd1.myworkdayjobs.com/_26-0001"),
     10: ("https://jobs.lever.co/acme/0b3e4c1a-1111-2222-3333-444455556666/apply?lever-source=LinkedIn",
          "jobs.lever.co/acme/0b3e4c1a-1111-2222-3333-444455556666"),
-    11: ("https://careers-acme.icims.com/jobs/12345/security-program-manager/job?in_iframe=1",
+    11: ("https://careers-acme.icims.com/jobs/12345/data-analyst/job?in_iframe=1",
          "careers-acme.icims.com/jobs/12345"),
-    12: ("https://careers-acme.icims.com/jobs/12345/security-program-manager/login", "careers-acme.icims.com/jobs/12345"),
-    13: ("https://www.amazon.jobs/en/jobs/10614365", "amazon.jobs/jobs/10614365"),
-    14: ("https://apply.careers.microsoft.com/careers/job/1970393557074661",
-         "apply.careers.microsoft.com/job/1970393557074661"),
-    15: ("https://www.google.com/about/careers/applications/jobs/results/116955290540090054-technical-program-manager/",
-         "google.com/about/careers/applications/jobs/results/116955290540090054-technical-program-manager"),
+    12: ("https://careers-acme.icims.com/jobs/12345/data-analyst/login", "careers-acme.icims.com/jobs/12345"),
+    13: ("https://www.amazon.jobs/en/jobs/1234500013", "amazon.jobs/jobs/1234500013"),
+    14: ("https://apply.careers.microsoft.com/careers/job/1234500014",
+         "apply.careers.microsoft.com/job/1234500014"),
+    15: ("https://www.google.com/about/careers/applications/jobs/results/1234500015-data-analyst/",
+         "google.com/about/careers/applications/jobs/results/1234500015-data-analyst"),
     16: ("HTTPS://Jobs.Lever.co/Acme/abc/", "jobs.lever.co/acme/abc"),
 }
 
@@ -53,23 +53,23 @@ class MatchKeyTest(unittest.TestCase):
                 match_key("ftp://example.com/x")
 
     def test_variants_still_match(self):
-        wd = "kcura.wd1.myworkdayjobs.com/_26-0562"
+        wd = "example.wd1.myworkdayjobs.com/_26-0001"
         base = ROWS[8][0]
         for url in (base + "?source=LinkedIn", base + "#top", base + "/apply/autofillWithResume",
-                    base + "/", base.replace("https://kcura", "https://KCURA").replace(".com/", ".com:443/", 1)):
+                    base + "/", base.replace("https://example", "https://EXAMPLE").replace(".com/", ".com:443/", 1)):
             with self.subTest(url=url):
                 self.assertEqual(match_key(url), wd)
         ashby = ROWS[5][1]
-        for url in (ROWS[5][0] + "/", ROWS[5][0].replace("openai", "OpenAI")):
+        for url in (ROWS[5][0] + "/", ROWS[5][0].replace("acme", "Acme")):
             with self.subTest(url=url):
                 self.assertEqual(match_key(url), ashby)
-        self.assertEqual(match_key("https://job-boards.greenhouse.io/exampleco/jobs/1234500001/"),
+        self.assertEqual(match_key("https://job-boards.greenhouse.io/example-research/jobs/1234500001/"),
                          "greenhouse/1234500001")
 
     def test_more_variants(self):
         cases = [
-            ("https://job-boards.greenhouse.io//exampleco//jobs/1234500001#app", "greenhouse/1234500001"),
-            ("https://www.amazon.jobs/en-gb/jobs/10614365/some-title?cmpid=x", "amazon.jobs/jobs/10614365"),
+            ("https://job-boards.greenhouse.io//example-research//jobs/1234500001#app", "greenhouse/1234500001"),
+            ("https://www.amazon.jobs/en-gb/jobs/1234500013/some-title?cmpid=x", "amazon.jobs/jobs/1234500013"),
             ("https://careers.eightfold.ai/careers?pid=123456&domain=x", "careers.eightfold.ai/job/123456"),
             ("https://jobs.lever.co/acme/abc/apply/application/", "jobs.lever.co/acme/abc"),
             ("http://www.example.com:8080/Careers/Apply", "example.com/careers"),

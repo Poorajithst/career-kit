@@ -105,7 +105,7 @@ class DailyPageTest(unittest.TestCase):
                               **dirs)
         self.app.config["CAREER_DIR"] = make_career(d / "career")
         self.client = self.app.test_client()
-        self.emp = self.repo.create("employers", {"name": "Waymo", "verdict": "SPONSORS"})
+        self.emp = self.repo.create("employers", {"name": "Acme Analytics", "verdict": "SPONSORS"})
 
     def tearDown(self):
         self.tmp.cleanup()

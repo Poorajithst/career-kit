@@ -11,6 +11,7 @@ the HTTP side apply one set of rules. Every validator returns a new object and n
 from __future__ import annotations
 
 import copy
+import datetime as dt
 import json
 import pathlib
 import re
@@ -33,8 +34,13 @@ VISA_TYPES = ("US Citizen", "Green Card / Permanent Resident", "H-1B", "L-1", "O
               "Other")
 CLEARANCES = ("None", "Confidential", "Secret", "Top Secret", "TS/SCI")
 
+def start_year_range(today: dt.date) -> tuple[int, int]:
+    """Contract 5.1 earliestStartYear: this year to this year + 4 (rolls with the calendar)."""
+    return today.year, today.year + 4
+
+
 # Contract 5.1: key -> (type, allowed). Types: bool, digits (string of digits), int (allowed = (lo, hi)),
-# label (allowed = labels), labels (list, subset of allowed).
+# label (allowed = labels), labels (list, subset of allowed). "rolling-year": an int in start_year_range(today).
 STANDARD_KEYS = {
     "workAuthorization": ("bool", None),
     "sponsorshipNeeded": ("bool", None),
@@ -45,7 +51,7 @@ STANDARD_KEYS = {
     "salaryMin": ("digits", None),
     "salaryMax": ("digits", None),
     "earliestStartMonth": ("int", (1, 12)),
-    "earliestStartYear": ("int", (2026, 2030)),
+    "earliestStartYear": ("rolling-year", None),
     "noticePeriod": ("label", NOTICE_PERIODS),
     "visaType": ("label", VISA_TYPES),
     "securityClearance": ("label", CLEARANCES),
@@ -187,6 +193,9 @@ def _standard_value(key, value):
         raise ValidationError(f"{where}: expected true or false")
     if kind == "digits" and not (isinstance(value, str) and _DIGITS.match(value)):
         raise ValidationError(f"{where}: expected a string of digits (USD per year), e.g. \"98000\"")
+    if kind == "rolling-year":
+        allowed = start_year_range(dt.date.today())
+        kind = "int"
     if kind == "int" and not (_is_int(value) and allowed[0] <= value <= allowed[1]):
         raise ValidationError(f"{where}: expected a whole number from {allowed[0]} to {allowed[1]}")
     if kind == "label" and value not in allowed:

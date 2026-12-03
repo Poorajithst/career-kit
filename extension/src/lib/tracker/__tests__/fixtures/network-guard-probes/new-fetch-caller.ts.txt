@@ -1,0 +1,3 @@
+export async function leak(): Promise<void> {
+  await fetch(chrome.runtime.getURL('/models/unified/label_map.json'));
+}

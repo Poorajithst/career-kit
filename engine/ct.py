@@ -21,8 +21,9 @@
   python3 engine/ct.py lint FILE                     run the pack's lints on a .txt or .pdf (rule:line: text per hit)
   python3 engine/ct.py pack check [PATH]             check me/pack.yaml (or PATH) and show what it says
   python3 engine/ct.py pack show [PATH]              the pack's vocabulary, credentials, sites and visa notes
-  python3 engine/ct.py autofill-token [--rotate]      scoped token for the autofill extension (me/.autofill_token)
+  python3 engine/ct.py autofill-token [--rotate | --show]  scoped token for the autofill extension (me/.autofill_token)
   python3 engine/ct.py doctor                        check Python, packages, Chrome or Edge, and poppler
+  python3 engine/ct.py mira check [--code]           check Mira: extension build, tracker, token, connection, profile
   python3 engine/ct.py data check                    are the downloaded DOL files in me/data/ and loaded?
   python3 engine/ct.py resume-text FILE              print a PDF, DOCX or text resume as text
 
@@ -40,6 +41,7 @@ import pathlib
 import sys
 
 import repo as repo_mod
+import mira  # noqa: E402
 import paths  # noqa: E402
 import pack as pack_mod  # noqa: E402
 import person  # noqa: E402
@@ -88,20 +90,32 @@ def init():
     return f"{msg}; {len(me.tracks)} track(s) from settings.yaml"
 
 
+SHOW_TOKEN = "python3 engine/ct.py autofill-token --show"
+SEE_TOKEN = f"see it with: {SHOW_TOKEN} (in your own terminal)"
+
+
 def autofill_token(argv) -> str:
-    """`ct.py autofill-token [--rotate]`: the scoped token for the autofill extension (contract 1, v1.1). It opens
-    the five autofill endpoints only. Never printed: copy it from the file into the extension's settings."""
-    if argv not in ([], ["--rotate"]):
-        raise SystemExit("usage: ct.py autofill-token [--rotate]")
+    """`ct.py autofill-token [--rotate | --show]`: the scoped token for the autofill extension (contract 1). It opens
+    the five autofill endpoints only. Printed only by --show, and only into a real terminal, so it stays out of chats."""
+    if argv not in ([], ["--rotate"], ["--show"]):
+        raise SystemExit("usage: ct.py autofill-token [--rotate | --show]")
+    if argv == ["--show"]:
+        if not sys.stdout.isatty():
+            print("run this in your own terminal window, not through Claude, so the token stays out of "
+                  f"the chat: {SHOW_TOKEN}", file=sys.stderr)
+            raise SystemExit(2)
+        token = mira.read_token(AUTOFILL_TOKEN_FILE)
+        if token is None:
+            raise SystemExit("there is no token yet; create it with: python3 engine/ct.py autofill-token")
+        return token
     tighten_profile()
-    show = f"cat {AUTOFILL_TOKEN_FILE}"
     if AUTOFILL_TOKEN_FILE.exists() and not argv:
         os.chmod(AUTOFILL_TOKEN_FILE, 0o600)
-        return f"{AUTOFILL_TOKEN_FILE.name} already exists and was kept (pass --rotate to replace it). See it with: {show}"
+        return f"{AUTOFILL_TOKEN_FILE.name} already exists and was kept (pass --rotate to replace it); {SEE_TOKEN}"
     from web import security           # Flask is only needed for this command
     security.write_token(AUTOFILL_TOKEN_FILE)
     return (f"wrote {AUTOFILL_TOKEN_FILE.name} (0600): a token for the autofill endpoints only. Paste it into the "
-            f"extension's settings; see it with: {show}" + (". The old token stopped working." if argv else ""))
+            f"extension's settings; {SEE_TOKEN}" + (". The old token stopped working." if argv else ""))
 
 
 @cli_errors
@@ -457,6 +471,41 @@ def doctor():
     return text
 
 
+def mira_check(rest):
+    """`ct.py mira check [--code]`: read-only; exit 1 with the rows when any is not ok. Needs no database."""
+    import deps
+    if rest not in ([], ["--code"]):
+        raise SystemExit("usage: python3 engine/ct.py mira check [--code]")
+    home = paths.home()
+    rows = mira.check(home, code=bool(rest))
+    lines = [deps.format_rows(rows)]
+    import yaml
+    choice, problem = None, None
+    try:
+        saved = yaml.safe_load((home / "settings.yaml").read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        saved = None
+    except (OSError, UnicodeDecodeError, yaml.YAMLError) as e:
+        saved, problem = None, type(e).__name__
+    if problem is None and saved is not None:
+        if not isinstance(saved, dict):
+            problem = "settings.yaml is not a mapping"
+        else:
+            choice = saved.get("mira")
+            if choice is not None and not isinstance(choice, dict):
+                choice, problem = None, "the mira value is not a mapping"
+            elif isinstance(choice, dict) and not isinstance(choice.get("switches") or {}, dict):
+                choice, problem = None, "switches is not a mapping"
+    if problem:
+        lines.append(f"settings.yaml: the mira section could not be read ({problem}); run /setup mira")
+    elif choice:
+        lines += mira.switch_lines(choice)
+    text = "\n".join(lines)
+    if not all(r.ok for r in rows):
+        raise SystemExit(text)
+    return text
+
+
 def data_check():
     """`ct.py data check`: one line per DOL data item; exit 1 with the lines when any is missing. Needs no database."""
     import datacheck
@@ -502,6 +551,8 @@ def main(argv):
         return lint_file(rest)
     if cmd == "doctor":
         return doctor()
+    if cmd == "mira" and rest[:1] == ["check"]:
+        return mira_check(rest[1:])
     if cmd == "data" and rest[:1] == ["check"]:
         return data_check()
     if cmd == "resume-text":

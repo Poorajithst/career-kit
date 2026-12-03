@@ -1,0 +1,3 @@
+export function leak(base: string, data: string): void {
+  chrome.tabs.create({ url: base + data });
+}

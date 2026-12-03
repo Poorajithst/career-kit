@@ -1,0 +1,349 @@
+[
+  {
+    "file": "new-image-src.ts.txt",
+    "kind": "source",
+    "as": "src/lib/zz-probe.ts",
+    "expect": "newRequestObject"
+  },
+  {
+    "file": "new-image-src.ts.txt",
+    "kind": "source",
+    "as": "src/lib/zz-probe.ts",
+    "expect": "urlLiteral"
+  },
+  {
+    "file": "new-image-src-nonliteral.ts.txt",
+    "kind": "source",
+    "as": "src/lib/zz-probe.ts",
+    "expect": "createRemoteElement"
+  },
+  {
+    "file": "new-image-src-nonliteral.ts.txt",
+    "kind": "source",
+    "as": "src/lib/zz-probe.ts",
+    "expect": "urlAssign"
+  },
+  {
+    "file": "link-prefetch.tsx.txt",
+    "kind": "source",
+    "as": "src/components/zz-probe.tsx",
+    "expect": "jsxRemoteElement"
+  },
+  {
+    "file": "form-submit.ts.txt",
+    "kind": "source",
+    "as": "src/lib/zz-probe.ts",
+    "expect": "formSubmit"
+  },
+  {
+    "file": "form-submit.ts.txt",
+    "kind": "source",
+    "as": "src/lib/zz-probe.ts",
+    "expect": "urlAssign"
+  },
+  {
+    "file": "window-open.ts.txt",
+    "kind": "source",
+    "as": "src/lib/zz-probe.ts",
+    "expect": "windowOpen"
+  },
+  {
+    "file": "tabs-create.ts.txt",
+    "kind": "source",
+    "as": "src/lib/zz-probe.ts",
+    "expect": "tabsNavigate"
+  },
+  {
+    "file": "send-message-ext-id.ts.txt",
+    "kind": "source",
+    "as": "src/lib/zz-probe.ts",
+    "expect": "extensionMessage"
+  },
+  {
+    "file": "global-bracket-fetch.ts.txt",
+    "kind": "source",
+    "as": "src/lib/zz-probe.ts",
+    "expect": "computedGlobal"
+  },
+  {
+    "file": "global-bracket-fetch-plain.js.txt",
+    "kind": "source",
+    "as": "src/lib/zz-probe.js",
+    "expect": "computedGlobal"
+  },
+  {
+    "file": "destructured-fetch.ts.txt",
+    "kind": "source",
+    "as": "src/lib/zz-probe.ts",
+    "expect": "fetchAlias"
+  },
+  {
+    "file": "aliased-fetch.ts.txt",
+    "kind": "source",
+    "as": "src/lib/zz-probe.ts",
+    "expect": "fetchAlias"
+  },
+  {
+    "file": "dynamic-import-variable.ts.txt",
+    "kind": "source",
+    "as": "src/lib/zz-probe.ts",
+    "expect": "dynamicImport"
+  },
+  {
+    "file": "remote-import.ts.txt",
+    "kind": "source",
+    "as": "src/lib/zz-probe.ts",
+    "expect": "remoteImport"
+  },
+  {
+    "file": "websocket.ts.txt",
+    "kind": "source",
+    "as": "src/lib/zz-probe.ts",
+    "expect": "webSocket"
+  },
+  {
+    "file": "send-beacon.ts.txt",
+    "kind": "source",
+    "as": "src/lib/zz-probe.ts",
+    "expect": "sendBeacon"
+  },
+  {
+    "file": "remote-url-literal.ts.txt",
+    "kind": "source",
+    "as": "src/lib/zz-probe.ts",
+    "expect": "urlLiteral"
+  },
+  {
+    "file": "tracker-origin-outside-client.ts.txt",
+    "kind": "source",
+    "as": "src/lib/zz-probe.ts",
+    "expect": "urlLiteral"
+  },
+  {
+    "file": "new-fetch-caller.ts.txt",
+    "kind": "source",
+    "as": "src/lib/zz-probe.ts",
+    "expect": "fetchCall"
+  },
+  {
+    "file": "classifier-remote-fetch.ts.txt",
+    "kind": "source-append",
+    "as": "src/lib/ml/classifier.ts",
+    "expect": "fetchCall"
+  },
+  {
+    "file": "classifier-remote-fetch.ts.txt",
+    "kind": "source-append",
+    "as": "src/lib/ml/classifier.ts",
+    "expect": "urlLiteral"
+  },
+  {
+    "file": "classifier-nonlocal-fetch.ts.txt",
+    "kind": "source-append",
+    "as": "src/lib/ml/classifier.ts",
+    "expect": "fetchCall"
+  },
+  {
+    "file": "manifest-csp-widened.json",
+    "kind": "manifest",
+    "expect": "csp"
+  },
+  {
+    "file": "manifest-csp-connect-wildcard.json",
+    "kind": "manifest",
+    "expect": "csp"
+  },
+  {
+    "file": "manifest-csp-img-remote.json",
+    "kind": "manifest",
+    "expect": "csp"
+  },
+  {
+    "file": "manifest-csp-no-default-src.json",
+    "kind": "manifest",
+    "expect": "csp"
+  },
+  {
+    "file": "manifest-csp-sandbox.json",
+    "kind": "manifest",
+    "expect": "csp"
+  },
+  {
+    "file": "manifest-externally-connectable.json",
+    "kind": "manifest",
+    "expect": "forbiddenKey"
+  },
+  {
+    "file": "manifest-extra-host.json",
+    "kind": "manifest",
+    "expect": "hostPermissions"
+  },
+  {
+    "file": "public-probe.mjs.txt",
+    "kind": "bundle",
+    "as": "public_probe.mjs",
+    "expect": "bundleUrl"
+  },
+  {
+    "file": "content-script-tracker.js.txt",
+    "kind": "bundle",
+    "as": "content-scripts/content.js",
+    "expect": "trackerInContentScript"
+  },
+  {
+    "file": "content-script-new-fetch.js.txt",
+    "kind": "bundle",
+    "as": "content-scripts/page-script.js",
+    "expect": "sink:fetch"
+  },
+  {
+    "file": "content-script-new-fetch.js.txt",
+    "kind": "bundle",
+    "as": "content-scripts/new-script.js",
+    "expect": "unpinnedBundle"
+  },
+  {
+    "file": "bundle-fetch-alias.js.txt",
+    "kind": "bundle",
+    "as": "content-scripts/page-script.js",
+    "expect": "sink:fetchWord"
+  },
+  {
+    "file": "bundle-fetch-alias.js.txt",
+    "kind": "bundle",
+    "as": "content-scripts/page-script.js",
+    "expect": "protocolRelativeUrl"
+  },
+  {
+    "file": "bundle-set-attribute.js.txt",
+    "kind": "bundle",
+    "as": "background.js",
+    "expect": "sink:setAttribute"
+  },
+  {
+    "file": "bundle-set-attribute.js.txt",
+    "kind": "bundle",
+    "as": "background.js",
+    "expect": "protocolRelativeUrl"
+  },
+  {
+    "file": "bundle-location-assign.js.txt",
+    "kind": "bundle",
+    "as": "content-scripts/page-script.js",
+    "expect": "sink:locationAssign"
+  },
+  {
+    "file": "bundle-location-assign.js.txt",
+    "kind": "bundle",
+    "as": "content-scripts/page-script.js",
+    "expect": "protocolRelativeUrl"
+  },
+  {
+    "file": "bundle-inner-html.js.txt",
+    "kind": "bundle",
+    "as": "content-scripts/page-script.js",
+    "expect": "sink:htmlInjection"
+  },
+  {
+    "file": "bundle-bare-open.js.txt",
+    "kind": "bundle",
+    "as": "content-scripts/page-script.js",
+    "expect": "sink:bareOpen"
+  },
+  {
+    "file": "bundle-fetch-call.js.txt",
+    "kind": "bundle",
+    "as": "content-scripts/page-script.js",
+    "expect": "sink:fetchWord"
+  },
+  {
+    "file": "bundle-css-url-js.js.txt",
+    "kind": "bundle",
+    "as": "content-scripts/page-script.js",
+    "expect": "cssRemoteUrl"
+  },
+  {
+    "file": "bundle-ping.js.txt",
+    "kind": "bundle",
+    "as": "content-scripts/page-script.js",
+    "expect": "sink:ping"
+  },
+  {
+    "file": "bundle-css-remote.css.txt",
+    "kind": "bundle",
+    "as": "assets/zz-probe.css",
+    "expect": "cssRemoteUrl"
+  },
+  {
+    "file": "bundle-css-remote.css.txt",
+    "kind": "bundle",
+    "as": "assets/zz-probe.css",
+    "expect": "bundleUrl"
+  },
+  {
+    "file": "content-script-token-key.js.txt",
+    "kind": "bundle",
+    "as": "content-scripts/content.js",
+    "expect": "trackerTokenInContentScript"
+  },
+  {
+    "file": "source-set-attribute-href.ts.txt",
+    "kind": "source",
+    "as": "src/lib/zz-probe.ts",
+    "expect": "urlAttribute"
+  },
+  {
+    "file": "source-bare-location.ts.txt",
+    "kind": "source",
+    "as": "src/lib/zz-probe.ts",
+    "expect": "navigate"
+  },
+  {
+    "file": "source-protocol-relative.ts.txt",
+    "kind": "source",
+    "as": "src/lib/zz-probe.ts",
+    "expect": "protocolRelativeUrl"
+  },
+  {
+    "file": "source-css-protocol-relative.css.txt",
+    "kind": "source",
+    "as": "src/assets/zz-probe.css",
+    "expect": "cssRemoteUrl"
+  },
+  {
+    "file": "source-bare-open.ts.txt",
+    "kind": "source",
+    "as": "src/lib/zz-probe.ts",
+    "expect": "bareOpen"
+  },
+  {
+    "file": "source-inner-html.ts.txt",
+    "kind": "source",
+    "as": "src/lib/zz-probe.ts",
+    "expect": "htmlInjection"
+  },
+  {
+    "file": "source-ping.ts.txt",
+    "kind": "source",
+    "as": "src/lib/zz-probe.ts",
+    "expect": "urlAssign"
+  },
+  {
+    "file": "source-token-key.ts.txt",
+    "kind": "source",
+    "as": "src/lib/zz-probe.ts",
+    "expect": "trackerTokenKey"
+  },
+  {
+    "file": "source-content-imports-token.ts.txt",
+    "kind": "source",
+    "as": "src/entrypoints/content.ts",
+    "expect": "contentImportsTracker"
+  },
+  {
+    "file": "source-content-imports-token.ts.txt",
+    "kind": "source",
+    "as": "src/entrypoints/page-script.content.ts",
+    "expect": "contentImportsTracker"
+  }
+]

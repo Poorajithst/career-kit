@@ -17,6 +17,8 @@ import secrets
 
 from flask import abort, current_app, jsonify, request, session
 
+import mira
+
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 CSRF_KEY = "_csrf"
 API_PREFIX = "/api/"
@@ -82,25 +84,37 @@ AUTOFILL_ENDPOINTS = frozenset({"api.profile", "api.match_packet", "api.packet_r
 
 
 def read_token(path) -> str | None:
-    """The token in `path`, or None when there is no file or it is too short to be one. Never logged."""
-    if path is None:
-        return None
-    try:
-        token = pathlib.Path(path).read_text(encoding="utf-8").strip()
-    except (OSError, UnicodeDecodeError):
-        return None
-    return token if len(token) >= 32 else None
+    """The token in `path`, or None (moved to mira.py, which has no Flask; kept here for existing callers)."""
+    return mira.read_token(path)
 
 
-def _token_ok(sent: str) -> bool:
-    """Constant-time check: the full API token anywhere; the scoped autofill token on the autofill endpoints only."""
+def token_kind(sent: str) -> str | None:
+    """Constant-time check. "api" for the full API token (any endpoint); "autofill" for the scoped autofill token,
+    on the five autofill endpoints only; None otherwise."""
     sent_b = sent.encode()
     if hmac.compare_digest(sent_b, current_app.config["API_TOKEN"].encode()):
-        return True
+        return "api"
     if request.endpoint not in AUTOFILL_ENDPOINTS:
-        return False
+        return None
     scoped = read_token(current_app.config.get("AUTOFILL_TOKEN_FILE"))
-    return scoped is not None and hmac.compare_digest(sent_b, scoped.encode())
+    if scoped is not None and hmac.compare_digest(sent_b, scoped.encode()):
+        return "autofill"
+    return None
+
+
+def _record_connection(token: str) -> None:
+    """Log the extension's first authenticated call per scoped token (once per fingerprint per process). A failure
+    (a locked database) is logged and never fails the request."""
+    fingerprint = mira.token_fingerprint(token)
+    seen = current_app.config.setdefault("MIRA_RECORDED", set())
+    if fingerprint in seen:
+        return
+    try:
+        current_app.config["REPO"].record_extension_connected(fingerprint)
+    except Exception:  # noqa: BLE001  (a log row must never break a fill)
+        current_app.logger.warning("could not record the extension connection", exc_info=True)
+        return
+    seen.add(fingerprint)
 
 
 def check_api_token():
@@ -108,10 +122,14 @@ def check_api_token():
         return None
     header = request.headers.get("Authorization", "")
     scheme, _, token = header.partition(" ")
-    if scheme.lower() != "bearer" or not token.strip() or not _token_ok(token.strip()):
+    token = token.strip()
+    kind = token_kind(token) if scheme.lower() == "bearer" and token else None
+    if kind is None:
         return api_error(401, "unauthorized",
                          "send the header 'Authorization: Bearer <token>'; the token is in me/.api_token",
                          {"WWW-Authenticate": 'Bearer realm="career-campaign"'})
+    if kind == "autofill":
+        _record_connection(token)
     return None
 
 
@@ -154,6 +172,7 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' 
 def security_headers(resp):
     resp.headers.setdefault("Content-Security-Policy", CSP)
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("X-Career-Kit", "1")  # `ct.py mira check` tells the tracker from another program
     resp.headers.setdefault("X-Frame-Options", "DENY")
     # same-origin, not no-referrer: with no-referrer, browsers send "Origin: null" on a plain form POST, which the
     # CSRF check (rightly) refuses. Cross-site requests still get no referrer.

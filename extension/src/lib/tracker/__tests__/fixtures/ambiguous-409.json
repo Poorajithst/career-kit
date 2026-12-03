@@ -1,0 +1,26 @@
+{
+  "ok": false,
+  "data": {
+    "candidates": [
+      {
+        "packet_id": 12,
+        "posting_id": 36,
+        "employer": "Example Research Institute",
+        "title": "Senior Data Analyst",
+        "status": "ready",
+        "ats": "greenhouse",
+        "prepared_at": "2026-11-29T21:04:05Z"
+      },
+      {
+        "packet_id": 15,
+        "posting_id": 40,
+        "employer": "Example Research Institute",
+        "title": "Senior Data Analyst (Remote)",
+        "status": "prefilled",
+        "ats": "greenhouse",
+        "prepared_at": "2026-11-30T14:00:00Z"
+      }
+    ]
+  },
+  "error": { "code": "ambiguous_match", "message": "2 packets match this page; pick one" }
+}

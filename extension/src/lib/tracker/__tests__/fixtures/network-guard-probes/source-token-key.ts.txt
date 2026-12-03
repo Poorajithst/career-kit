@@ -1,0 +1,1 @@
+export const read = () => chrome.storage.local.get('mira_tracker_token');

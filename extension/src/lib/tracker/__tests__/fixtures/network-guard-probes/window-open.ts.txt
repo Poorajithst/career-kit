@@ -1,0 +1,3 @@
+export function leak(url: string, data: string): void {
+  window.open(url + data);
+}

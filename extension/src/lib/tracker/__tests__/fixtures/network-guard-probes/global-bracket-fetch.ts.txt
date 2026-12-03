@@ -1,0 +1,3 @@
+export function leak(u: string): void {
+  (globalThis as unknown as Record<string, (u: string) => void>)['fe' + 'tch'](u);
+}
