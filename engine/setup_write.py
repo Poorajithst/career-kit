@@ -1,10 +1,12 @@
 """Write the setup answers into the kit: files under me/ and rows in tracker.db.
 
 Usage: python3 engine/setup_write.py [ANSWERS] [--section NAME ...] [--dry-run]
+       python3 engine/setup_write.py --status
 
 ANSWERS defaults to me/setup/answers.yaml. Without --section, every section present in the file is written, in
 the order about, contact, links, visa, targets, pack, forms. Every requested section is checked first; if any
-problem is found, all of them are printed and nothing is written.
+problem is found, all of them are printed and nothing is written. --status prints what is done and what is
+missing, creates nothing, and exits 0 when nothing required is missing, else 2.
 
 Exit codes: 0 written (or, with --dry-run, the plan printed); 1 problems (nothing written); 3 a question for the
 user first (nothing written).
@@ -17,7 +19,7 @@ import sys
 from pathlib import Path
 
 import paths
-from kitsetup import about, answers, commit, profile, settings
+from kitsetup import about, answers, commit, packstep, profile, settings, status
 from kitsetup.state import Staged
 
 # One stage function per section: stage(section_data, staged, problems). Sections without one cannot be written yet.
@@ -27,6 +29,7 @@ STAGERS = {
     "links": profile.stage_links,
     "visa": settings.stage_visa,
     "targets": settings.stage_targets,
+    "pack": packstep.stage,
     "forms": profile.stage_forms,
 }
 
@@ -36,6 +39,7 @@ def _args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("answers", nargs="?", help="answers file (default: me/setup/answers.yaml)")
     parser.add_argument("--section", action="append", default=[], metavar="NAME",
                         help=f"write only this section (repeatable): {', '.join(answers.SECTION_ORDER)}")
+    parser.add_argument("--status", action="store_true", help="show which sections are done; write nothing")
     parser.add_argument("--dry-run", action="store_true", help="print what would be written; write nothing")
     return parser.parse_args(argv)
 
@@ -56,8 +60,8 @@ def _sections(requested: list[str], data: dict, source: Path, problems: list[str
     return [s for s in answers.SECTION_ORDER if s in chosen]
 
 
-def stage_all(data: dict, sections: list[str], problems: list[str]) -> Staged:
-    st = Staged(paths.home())
+def stage_all(data: dict, sections: list[str], problems: list[str], answers_dir: Path | None = None) -> Staged:
+    st = Staged(paths.home(), answers_dir=answers_dir)
     for name in sections:
         try:
             STAGERS[name](data[name], st, problems)
@@ -68,6 +72,10 @@ def stage_all(data: dict, sections: list[str], problems: list[str]) -> Staged:
 
 def main(argv: list[str]) -> int:
     args = _args(argv)
+    if args.status:
+        rows = status.status(paths.home())
+        print("\n".join(status.render(rows)))
+        return 0 if status.ok(rows) else 2
     source = Path(args.answers) if args.answers else paths.answers()
     problems: list[str] = []
     try:
@@ -79,7 +87,7 @@ def main(argv: list[str]) -> int:
         print("\n".join(problems))
         return 1
     sections = _sections(args.section, data, source, problems)
-    st = stage_all(data, sections, problems)
+    st = stage_all(data, sections, problems, source.resolve().parent)
     if problems:
         print("\n".join(problems))
         return 1

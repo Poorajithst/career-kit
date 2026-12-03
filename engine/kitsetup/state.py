@@ -15,6 +15,7 @@ class Staged:
     tracks: dict[int, str] | None = None  # role tracks to sync into tracker.db
     warnings: list[str] = field(default_factory=list)
     stop: str | None = None  # a reason to stop and ask the user before anything is written
+    answers_dir: Path | None = None  # the answers file's folder: drafts named in the answers live beside it
 
     def read_yaml(self, rel: str) -> dict:
         """The staged text of `rel`, else the file on disk, else {}. Raises ValueError when it is not a mapping."""
