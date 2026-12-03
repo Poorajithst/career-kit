@@ -7,8 +7,8 @@ The kit ships with no one's data in it. Everything about you is created on your 
 
 ## Requirements
 
-- Python 3.11 or newer, with `pyyaml`, `jinja2`, `flask`, `python-docx` and `markdown`
-  (`python3 -m pip install pyyaml jinja2 flask python-docx markdown`)
+- Python 3.11 or newer, with `pyyaml`, `jinja2`, `flask`, `python-docx`, `markdown` and `openpyxl`
+  (`python3 -m pip install pyyaml jinja2 flask python-docx markdown openpyxl`)
 - Google Chrome, Chromium or Microsoft Edge (prints resumes to PDF)
 - poppler-utils (`pdfinfo`, `pdftotext`), used to read and check resumes
 - Claude Code
@@ -31,13 +31,13 @@ Claude interviews you one question at a time, in this order:
 | Section | What it asks | What it writes in `me/` |
 |---|---|---|
 | about | Your resume (PDF or DOCX) and "tell me about yourself" | `content/master.yaml`, your claims ledger |
-| contact | Name, email, phone, city (taken from the resume; you confirm) | `profile.yaml` |
+| contact | Name, email, phone, city (taken from the resume; you confirm), and optionally work history, education and languages for forms | `profile.yaml` |
 | links | LinkedIn, portfolio, GitHub; Scholar and ORCID; a license lookup (all optional) | `profile.yaml` |
 | visa | Your status, work-authorization end date, H-1B history, and your route | `settings.yaml` route and dates |
 | targets | Sector, role tracks, locations, remote, pay floor, weekly targets, job feeds | `settings.yaml`, `sources.yaml` |
 | pack | Claude drafts your profession pack from public sources, each fact dated; you review it | `pack.yaml` |
 | data | You download the DOL files by hand; setup checks and loads them | `data/`, wage table, sponsor list |
-| forms | Work authorization, sponsorship, relocation, travel, languages, what may leave `me/` | `profile.yaml`, `settings.yaml` |
+| forms | Work authorization, sponsorship, visa type, relocation, travel, what may leave `me/` | `profile.yaml`, `settings.yaml` |
 
 Then it builds your first resume, tailors one for a sample posting, previews the job sweep and starts the tracker.
 

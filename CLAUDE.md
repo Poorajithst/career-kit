@@ -49,3 +49,11 @@ Never ask for, store or repeat a password.
 ## Commands
 
 Commands run from this folder. The docs write `python3`; on Windows type `py` instead.
+
+| Command | What it does |
+|---|---|
+| `python3 engine/setup_write.py --status` | Which setup sections are done or missing |
+| `python3 engine/ct.py doctor` | Checks Python, packages, Chrome or Edge, and poppler |
+| `python3 engine/ct.py data check` | Are the downloaded DOL files in `me/data/` and loaded? |
+| `python3 engine/web.py` | Starts the tracker web app at http://127.0.0.1:5057 |
+| `python3 engine/build/build.py` | Builds the resume (PDF, DOCX and a text check) from `me/content/master.yaml` into `me/out/` |

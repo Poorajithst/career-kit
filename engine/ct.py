@@ -2,8 +2,8 @@
 """Career tracker CLI over a local SQLite file. Standard library only.
 
   python3 engine/ct.py init                          create the database (safe to re-run)
-  python3 engine/ct.py add employers name="Amazon" verdict=SPONSORS track=1 priority=1
-  python3 engine/ct.py set applications 3 stage=loop next_date=2027-01-12
+  python3 engine/ct.py add employers name="<employer>" verdict=SPONSORS track=1 priority=1
+  python3 engine/ct.py set applications 3 stage=loop next_date=YYYY-MM-DD
   python3 engine/ct.py ls postings status=found      list rows, optional equality filters
   python3 engine/ct.py due --days 7                  overdue and upcoming tasks, follow-ups
   python3 engine/ct.py sent 4 out/pdf/<resume>.pdf   log a send: creates the application row with the file hash

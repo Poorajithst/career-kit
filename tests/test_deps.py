@@ -40,6 +40,21 @@ class FindChromeTest(unittest.TestCase):
         got = deps.find_chrome(env={}, platform="darwin", which=lambda n: None, is_file=lambda p: p == MAC_CHROME)
         self.assertEqual(got, pathlib.Path(MAC_CHROME))
 
+    def test_mac_user_applications_folder(self):
+        home = pathlib.PurePosixPath("/Users/example")
+        user_edge = "/Users/example/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"
+        got = deps.find_chrome(env={}, platform="darwin", which=lambda n: None, is_file=lambda p: p == user_edge,
+                               home=home)
+        self.assertEqual(got, pathlib.Path(user_edge))
+        both = deps.find_chrome(env={}, platform="darwin", which=lambda n: None,
+                                is_file=lambda p: p in (user_edge, MAC_CHROME), home=home)
+        self.assertEqual(both, pathlib.Path(MAC_CHROME))  # the system-wide install comes first
+        with mock.patch.object(pathlib.Path, "home", return_value=pathlib.PurePosixPath("/Users/example")):
+            self.assertEqual(deps.find_chrome(env={}, platform="darwin", which=lambda n: None,
+                                              is_file=lambda p: p == user_edge), pathlib.Path(user_edge))
+        self.assertIsNone(deps.find_chrome(env={}, platform="linux", which=lambda n: None,
+                                           is_file=lambda p: p == user_edge, home=home))
+
     def test_windows_standard_paths(self):
         got = deps.find_chrome(env={"PROGRAMFILES(X86)": "C:\\Program Files (x86)"}, platform="win32",
                                which=lambda n: None, is_file=lambda p: p == WIN_EDGE)

@@ -2,8 +2,9 @@
 
 The profession pack supplies the job codes, title words, relevance words and level rule. The route in me/settings.yaml
 decides whether the cap-subject (lottery) list is shown. Employers that look cap-exempt (the tracker says so, or the
-name or NAICS code points to a university) get their own list, without the level filter; "likely" is never "yes",
-because only the employer or a DSO/attorney can confirm cap exemption.
+name or NAICS code points to a university) get their own list, without the level filter. That list holds signals
+only; confirm with the employer: no label in it ("likely", "possibly") is a "yes", because only the employer or a
+DSO/attorney can confirm cap exemption.
 
 Usage (from the kit folder):
     python3 engine/discover.py                       # all xlsx in me/data/lca, min 3 filings
@@ -37,7 +38,8 @@ COLS = ["CASE_STATUS", "VISA_CLASS", "JOB_TITLE", "SOC_CODE", "EMPLOYER_NAME", "
 SUFFIXES = {"inc", "llc", "corp", "corporation", "co", "ltd", "lp", "llp", "plc", "the", "company", "incorporated", "na"}
 UNIT = {"Year": 1, "Month": 12, "Bi-Weekly": 26, "Week": 52, "Hour": 2080}
 TOP = 150
-CAP_EXEMPT_HEADING = "## Cap-exempt employers (likely; confirm with the employer before relying on it)"
+CAP_EXEMPT_NOTE = "signals only; confirm with the employer"
+CAP_EXEMPT_HEADING = f"## Cap-exempt employers ({CAP_EXEMPT_NOTE})"
 CAP_SUBJECT_HEADING = "## Cap-subject employers (lottery)"
 
 
@@ -280,7 +282,7 @@ def main(argv) -> str:
              + (f"; blank level counts from ${floor:,} a year" if floor is not None else "") + ".",
              f"{source[0].upper() + source[1:]}.",
              f"Filter: min {args.min_filings} filings" + (f"; worksite states {','.join(sorted(states))}" if states else "; US-wide"),
-             f"Employers: {len(res.cap_exempt)} cap-exempt (likely), {len(res.cap_subject)} cap-subject"
+             f"Employers: {len(res.cap_exempt)} cap-exempt ({CAP_EXEMPT_NOTE}), {len(res.cap_subject)} cap-subject"
              f", {sum(1 for e in listed if not e['in_tracker'])} not yet in the tracker.", "",
              CAP_EXEMPT_HEADING, ""]
     _table(lines, res.cap_exempt)
@@ -291,8 +293,8 @@ def main(argv) -> str:
         lines += [CAP_SUBJECT_HEADING, ""]
         _table(lines, res.cap_subject)
     (out / "sponsor-discovery.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    return (f"{len(rows)} matching filings -> {len(res.cap_exempt)} cap-exempt (likely) and {len(res.cap_subject)} "
-            f"cap-subject employers; wrote out/sponsor-discovery.md/.csv")
+    return (f"{len(rows)} matching filings -> {len(res.cap_exempt)} cap-exempt ({CAP_EXEMPT_NOTE}) and "
+            f"{len(res.cap_subject)} cap-subject employers; wrote out/sponsor-discovery.md/.csv")
 
 
 if __name__ == "__main__":

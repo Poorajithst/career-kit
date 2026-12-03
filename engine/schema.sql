@@ -110,7 +110,7 @@ CREATE TABLE IF NOT EXISTS stories (
   action TEXT,
   result TEXT,
   claim_ids TEXT,
-  competencies TEXT,                                     -- e.g. Amazon LPs: Ownership, Dive Deep
+  competencies TEXT,                                     -- e.g. <employer> principles: <principle>, <principle>
   status TEXT NOT NULL DEFAULT 'skeleton'
     CHECK (status IN ('skeleton', 'draft', 'rehearsed', 'ready')),
   gaps TEXT

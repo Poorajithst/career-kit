@@ -229,7 +229,9 @@ class MainTest(unittest.TestCase):
         self.assertTrue(md.startswith("# Sponsor discovery: Data analyst"))
         self.assertIn("LCA_test.xlsx", md)
         self.assertIn("15-2051", md)
-        self.assertIn("## Cap-exempt employers (likely; confirm with the employer before relying on it)", md)
+        self.assertIn("## Cap-exempt employers (signals only; confirm with the employer)", md)
+        self.assertIn("cap-exempt (signals only; confirm with the employer)", msg)
+        self.assertNotIn("(likely", md + msg)
         self.assertIn("## Cap-subject employers (lottery)", md)
         self.assertIn("| # | Employer | Filings | New hires | L4 | Relevant | Median wage | Top sites | In tracker | "
                       "Cap-exempt | Sample titles |", md)

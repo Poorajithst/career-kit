@@ -27,19 +27,22 @@ Arguments: `$ARGUMENTS`
    - `$ARGUMENTS` is `tracker`: run `python3 engine/ct.py init`, then stop.
    - `$ARGUMENTS` is anything else: list the section names above and ask which one they meant.
    - No arguments: run only the sections `--status` shows as `missing`, in the interview order below. Skip every
-     section that is `done`: do not ask its questions again or write it again. On a first run (nothing done yet),
-     ask the optional **links** section too.
-   - A missing `tracker` row: run `python3 engine/ct.py init` on its own, whether or not the first run is due.
+     section that is `done`: do not ask its questions again or write it again. On a fresh setup (nothing done
+     yet), ask the optional **links** section too.
+   - A missing `tracker` row: run `python3 engine/ct.py init` on its own, whether or not the first build is due.
    - The user stopped at the rarely-sponsored warning before (the pack is `missing` and the `pack` section of
      `me/setup/answers.yaml` has `rare_ack: false`): first ask whether they want to revisit that decision. Only on a
      yes, show the warning again and run **pack**; on a no, skip **pack** (and **data**, which needs it) and go on.
-   - When the last missing section is done (or the user put **data** off), do the first run, once: only if it has
-     not been done yet, that is, there is no built resume in `me/out/pdf/`. It needs a pack: with none, skip it.
-4. On a first run, show the fixed rules below once, in full. Tell the user they apply to everyone and cannot be
-   turned off. If they ask to turn one off, say no and explain why that rule exists.
+   - When the last missing section is done (or the user put **data** off), do the first build, once: only if it
+     has not been done yet, that is, there is no built resume in `me/out/pdf/`. It needs a pack: with none, skip
+     it, tell the user it was skipped because there is no pack (the resume builder reads the pack's layout rules),
+     and say `/setup pack` brings it back.
+4. On a fresh setup (nothing done yet), before the first question, show the fixed rules once, in full. Tell the
+   user they apply to everyone and cannot be turned off. If they ask to turn one off, say no and explain why that
+   rule exists.
 
 Interview order: **about**, **contact**, **links**, **visa**, **targets**, **pack**, **data**, **forms**, then the
-first run.
+first build.
 
 ## Fixed rules (shown once, cannot be turned off)
 
@@ -131,7 +134,7 @@ links:                                     # all optional; https:// addresses on
 visa:
   status: "<the permit they hold now, in their words>"
   authorization_end: YYYY-MM-DD            # or null
-  cap_counted: false                       # true if they hold or held a cap-subject H-1B
+  cap_counted: false                       # true if counted against the H-1B cap in the last six years
   route: cap_subject                       # cap_subject, cap_exempt or both: the user's confirmed choice
   start: YYYY-MM-DD                        # optional; default today
 targets:
@@ -147,7 +150,8 @@ pack:
   file: pack-draft.yaml                    # next to the answers file
   rare_ack: false
 forms:
-  standard: {workAuthorization: true, sponsorshipNeeded: true, willingToRelocate: true}
+  standard: {workAuthorization: true, sponsorshipNeeded: true, visaType: "<a VISA_TYPES label>",
+             willingToRelocate: true}
   custom:
     - {match: "<words in the form question>", answer: "<the user's answer>"}
   approved: false
@@ -182,8 +186,10 @@ ORCID. For healthcare, ask for the public license lookup page that shows their l
 ### visa
 
 1. Ask, one at a time: their current status (for example F-1 OPT, F-1 STEM OPT, H-1B, H-4 EAD); the last day of
-   their current work authorization (`authorization_end`, or null if none or not known); whether they hold or ever
-   held a cap-subject H-1B (`cap_counted`); and which sector they aim at, if the resume does not make it clear.
+   their current work authorization (`authorization_end`, or null if none or not known); which sector they aim at,
+   if the resume does not make it clear; and whether they were counted against the H-1B cap in the last six years
+   (for example a cap-subject H-1B approved in that time); a cap-exempt H-1B (university or affiliated employer)
+   does not count — an attorney confirms. Record that answer as `cap_counted`.
    Grace periods are not work authorization: do not count them. Dates they are unsure of are for their DSO.
 2. Suggest a route with this table. The user confirms; record their choice, not the suggestion.
 
@@ -217,6 +223,10 @@ ORCID. For healthcare, ask for the public license lookup page that shows their l
 2. Draft `me/setup/pack-draft.yaml`: start from `sectors/<sector>.yaml` (its defaults and required fields) and
    the format in `packs/README.md`. Every fact goes into `sources_cited` with its address and the date you read it.
    Pay figures such as `blank_level_floor` are the user's call; propose, explain, and let them decide.
+   When the route is `cap_subject` or `both`, explain the two wage sources in one or two sentences: ALC
+   (`ALC_Export.csv`) holds the levels cap-subject employers file at; ACWIA (`EDC_Export.csv`) holds the lower
+   levels cap-exempt institutions may use. Let the user choose, and recommend `alc` unless they will apply mostly
+   to cap-exempt employers. Write their choice into the draft's `wage_source`.
 3. Run `python3 engine/ct.py pack check me/setup/pack-draft.yaml`. Fix every problem it lists. Show the user what
    it says and walk them through the draft; they edit what they want, and you check again.
 4. If `visa_notes.h1b_fit` is `rare`, `pack check` prints a warning. Say plainly, before going further, that this
@@ -241,9 +251,10 @@ ORCID. For healthcare, ask for the public license lookup page that shows their l
 ### forms
 
 1. Ask, one at a time: are they authorized to work in the US now (`workAuthorization`); will they need sponsorship
-   (`sponsorshipNeeded`); relocation (`willingToRelocate`, `needsRelocationAssistance`); travel
-   (`willingToTravel`). The accepted keys and labels are `STANDARD_KEYS` in `engine/autofill.py`; the writer
-   refuses any other. Languages are not a forms key: they live in `contact.languages`, so to change them, write the
+   (`sponsorshipNeeded`); the visa type forms should show (`visaType`, one of the `VISA_TYPES` labels in
+   `engine/autofill.py`, matching their current status); relocation (`willingToRelocate`,
+   `needsRelocationAssistance`); travel (`willingToTravel`). The accepted keys and labels are `STANDARD_KEYS` in
+   `engine/autofill.py`; the writer refuses any other. Languages are not a forms key: they live in `contact.languages`, so to change them, write the
    contact section again.
 2. Questions their forms ask often that `standard` does not cover go in `custom` as `{match, answer}` entries.
    Answers about their record (years, degrees, languages) must trace to a claims row: a new fact goes into
@@ -255,7 +266,7 @@ ORCID. For healthcare, ask for the public license lookup page that shows their l
 5. Write the section with `approved: false`. Ask the user to read `me/profile.yaml`. Only after they have read it
    and said yes, set `approved: true` and write the section again.
 
-## 5. First run
+## 5. First build
 
 1. `python3 engine/ct.py init` (creates or updates the tracker and loads the role tracks).
 2. `python3 engine/build/build.py`. Read the PDF it writes in `me/out/pdf/` and the report in

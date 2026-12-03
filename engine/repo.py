@@ -737,7 +737,7 @@ class Repo(PacketsMixin):
         """DOL OFLC prevailing wages (levels I-IV) for a SOC code; area matches the area name or code."""
         soc = (soc or "").strip()
         if not soc:
-            raise ValidationError("soc is required, e.g. 15-2051")
+            raise ValidationError("soc is required, e.g. <SOC>")
         area = (area or "").strip()
         like = "%" + area.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
         with self.connect() as con:

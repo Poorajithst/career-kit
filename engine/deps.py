@@ -1,7 +1,7 @@
 """Dependency check for the kit and the Chrome or Edge lookup. Standard library only.
 
 Everything that touches the machine is injectable so tests run on any OS: `which`, `is_file`, `env`,
-`platform`, `find_module`, `version`. `is_file` always receives the candidate path as a `str`.
+`platform`, `find_module`, `version`, `home`. `is_file` always receives the candidate path as a `str`.
 """
 import importlib.util
 import os
@@ -43,8 +43,9 @@ def _is_file(p):
 
 
 def find_chrome(env: Mapping[str, str] = os.environ, platform: str = sys.platform,
-                which=shutil.which, is_file=_is_file) -> Optional[pathlib.Path]:
-    """Chrome or Edge executable, or None. Order: KIT_CHROME, PATH names, standard install paths."""
+                which=shutil.which, is_file=_is_file, home=None) -> Optional[pathlib.Path]:
+    """Chrome or Edge executable, or None. Order: KIT_CHROME, PATH names, standard install paths (on macOS,
+    /Applications and then the user's own ~/Applications; `home` defaults to Path.home())."""
     override = env.get("KIT_CHROME")
     if override and is_file(override):
         return pathlib.Path(override)
@@ -54,7 +55,8 @@ def find_chrome(env: Mapping[str, str] = os.environ, platform: str = sys.platfor
             return pathlib.Path(found)
     candidates = []
     if platform == "darwin":
-        candidates = list(MAC_PATHS)
+        user = pathlib.PurePosixPath(home if home is not None else pathlib.Path.home())
+        candidates = list(MAC_PATHS) + [str(user / p.lstrip("/")) for p in MAC_PATHS]
     elif platform == "win32":
         for var in WIN_BASES:
             base = env.get(var)
@@ -67,14 +69,14 @@ def find_chrome(env: Mapping[str, str] = os.environ, platform: str = sys.platfor
 
 
 def check(env: Mapping[str, str] = os.environ, platform: str = sys.platform, which=shutil.which,
-          is_file=_is_file, find_module=importlib.util.find_spec, version=sys.version_info) -> list:
+          is_file=_is_file, find_module=importlib.util.find_spec, version=sys.version_info, home=None) -> list:
     rows = []
     v = ".".join(str(x) for x in tuple(version)[:3])
     rows.append(Check("python", tuple(version)[:2] >= (3, 11), v, "install Python 3.11 or newer from https://www.python.org/"))
     for module, _pkg in MODULES:
         found = find_module(module) is not None
         rows.append(Check(module, found, "installed" if found else "not installed", PIP_FIX))
-    chrome = find_chrome(env, platform, which, is_file)
+    chrome = find_chrome(env, platform, which, is_file, home)
     rows.append(Check("chrome", chrome is not None, str(chrome) if chrome else "not found", CHROME_FIX))
     fix = POPPLER_FIX.get(platform, POPPLER_FIX_DEFAULT)
     for tool in ("pdfinfo", "pdftotext"):

@@ -158,9 +158,55 @@ class SetupCommandTest(unittest.TestCase):
         self.assertIn("Each link must start with `https://`", flat(section(text, "### links", "### visa")))
         self.assertNotIn("languages", profile.FORMS_KEYS)
         self.assertIn("languages", profile.CONTACT_KEYS)
-        forms = flat(section(text, "### forms", "## 5. First run"))
+        forms = flat(section(text, "### forms", "## 5. First build"))
         self.assertNotIn("languages (from", forms)
         self.assertIn("write the contact section again", forms)
+
+    def test_fixed_rules_shown_on_a_fresh_setup_and_first_build_named_apart(self):
+        text = read(SETUP)
+        start = flat(section(text, "## 1. Start", "## Fixed rules"))
+        self.assertIn("On a fresh setup (nothing done yet), before the first question, show the fixed rules once",
+                      start)
+        self.assertNotIn("On a first run", flat(text))
+        self.assertNotIn("first run", flat(text))
+        self.assertIn("## 5. First build", text)
+        self.assertIn("do the first build, once", start)
+        self.assertIn("tell the user it was skipped because there is no pack", start)
+
+    def test_visa_question_counts_six_years(self):
+        visa = flat(section(read(SETUP), "### visa", "### targets"))
+        self.assertIn("counted against the H-1B cap in the last six years (for example a cap-subject H-1B approved "
+                      "in that time); a cap-exempt H-1B (university or affiliated employer) does not count", visa)
+        self.assertNotIn("hold or ever held", visa)
+        self.assertNotIn("hold or held", flat(read(SETUP)))
+
+    def test_pack_step_asks_for_the_wage_source(self):
+        pack = flat(section(read(SETUP), "### pack", "### data"))
+        for phrase in ("`cap_subject` or `both`", "`wage_source`", "recommend `alc` unless they will apply mostly "
+                       "to cap-exempt employers", "ALC", "ACWIA"):
+            self.assertIn(phrase, pack)
+
+    def test_forms_ask_for_the_visa_type(self):
+        import autofill
+        text = read(SETUP)
+        self.assertIn("visaType", autofill.STANDARD_KEYS)
+        self.assertIn("`visaType`", flat(section(text, "### forms", "## 5. First build")))
+        block = yaml.safe_load(re.search(r"```yaml\n(.*?)```", text, re.S).group(1))
+        self.assertIn("visaType", block["forms"]["standard"])
+
+    def test_claude_md_lists_the_key_commands(self):
+        commands = read(CLAUDE).split("## Commands", 1)[1].split("\n## ", 1)[0]
+        for cmd in ("setup_write.py --status", "ct.py doctor", "ct.py data check", "engine/web.py",
+                    "engine/build/build.py"):
+            self.assertIn(cmd, commands)
+
+    def test_readme_requirements_and_forms_row(self):
+        text = read(README)
+        self.assertIn("openpyxl", section(text, "## Requirements", "## Get it"))
+        forms_row = next(line for line in text.splitlines() if line.startswith("| forms |"))
+        self.assertNotIn("languages", forms_row)
+        contact_row = next(line for line in text.splitlines() if line.startswith("| contact |"))
+        self.assertIn("languages", contact_row)
 
     def test_readme_setup_section(self):
         text = read(README)
