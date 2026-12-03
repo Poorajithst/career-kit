@@ -36,8 +36,35 @@ set the environment variable `KIT_HOME` to that folder.
 ## Why nothing personal ships
 
 The engine holds no person. Every name, date, goal, job code and track is read from `me/` when it is needed. The
-tests run the app as two made-up people and check that nothing one of them entered ever appears in the other's
-pages or command output; that is how we know nothing is hard-coded.
+tests run the app as two made-up people, each with their own pack, and check that nothing one of them entered ever
+appears in the other's pages or command output; that is how we know nothing is hard-coded.
+
+## Profession packs
+
+A pack tells the kit about your field: which job titles and job codes count, how a good resume in your field is laid
+out, and what to know about visas for it. The engine has no field built in. Your pack lives in `me/pack.yaml`; setup
+writes it for you from one of four sector templates in `sectors/`: `corporate`, `academia`, `healthcare` and `research`.
+Edit it by hand any time, then check it:
+
+```
+python3 engine/ct.py pack check            # checks me/pack.yaml and shows what it says
+```
+
+The sponsor search, the job sweep, the wage page and the resume builder all read the pack. A missing or broken pack is
+reported, never silently replaced. The format is described in `packs/README.md`.
+
+**Wages.** Load wage levels for your job codes from the Department of Labor's OFLC wage library. Download the two files
+by hand (the DOL site blocks scripts): `ALC_Export.csv` and `Geography.csv`. Put both in `me/data/oflc/`, then run:
+
+```
+python3 engine/ct.py wages-load           # or: ct.py wages-load FOLDER
+```
+
+**Sponsor search.** Put the LCA disclosure `.xlsx` files from the DOL in `me/data/lca/`, then run
+`python3 engine/discover.py`. It writes `me/out/sponsor-discovery.md` and `.csv` with two lists: cap-subject employers
+(the lottery route; the pack's level rule applies) and cap-exempt employers (no level filter). If your route in
+`me/settings.yaml` is cap-exempt, only the cap-exempt list is shown. Cap-exempt is a likely signal: confirm with the
+employer before relying on it.
 
 ## Run the tracker
 
