@@ -131,6 +131,44 @@ class CheckTest(CheckBase):
                 srv.server_close()
         self.assertIs(mira._reach("http://127.0.0.1:1/"), False)
 
+    def test_garbage_answer_is_not_the_tracker(self):
+        import socket
+        srv = socket.socket()
+        srv.bind(("127.0.0.1", 0))
+        srv.listen(1)
+
+        def serve():
+            conn, _ = srv.accept()
+            conn.recv(1024)
+            conn.sendall(b"this is not http\r\n\r\n")
+            conn.close()
+
+        t = threading.Thread(target=serve, daemon=True)
+        t.start()
+        try:
+            self.assertIs(mira._reach(f"http://127.0.0.1:{srv.getsockname()[1]}/"), False)
+        finally:
+            srv.close()
+
+    def test_bad_mira_section_is_reported(self):
+        from unittest import mock
+        good = self.check()
+        for text, reported in (("mira: [1, 2]\n", True), ("mira: {\n", True), ("- a\n", True),
+                               ("mira: {switches: 3}\n", True), ("other: 1\n", False),
+                               ("mira: {switches: {skipEeo: true}}\n", False)):
+            (self.home / "settings.yaml").write_text(text, encoding="utf-8")
+            with mock.patch.object(mira, "check", return_value=good), mock.patch.object(ct.paths, "home",
+                                                                                         return_value=self.home):
+                out = ct.main(["mira", "check"])
+            self.assertEqual("the mira section could not be read" in out, reported, text)
+            if reported:
+                self.assertIn("run /setup mira", out)
+        self.assertIn('"Skip EEO questions" to on', out)
+        (self.home / "settings.yaml").unlink()
+        with mock.patch.object(mira, "check", return_value=good), mock.patch.object(ct.paths, "home",
+                                                                                     return_value=self.home):
+            self.assertNotIn("settings.yaml", ct.main(["mira", "check"]))
+
     def test_token_row(self):
         (self.home / ".autofill_token").unlink()
         row = rows_by_name(self.check())["token"]

@@ -479,13 +479,26 @@ def mira_check(rest):
     home = paths.home()
     rows = mira.check(home, code=bool(rest))
     lines = [deps.format_rows(rows)]
+    import yaml
+    choice, problem = None, None
     try:
-        import yaml
         saved = yaml.safe_load((home / "settings.yaml").read_text(encoding="utf-8"))
-        choice = saved.get("mira") if isinstance(saved, dict) else None
-    except Exception:  # an unreadable settings file just means no switch lines
-        choice = None
-    if isinstance(choice, dict):
+    except FileNotFoundError:
+        saved = None
+    except (OSError, UnicodeDecodeError, yaml.YAMLError) as e:
+        saved, problem = None, type(e).__name__
+    if problem is None and saved is not None:
+        if not isinstance(saved, dict):
+            problem = "settings.yaml is not a mapping"
+        else:
+            choice = saved.get("mira")
+            if choice is not None and not isinstance(choice, dict):
+                choice, problem = None, "the mira value is not a mapping"
+            elif isinstance(choice, dict) and not isinstance(choice.get("switches") or {}, dict):
+                choice, problem = None, "switches is not a mapping"
+    if problem:
+        lines.append(f"settings.yaml: the mira section could not be read ({problem}); run /setup mira")
+    elif choice:
         lines += mira.switch_lines(choice)
     text = "\n".join(lines)
     if not all(r.ok for r in rows):

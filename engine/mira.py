@@ -5,6 +5,7 @@ Web-framework-free on purpose: it imports nothing from engine/web, so kitsetup/s
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import pathlib
 import shutil
@@ -100,7 +101,7 @@ def _reach(url: str) -> bool:
     try:
         with urllib.request.urlopen(url, timeout=2) as resp:
             return resp.status == 200 and resp.headers.get("X-Career-Kit") == "1"
-    except (OSError, ValueError):
+    except (OSError, ValueError, http.client.HTTPException):
         return False
 
 
