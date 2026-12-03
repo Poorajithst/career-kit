@@ -110,6 +110,22 @@ class BuildTest(ActionTest):
         self.assertIn("Build failed:", html)
         self.assertIn("Traceback: boom", html)
 
+    def test_build_check_failure_shows_problem_and_links_pdf(self):
+        out = ("PDF: pdf/Stem_Resume.pdf\nPages: 3\nWords: 900\nContact extractable: True\n"
+               "Keyword counts: {}\nMissing keywords: none\nLint: none\nProblem: Pages: 3 over the limit of 2\n")
+        self.fake(stdout=out, code=1, files=("pdf/Stem_Resume.pdf", "docx/Stem_Resume.docx"))
+        html = self.post("/resumes/build", {"variant": "master"}).get_data(as_text=True)
+        self.assertIn("Built, but the checks failed: Pages: 3 over the limit of 2", html)
+        self.assertNotIn("Build failed", html)
+        self.assertIn("Stem_Resume.pdf", html)
+        self.assertIn("Stem_Resume.docx", html)
+
+    def test_build_error_only_shows_message_as_headline(self):
+        self.fake(stdout="pack.yaml not found at /x. Run /setup pack.\n", code=1)
+        html = self.post("/resumes/build", {"variant": "master"}).get_data(as_text=True)
+        self.assertIn("Build failed: pack.yaml not found at /x. Run /setup pack.", html)
+        self.assertNotIn("Built, but", html)
+
     def test_build_requires_csrf(self):
         self.fake()
         self.assertEqual(self.post("/resumes/build", {"variant": "master"}, csrf=False).status_code, 400)

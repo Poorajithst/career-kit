@@ -350,6 +350,7 @@ def pack_check(rest):
     return "\n".join(lines)
 
 
+@cli_errors
 def lint_file(rest):
     """`ct.py lint FILE`: the pack's lints over a .txt (or a .pdf, read through pdftotext -layout)."""
     import subprocess

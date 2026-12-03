@@ -44,7 +44,7 @@ def build(variant: str, career_dir, runner=subprocess.run, timeout=BUILD_TIMEOUT
     argv = [sys.executable, str(pathlib.Path(__file__).resolve().parent.parent / "build" / "build.py")]
     if variant != "master":
         argv += ["--variant", f"content/variants/{variant}.yaml"]
-    fail = {"ok": False, "pages": None, "words": None, "missing": [], "pdf": None, "docx": None}
+    fail = {"ok": False, "built": False, "pages": None, "words": None, "missing": [], "pdf": None, "docx": None}
     try:
         done = runner(argv, cwd=career_dir, capture_output=True, text=True, timeout=timeout, shell=False)
     except subprocess.TimeoutExpired:
@@ -52,14 +52,20 @@ def build(variant: str, career_dir, runner=subprocess.run, timeout=BUILD_TIMEOUT
     except OSError as e:
         return {**fail, "output": f"could not start the build: {e}"}
     output = ((done.stdout or "") + (done.stderr or "")).strip()
-    if done.returncode != 0:
-        return {**fail, "output": output[-OUTPUT_LIMIT:] or f"exit status {done.returncode}"}
     info = _parse(output)
     docx = None
     if info["pdf"]:                                   # out/docx/<stem>.docx since 30 Nov 2026, else flat out/
         name = pathlib.Path(info["pdf"]).with_suffix(".docx").name
         docx = next((c for c in (f"docx/{name}", name) if (career_dir / "out" / c).is_file()), None)
-    return {"ok": True, **info, "docx": docx, "output": output}
+    if done.returncode != 0:
+        if info["pdf"]:                               # files were written but the checks failed
+            problems = [l for l in output.splitlines() if l.startswith(("Problem:", "Lint "))]
+            headline = problems[0].split(": ", 1)[1] if problems and problems[0].startswith("Problem:") \
+                else (problems[0] if problems else f"exit status {done.returncode}")
+            return {**fail, **info, "built": True, "docx": docx, "headline": headline,
+                    "output": output[-OUTPUT_LIMIT:]}
+        return {**fail, "built": False, "output": output[-OUTPUT_LIMIT:] or f"exit status {done.returncode}"}
+    return {"ok": True, "built": True, **info, "docx": docx, "output": output}
 
 
 _LOAD = object()   # sweep_run's default: read the pack from me/pack.yaml

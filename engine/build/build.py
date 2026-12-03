@@ -38,10 +38,6 @@ def load(variant):
     return data
 
 
-LIST_SECTIONS = ("highlights", "leadership", "certifications", "licenses", "publications", "presentations",
-                 "grants", "teaching", "research", "service")
-
-
 def sections(data, rules):
     """(key, heading, content) for each section in rules.sections order, skipping keys with no entries."""
     out = []
