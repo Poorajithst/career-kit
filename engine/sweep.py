@@ -4,9 +4,13 @@
   python3 engine/sweep.py            # all enabled sources in me/sources.yaml
   python3 engine/sweep.py --dry-run  # print matches, write nothing
 
-Feeds are public JSON endpoints (no sign-in). A failing source is reported and skipped.
+Which titles count, how they rank and what to search for come from me/pack.yaml (engine/pack.py).
+Feeds are public JSON, RSS or Atom documents (no sign-in). A failing source is reported and skipped.
 """
+import argparse
 import datetime as dt
+import email.utils
+import xml.etree.ElementTree as ET
 import json
 import re
 import sys
@@ -18,6 +22,7 @@ import urllib.request
 import yaml
 
 import ct
+import pack
 import repo
 
 UA = "Mozilla/5.0 (X11; Linux x86_64) job-sweep/1.0"
@@ -34,7 +39,8 @@ US_NAME = re.compile(r"\b(us|usa|united states|" + "|".join(US_STATE_NAMES) + r"
 US_WORDS = ("remote", "locations")   # "2 Locations" (Workday multi-site) counts as US on purpose
 # A foreign country stops "remote"/"locations" counting as US ("UK | England | Remote"); an explicit US name still wins.
 FOREIGN = re.compile(r"\b(uk|united kingdom|england|scotland|ireland|canada|mexico|brazil|india|germany|france|spain|"
-                     r"netherlands|poland|romania|singapore|japan|australia|new zealand|israel|emea|apac|latam)\b")
+                     r"netherlands|poland|romania|singapore|japan|australia|new zealand|israel|malaysia|philippines|costa rica|"
+                     r"emea|apac|latam)\b")
 
 
 RETRY_WAITS = (5, 15, 40)   # seconds before each retry of an HTTP 429 (Workday rate-limits bursts)
@@ -54,9 +60,23 @@ def http_json(url, body=None):
             time.sleep(RETRY_WAITS[attempt])
 
 
+def http_text(url) -> str:
+    """GET a public page as text; same user agent and HTTP 429 retry as http_json."""
+    for attempt in range(len(RETRY_WAITS) + 1):
+        req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/rss+xml, application/atom+xml, "
+                                                                           "application/xml, text/xml, */*"})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return r.read().decode(r.headers.get_content_charset() or "utf-8", errors="replace")
+        except urllib.error.HTTPError as e:
+            if e.code != 429 or attempt == len(RETRY_WAITS):
+                raise
+            time.sleep(RETRY_WAITS[attempt])
+
+
 def iso_date(value) -> str | None:
     """A feed's post date -> 'YYYY-MM-DD'. Takes ISO stamps (Greenhouse, Ashby), epoch milliseconds (Lever) and
-    'November 25, 2026' (Amazon). Anything else -> None."""
+    'November 25, 2026' (Amazon) and RFC 2822 (RSS pubDate). Anything else -> None."""
     if value is None or value == "":
         return None
     try:
@@ -66,8 +86,12 @@ def iso_date(value) -> str | None:
         try:
             return dt.datetime.fromisoformat(text.replace("Z", "+00:00")).date().isoformat()
         except ValueError:
+            pass
+        try:
             return dt.datetime.strptime(re.sub(r"\s+", " ", text), "%B %d, %Y").date().isoformat()
-    except (ValueError, OverflowError, OSError):
+        except ValueError:
+            return email.utils.parsedate_to_datetime(text).date().isoformat()
+    except (ValueError, TypeError, IndexError, OverflowError, OSError):
         return None
 
 
@@ -119,8 +143,36 @@ def fetch_ashby(src):
         yield j["title"], j["jobUrl"], j.get("location") or "", iso_date(j.get("publishedAt"))
 
 
+ATOM = "{http://www.w3.org/2005/Atom}"
+
+
+def _text(el, *names):
+    for n in names:
+        child = el.find(n)
+        if child is not None and (child.text or "").strip():
+            return child.text.strip()
+    return ""
+
+
+def fetch_rss(src):
+    """An RSS 2.0 or Atom feed. A document with a DOCTYPE is refused (entity tricks), not parsed."""
+    text = http_text(src["url"])
+    if "<!doctype" in text.lower():
+        raise ValueError("feed contains a DOCTYPE declaration; refusing to parse it")
+    root = ET.fromstring(text)
+    default_loc = src.get("location", "")
+    for item in root.iter("item"):
+        yield (_text(item, "title"), _text(item, "link"), _text(item, "location") or default_loc,
+               iso_date(_text(item, "pubDate")))
+    for entry in root.iter(ATOM + "entry"):
+        link = entry.find(ATOM + "link")
+        yield (_text(entry, ATOM + "title"), (link.get("href", "") if link is not None else ""),
+               _text(entry, "location", ATOM + "location") or default_loc,
+               iso_date(_text(entry, ATOM + "published", ATOM + "updated")))
+
+
 FETCHERS = {"amazon": fetch_amazon, "greenhouse": fetch_greenhouse, "lever": fetch_lever, "workday": fetch_workday,
-            "ashby": fetch_ashby}
+            "ashby": fetch_ashby, "rss": fetch_rss}
 
 
 def is_us(location):
@@ -129,11 +181,13 @@ def is_us(location):
             or (any(w in loc for w in US_WORDS) and not FOREIGN.search(loc)))
 
 
-def relevance(title, cfg):
-    t = f" {title.lower()} "
-    if not any(k in t for k in cfg["titles_include"]) or any(k in t for k in cfg["titles_exclude"]):
-        return 0
-    return sum(1 for k in cfg["relevance_terms"] if k in t)
+def relevance(title: str, pk: pack.Pack) -> int | None:
+    """None when the pack rejects the title; else how many of its relevance terms the title has."""
+    return pk.relevance(title) if pk.title_ok(title) else None
+
+
+IGNORED_KEYS = ("titles_include", "titles_exclude", "relevance_terms")
+SEARCH_KINDS = ("workday", "amazon")   # feeds with a search box
 
 
 def employer_id(con, name):
@@ -144,11 +198,14 @@ def employer_id(con, name):
                       (name, repo.local_today())).lastrowid
 
 
-def sweep(cfg, dry_run=False, fetchers=FETCHERS, connect=ct.connect, actor="claude"):
+def sweep(cfg, pk, dry_run=False, fetchers=FETCHERS, connect=ct.connect, actor="claude"):
     """connect: returns the connection to write to (default: the CLI's database; the web app passes its own).
+    cfg is me/sources.yaml; pk is the pack, which decides titles, relevance and default search text.
     A real run (not dry_run) appends a `sweep` event by `actor` in the same transaction."""
     today = repo.local_today()
     added, seen, report = 0, set(), []
+    if any(k in cfg for k in IGNORED_KEYS):
+        report.append("note   sources.yaml title filters are ignored; the pack sets them")
     con = connect()
     with con:
         for src in cfg["sources"]:
@@ -156,7 +213,10 @@ def sweep(cfg, dry_run=False, fetchers=FETCHERS, connect=ct.connect, actor="clau
                 report.append(f"skip   {src['employer']} (disabled)")
                 continue
             try:
-                hits = list(fetchers[src["kind"]](src))
+                feed = src
+                if src["kind"] in SEARCH_KINDS and not src.get("queries") and pk.queries:
+                    feed = {**src, "queries": list(pk.queries)}
+                hits = list(fetchers[src["kind"]](feed))
             except Exception as e:  # one broken feed must not stop the sweep
                 report.append(f"error  {src['employer']}: {type(e).__name__}: {e}")
                 continue
@@ -164,8 +224,9 @@ def sweep(cfg, dry_run=False, fetchers=FETCHERS, connect=ct.connect, actor="clau
             for hit in hits:
                 title, url, loc = hit[:3]
                 posted = hit[3] if len(hit) > 3 else None   # feeds give the post date; older fakes give 3 fields
-                score = relevance(title, cfg)
-                if url in seen or score < cfg.get("min_relevance", 1) or not is_us(loc):
+                score = relevance(title, pk)
+                floor = src.get("min_relevance", cfg.get("min_relevance", 0))
+                if score is None or url in seen or score < floor or not is_us(loc):
                     continue
                 seen.add(url)
                 if con.execute("SELECT 1 FROM postings WHERE url = ?", (url,)).fetchone():
@@ -197,14 +258,19 @@ def load_sources() -> dict:
 
 
 def main(argv):
+    ap = argparse.ArgumentParser(prog="sweep.py", description="Sweep the public job feeds in me/sources.yaml for "
+                                 "postings that match your pack, and add new ones to the tracker as found.")
+    ap.add_argument("--dry-run", action="store_true", help="print matches, write nothing")
+    args = ap.parse_args(argv)
     try:
+        pk = pack.load()
         cfg = load_sources()
-    except FileNotFoundError as e:
+    except (pack.MissingPack, pack.PackError, FileNotFoundError) as e:
         raise SystemExit(str(e)) from None
-    return sweep(cfg, dry_run="--dry-run" in argv)
+    if not ct.DB.exists():
+        raise SystemExit(f"{ct.DB} not found; run: python3 engine/ct.py init")
+    return sweep(cfg, pk, dry_run=args.dry_run)
 
 
 if __name__ == "__main__":
-    if not ct.DB.exists():
-        raise SystemExit(f"{ct.DB} not found; run: python3 engine/ct.py init")
     print(main(sys.argv[1:]))

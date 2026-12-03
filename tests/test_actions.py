@@ -6,6 +6,7 @@ Never runs the real build or the network: BUILD_RUNNER, SWEEP_FETCHERS and SWEEP
 Run from career/:  python3 -m unittest discover -s tracker -p 'test_*.py'
 """
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -152,12 +153,11 @@ class LogSendTest(ActionTest):
 
 
 class SweepTest(ActionTest):
-    CFG = {"sources": [{"employer": "Fake Co", "kind": "fake"}], "titles_include": ["program"],
-           "titles_exclude": [], "relevance_terms": ["program"], "min_relevance": 1}
+    CFG = {"sources": [{"employer": "Fake Co", "kind": "fake"}], "min_relevance": 1}
 
     def setUp(self):
         super().setUp()
-        hit = [("Program Manager", "https://jobs.example/sweep-1", "Austin, TX")]
+        hit = [("Data Analyst, Demand Forecasting", "https://jobs.example/sweep-1", "Austin, TX")]
         self.app.config.update(SWEEP_CONFIG=self.CFG, SWEEP_FETCHERS={"fake": lambda src: iter(hit)})
 
     def found(self):
@@ -165,7 +165,7 @@ class SweepTest(ActionTest):
 
     def test_sweep_preview_adds_nothing(self):
         html = self.post("/sweep", {"mode": "preview"}).get_data(as_text=True)
-        self.assertIn("Program Manager", html)
+        self.assertIn("Data Analyst, Demand Forecasting", html)
         self.assertIn("would add 1", html)
         self.assertEqual(self.found(), [])
 
@@ -183,6 +183,42 @@ class SweepTest(ActionTest):
         self.app.config["SWEEP_FETCHERS"] = {"fake": lambda src: (_ for _ in ()).throw(RuntimeError("feed down"))}
         html = self.post("/sweep", {"mode": "preview"}).get_data(as_text=True)
         self.assertIn("feed down", html)
+
+
+class SweepPackWebTest(ActionTest):
+    def setUp(self):
+        super().setUp()
+        self.app.config.update(SWEEP_CONFIG=SweepTest.CFG, SWEEP_FETCHERS={"fake": lambda src: iter([])})
+        self.home = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.home, True)
+
+    def use_pack(self, text=None):
+        path = self.home / "pack.yaml"
+        if text is not None:
+            path.write_text(text)
+        self.app.config["PACK_PATH"] = path
+
+    def test_invalid_pack_is_a_503_naming_pack_yaml(self):
+        self.use_pack("name: x\n")
+        r = self.post("/sweep", {"mode": "preview"})
+        self.assertEqual(r.status_code, 503)
+        html = r.get_data(as_text=True)
+        self.assertIn("pack.yaml", html)
+        self.assertIn("/setup pack", html)
+
+    def test_missing_pack_is_a_message_on_the_page(self):
+        self.use_pack()
+        r = self.post("/sweep", {"mode": "preview"})
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("pack.yaml not found", r.get_data(as_text=True))
+
+    def test_api_missing_pack_is_a_400_not_a_500(self):
+        self.use_pack()
+        token = self.app.config["API_TOKEN"]
+        r = self.client.post("/api/v1/sweep", json={"dry_run": True}, headers={"Authorization": f"Bearer {token}"},
+                             base_url=BASE)
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("pack.yaml", r.get_data(as_text=True))
 
 
 class ApiActionTest(ActionTest):

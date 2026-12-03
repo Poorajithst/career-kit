@@ -9,7 +9,7 @@ from flask import Blueprint, current_app, jsonify, request, url_for
 
 import repo
 
-from . import actions, security
+from . import actions, me, security
 
 bp = Blueprint("api", __name__, url_prefix="/api/v1")
 RESOURCES = repo.TABLES
@@ -142,7 +142,8 @@ def run_sweep():
     if not isinstance(dry_run, bool):
         raise repo.ValidationError("dry_run must be true or false")
     cfg = current_app.config
-    return ok(actions.sweep_run(dry_run, fetchers=cfg.get("SWEEP_FETCHERS"), cfg=cfg.get("SWEEP_CONFIG"), repo_=_repo()))
+    return ok(actions.sweep_run(dry_run, fetchers=cfg.get("SWEEP_FETCHERS"), cfg=cfg.get("SWEEP_CONFIG"), repo_=_repo(),
+                                   pk=me.pack()))
 
 
 @bp.get("/<name>")

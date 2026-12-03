@@ -87,6 +87,7 @@ def create_app(db_path=None, testing=False, token_path=None, port=DEFAULT_PORT, 
         CAREER_DIR=paths.home(),  # the user's folder: cwd of the resume build; BUILD_RUNNER / SWEEP_FETCHERS / SWEEP_CONFIG are test hooks
         PLAYBOOK_DIR=paths.skill_dir(),  # SKILL.md and references/*.md; added by the setup plan
         SETTINGS_PATH=paths.settings(),  # the person: owner, goal, milestones, targets, tracks (web/me.py)
+        PACK_PATH=paths.pack(),  # the profession pack: titles, queries, feeds (web/me.py)
     )
     security.install(app)
 

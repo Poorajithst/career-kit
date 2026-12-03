@@ -366,11 +366,12 @@ class SweepDateTest(unittest.TestCase):
                 ct.init()
                 import sweep
                 sweep = importlib.reload(sweep)
-                cfg = {"titles_include": ["program manager"], "titles_exclude": [], "relevance_terms": ["security"],
-                       "min_relevance": 1, "sources": [{"employer": "Acme", "kind": "fake"}]}
-                fake = {"fake": lambda src: iter([("Security Program Manager", "u1", "Boston, MA")])}
+                import pack
+                import paths
+                cfg = {"min_relevance": 1, "sources": [{"employer": "Acme", "kind": "fake"}]}
+                fake = {"fake": lambda src: iter([("Data Analyst, Demand Forecasting", "u1", "Boston, MA")])}
                 with mock.patch.object(repo, "local_today", return_value="2026-11-27"):
-                    sweep.sweep(cfg, fetchers=fake)
+                    sweep.sweep(cfg, pack.load(paths.pack()), fetchers=fake)
                 row = sqlite3.connect(os.environ["CT_DB"]).execute("SELECT found, notes FROM postings").fetchone()
                 self.assertEqual(row[0], "2026-11-27")
                 self.assertTrue(row[1].startswith("sweep 2026-11-27"))

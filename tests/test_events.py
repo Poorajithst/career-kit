@@ -22,10 +22,9 @@ from web import actions  # noqa: E402
 
 BASE = "http://127.0.0.1:5057"
 
-SWEEP_CFG = {"titles_include": ["program manager"], "titles_exclude": [], "relevance_terms": ["security"],
-             "min_relevance": 1, "sources": [{"employer": "Acme", "kind": "fake"}]}
-SWEEP_HITS = [("Security Program Manager", "https://x.test/1", "Boston, MA"),
-              ("Security Program Manager II", "https://x.test/2", "Remote")]
+SWEEP_CFG = {"min_relevance": 1, "sources": [{"employer": "Acme", "kind": "fake"}]}
+SWEEP_HITS = [("Data Analyst, Demand Forecasting", "https://x.test/1", "Boston, MA"),
+              ("Senior Data Analyst, Demand Forecasting", "https://x.test/2", "Remote")]
 
 
 class EventsTest(TempDB):

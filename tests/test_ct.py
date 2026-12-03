@@ -87,18 +87,19 @@ class TrackerTest(unittest.TestCase):
     def test_sweep_filters_dedupes_and_dry_run(self):
         import sweep
         sweep = importlib.reload(sweep)
-        cfg = {"titles_include": ["program manager"], "titles_exclude": ["sales"],
-               "relevance_terms": ["security"], "min_relevance": 1,
-               "sources": [{"employer": "Acme", "kind": "fake"}]}
-        hits = [("Security Program Manager", "u1", "Boston, MA"),
-                ("Security Program Manager", "u2", "Dublin, Ireland"),
-                ("Sales Program Manager, Security", "u3", "Austin, TX"),
-                ("Program Manager", "u4", "Remote")]
+        import pack
+        import paths
+        pk = pack.load(paths.pack())
+        cfg = {"min_relevance": 1, "sources": [{"employer": "Acme", "kind": "fake"}]}
+        hits = [("Data Analyst, Demand Forecasting", "u1", "Boston, MA"),
+                ("Data Analyst, Demand Forecasting", "u2", "Dublin, Ireland"),
+                ("Data Analyst Intern, Demand Forecasting", "u3", "Austin, TX"),
+                ("Data Analyst", "u4", "Remote")]
         fake = {"fake": lambda src: iter(hits)}
-        self.assertIn("would add 1", sweep.sweep(cfg, dry_run=True, fetchers=fake))
+        self.assertIn("would add 1", sweep.sweep(cfg, pk, dry_run=True, fetchers=fake))
         self.assertIn("(no rows)", self.ct.ls("postings", []))
-        self.assertIn("added 1", sweep.sweep(cfg, fetchers=fake))
-        self.assertIn("added 0", sweep.sweep(cfg, fetchers=fake))   # same URL is not added twice
+        self.assertIn("added 1", sweep.sweep(cfg, pk, fetchers=fake))
+        self.assertIn("added 0", sweep.sweep(cfg, pk, fetchers=fake))   # same URL is not added twice
 
     def test_sql_is_read_only(self):
         with self.assertRaises(SystemExit):

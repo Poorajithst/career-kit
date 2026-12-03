@@ -62,18 +62,30 @@ def build(variant: str, career_dir, runner=subprocess.run, timeout=BUILD_TIMEOUT
     return {"ok": True, **info, "docx": docx, "output": output}
 
 
-def sweep_run(dry_run: bool, fetchers=None, cfg=None, repo_=None, actor="claude") -> dict:
-    """Run the sweep over the feeds in me/sources.yaml. dry_run writes nothing; a real run also logs a `sweep`
-    event by `actor`. Returns {ok, report, added}."""
-    import ct
+_LOAD = object()   # sweep_run's default: read the pack from me/pack.yaml
+
+
+def sweep_run(dry_run: bool, fetchers=None, cfg=None, repo_=None, actor="claude", pk=_LOAD) -> dict:
+    """Run the sweep over the feeds in me/sources.yaml, filtered by the pack `pk` (the web passes me.pack();
+    None means no pack.yaml yet, which is reported; left out, the pack is read from me/pack.yaml). dry_run writes nothing; a real run also logs a `sweep` event by `actor`.
+    Returns {ok, report, added}."""
+    import pack
+    import paths
     import sweep
+    if pk is _LOAD:
+        try:
+            pk = pack.load()
+        except pack.MissingPack as e:
+            raise repo.ValidationError(str(e)) from None
+    elif pk is None:
+        raise repo.ValidationError(str(pack.MissingPack(paths.pack())))
     if cfg is None:
         try:
             cfg = sweep.load_sources()
         except FileNotFoundError as e:
             raise repo.ValidationError(str(e)) from None
     kw = {"connect": repo_.raw_connection} if repo_ is not None else {}
-    text = sweep.sweep(cfg, dry_run=dry_run, fetchers=fetchers or sweep.FETCHERS, actor=actor, **kw)
+    text = sweep.sweep(cfg, pk, dry_run=dry_run, fetchers=fetchers or sweep.FETCHERS, actor=actor, **kw)
     report = text.splitlines()
     m = re.search(r"(?:added|would add) (\d+) postings\s*$", text)
     return {"ok": True, "report": report, "added": int(m.group(1)) if m else 0}
