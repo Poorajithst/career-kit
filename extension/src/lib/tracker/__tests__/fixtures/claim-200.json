@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "data": {
+    "packet_id": 12,
+    "claimed_at": "2026-11-29T22:05:00Z",
+    "used_today": 2,
+    "daily_cap": 5,
+    "already_claimed": false
+  },
+  "error": null
+}

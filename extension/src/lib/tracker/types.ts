@@ -3,7 +3,7 @@
  * Field names are exactly the contract's §3–§5 names.
  */
 
-export type PacketStatus = 'draft' | 'ready' | 'prefilled' | 'submitted' | 'abandoned';
+export type PacketStatus = 'draft' | 'ready' | 'approved' | 'prefilled' | 'submitted' | 'abandoned';
 
 export type Ats =
   | 'greenhouse'
@@ -115,7 +115,16 @@ export interface PacketSummary {
   account_email: string | null;
   prepared_at: string;
   prefilled_at: string | null;
+  approved_at: string | null;
   resume: PacketResume;
+}
+
+/** Contract §3.2 `automation` block (kit-1.4). */
+export interface Automation {
+  auto_submit: boolean;
+  daily_cap: number;
+  used_today: number;
+  eligible: boolean;
 }
 
 /** Contract §3.2 200 `data`. */
@@ -123,6 +132,7 @@ export interface PacketMatch {
   packet: PacketSummary;
   profile: TrackerIdentity;
   answers: { standard: StandardAnswers; custom: CustomAnswer[] };
+  automation: Automation;
 }
 
 /** Contract §3.2 409 `ambiguous_match` candidate. */
@@ -174,9 +184,18 @@ export interface FillReport {
 
 export interface PrefilledAck {
   packet_id: number;
-  status: 'prefilled';
+  status: 'prefilled' | 'approved';
   prefilled_at: string;
   runs: number;
+}
+
+/** Contract §3.6 200 `data`. */
+export interface ClaimAck {
+  packet_id: number;
+  claimed_at: string;
+  used_today: number;
+  daily_cap: number;
+  already_claimed: boolean;
 }
 
 export interface SubmittedAck {

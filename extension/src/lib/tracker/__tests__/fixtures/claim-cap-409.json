@@ -1,0 +1,8 @@
+{
+  "ok": false,
+  "data": null,
+  "error": {
+    "code": "daily_cap",
+    "message": "daily cap reached: 5 of 5 used today"
+  }
+}

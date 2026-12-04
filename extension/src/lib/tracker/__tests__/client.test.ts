@@ -7,8 +7,12 @@ import {
   type FetchLike,
 } from '../client';
 import type { FillReport } from '../types';
+import { matchSchema, prefilledAckSchema } from '../schemas';
 import { enterServiceWorker, leaveServiceWorker } from './sw-context';
 import match200 from './fixtures/match-200.json';
+import matchApproved200 from './fixtures/match-approved-200.json';
+import claim200 from './fixtures/claim-200.json';
+import claimCap409 from './fixtures/claim-cap-409.json';
 import profileFixture from './fixtures/profile.json';
 import ambiguous409 from './fixtures/ambiguous-409.json';
 import prefilledRequest from './fixtures/prefilled-request.json';
@@ -143,6 +147,60 @@ describe('tracker client: requests', () => {
     expect(fn.mock.calls[0]![0]).toBe(`${TRACKER_BASE}/packets/12/submitted`);
     expect(JSON.parse(fn.mock.calls[0]![1].body as string)).toEqual({ url: TAB_URL });
     expect(JSON.parse(fn.mock.calls[1]![1].body as string)).toEqual({});
+  });
+});
+
+describe('tracker client: kit-1.4 (approval, automation, claim)', () => {
+  it('claim posts {} to /packets/12/claim with the bearer header and parses claim-200', async () => {
+    const fn = fakeFetch(json(200, claim200));
+    const r = await client(fn).claim(12);
+    const [url, init] = onlyCall(fn);
+    expect(url).toBe(`${TRACKER_BASE}/packets/12/claim`);
+    expect(init.method).toBe('POST');
+    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer ' + TOKEN);
+    expect(JSON.parse(init.body as string)).toEqual({});
+    expect(r).toEqual({ ok: true, data: claim200.data });
+  });
+
+  it('claim maps the daily_cap 409', async () => {
+    const r = await client(fakeFetch(json(409, claimCap409))).claim(12);
+    expect(r).toMatchObject({ ok: false, code: 'daily_cap', status: 409 });
+  });
+
+  it('claim rejects a bad packet id without calling the tracker', async () => {
+    const fn = fakeFetch();
+    const r = await client(fn).claim(0);
+    expect(r.ok).toBe(false);
+    expect(fn).not.toHaveBeenCalled();
+  });
+
+  it('postSubmitted sends mode only when given', async () => {
+    const fn = fakeFetch(ok(submitted200), ok(submitted200));
+    const c = client(fn);
+    await c.postSubmitted(12, TAB_URL, 'auto');
+    await c.postSubmitted(12, TAB_URL);
+    expect(JSON.parse(fn.mock.calls[0]![1].body as string)).toEqual({ url: TAB_URL, mode: 'auto' });
+    expect(JSON.parse(fn.mock.calls[1]![1].body as string)).toEqual({ url: TAB_URL });
+  });
+
+  it('match-approved-200 parses with automation.eligible true', async () => {
+    const r = await client(fakeFetch(ok(matchApproved200))).matchPacket(TAB_URL);
+    expect(r.ok && r.data.automation.eligible).toBe(true);
+    expect(r.ok && r.data.packet.status).toBe('approved');
+    expect(r.ok && r.data.packet.approved_at).toBe('2026-11-29T21:30:00Z');
+  });
+
+  it('a match without automation fails the schema', () => {
+    const { automation: _drop, ...rest } = match200;
+    expect(matchSchema.safeParse(rest).success).toBe(false);
+    expect(matchSchema.safeParse(match200).success).toBe(true);
+  });
+
+  it('the prefilled ack accepts approved and prefilled, nothing else', () => {
+    const ack = { packet_id: 12, prefilled_at: '2026-11-29T22:00:00Z', runs: 1 };
+    expect(prefilledAckSchema.safeParse({ ...ack, status: 'approved' }).success).toBe(true);
+    expect(prefilledAckSchema.safeParse({ ...ack, status: 'prefilled' }).success).toBe(true);
+    expect(prefilledAckSchema.safeParse({ ...ack, status: 'ready' }).success).toBe(false);
   });
 });
 

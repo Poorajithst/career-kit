@@ -10,6 +10,7 @@
 import type { z } from 'zod';
 import {
   candidatesSchema,
+  claimAckSchema,
   envelopeSchema,
   matchSchema,
   prefilledAckSchema,
@@ -20,6 +21,7 @@ import { assertServiceWorker } from './sw-only';
 import { isValidTrackerToken } from './token';
 import type {
   Candidate,
+  ClaimAck,
   FillReport,
   PacketMatch,
   PrefilledAck,
@@ -48,7 +50,12 @@ export interface TrackerClient {
   matchPacket(url: string, packetId?: number): Promise<TrackerResult<PacketMatch>>;
   getResume(packetId: number): Promise<TrackerResult<ResumeDownload>>;
   postPrefilled(packetId: number, report: FillReport): Promise<TrackerResult<PrefilledAck>>;
-  postSubmitted(packetId: number, url?: string): Promise<TrackerResult<SubmittedAck>>;
+  claim(packetId: number): Promise<TrackerResult<ClaimAck>>;
+  postSubmitted(
+    packetId: number,
+    url?: string,
+    mode?: 'manual' | 'auto',
+  ): Promise<TrackerResult<SubmittedAck>>;
 }
 
 interface Ctx {
@@ -241,9 +248,17 @@ export function createTrackerClient(token: string, fetchImpl?: FetchLike): Track
       const op: Op = { method: 'POST', path: `/packets/${packetId}/prefilled`, body: report };
       return call(ctx, op, json(prefilledAckSchema));
     },
-    postSubmitted: async (packetId, url) => {
+    claim: async (packetId) => {
       if (!isPacketId(packetId)) return badId();
-      const body = url !== undefined && isHttpUrl(url) ? { url } : {};
+      const op: Op = { method: 'POST', path: `/packets/${packetId}/claim`, body: {} };
+      return call(ctx, op, json(claimAckSchema));
+    },
+    postSubmitted: async (packetId, url, mode) => {
+      if (!isPacketId(packetId)) return badId();
+      const body = {
+        ...(url !== undefined && isHttpUrl(url) ? { url } : {}),
+        ...(mode !== undefined ? { mode } : {}),
+      };
       const op: Op = { method: 'POST', path: `/packets/${packetId}/submitted`, body };
       return call(ctx, op, json(submittedAckSchema));
     },
