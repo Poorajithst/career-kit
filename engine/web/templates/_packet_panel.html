@@ -4,7 +4,7 @@
   <h2 id="packet-h">Packet</h2>
   {% if packet %}
   <dl class="kv">
-    <dt>Status</dt><dd>{{ m.badge('packet', packet.status) }}{% if packet.prefilled_at %} <span class="muted">prefilled {{ packet.prefilled_at|local_date|nice_date }}</span>{% endif %}{% if packet.submitted_at %} <span class="muted">submitted {{ packet.submitted_at|local_date|nice_date }}</span>{% endif %}</dd>
+    <dt>Status</dt><dd>{{ m.badge('packet', packet.status) }}{% if packet.prefilled_at %} <span class="muted">prefilled {{ packet.prefilled_at|local_date|nice_date }}</span>{% endif %}{% if packet.approved_at %} <span class="muted">approved {{ packet.approved_at|local_date|nice_date }}</span> <a href="{{ url_for('ui.approvals') }}">Approvals</a>{% endif %}{% if packet.submitted_at %} <span class="muted">submitted {{ packet.submitted_at|local_date|nice_date }}</span>{% endif %}</dd>
     <dt>ATS</dt><dd>{{ packet.ats|label }}{% if packet.generic %} <span class="muted">(generic fill: check every field)</span>{% endif %}</dd>
     <dt>Form</dt><dd>{{ m.ext_link(packet.apply_url, packet.apply_url) }}</dd>
     <dt>Resume</dt><dd><a href="{{ url_for('ui.files', area='packets', name=packet.id ~ '/' ~ packet.resume.filename) }}">{{ packet.resume.filename }}</a> <span class="muted">sha256 {{ packet.resume_sha256[:12] }}</span></dd>

@@ -50,4 +50,4 @@ def overview():
         unscored=sum(1 for p in found if p["fit"] is None),
         shortlisted=sum(1 for p in found if p["fit"] is not None and p["fit"] >= 3),
         in_flight=len(in_flight), shown=sum(1 for item in tonight if item["kind"] == "posting"),
-        finish=r.packets_view(status="prefilled"))
+        finish=r.finish_packets())

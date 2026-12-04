@@ -329,7 +329,7 @@ class NavTest(DailyPageTest):
         from web.pages import MORE_PAGES
         self.assertEqual([s for s, _, _ in MORE_PAGES],
                          ["overview", "plan", "log", "postings", "pipeline", "employers", "people", "evidence",
-                          "stories", "resumes", "playbook", "sweep", "wages"])
+                          "stories", "resumes", "approvals", "playbook", "sweep", "wages"])
         for slug, label, _ in MORE_PAGES:
             with self.subTest(slug=slug):
                 self.html(f"/{slug}")

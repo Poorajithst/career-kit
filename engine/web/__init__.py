@@ -94,7 +94,7 @@ def create_app(db_path=None, testing=False, token_path=None, port=DEFAULT_PORT, 
     security.install(app)
 
     from . import api, autofill_api, errors, pages, ui  # noqa: F401  (autofill_api adds routes to api.bp)
-    from . import comms, daily, employers, evidence, log, people, pipeline, plan, playbook, postings, resumes, stories, sweeppage, today, wages  # noqa: F401  (register views on pages.bp)
+    from . import approvals, comms, daily, employers, evidence, log, people, pipeline, plan, playbook, postings, resumes, stories, sweeppage, today, wages  # noqa: F401  (register views on pages.bp)
     ui.install(app)
     errors.install(app)
     app.register_blueprint(api.bp)

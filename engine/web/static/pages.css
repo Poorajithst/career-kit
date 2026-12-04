@@ -270,6 +270,7 @@ table.postings > tbody.group-row tr:hover th { background: var(--paper); }
 table.answers { max-width: 720px; }
 table.answers td { overflow-wrap: anywhere; vertical-align: top; }
 .badge-packet.is-ready, .badge-packet.is-submitted { color: var(--green); border-color: var(--green); background: var(--green-soft); }
+.badge-packet.is-approved { color: var(--approved); border-color: var(--approved); background: var(--approved-soft); }
 .badge-packet.is-prefilled { color: var(--navy); border-color: var(--navy); background: var(--navy-soft); }
 .badge-packet.is-abandoned, .badge-packet.is-draft { color: var(--muted); border-color: var(--rule-strong); }
 .busy-status { margin: 10px 0 0; font-weight: 500; color: var(--ink); }

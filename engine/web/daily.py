@@ -145,7 +145,7 @@ def today():
         cards=cards, recommended_count=sum(c["recommended"] for c in cards), applied_today=applied, controls=_controls(sort, age), age=age,
         unscored=sum(1 for p in open_ if p.get("fit") is None),
         master=resume_for(None, current_app.config["CAREER_DIR"], current_app.config["OUT_DIR"]),
-        finish=r.packets_view(status="prefilled"))
+        finish=r.finish_packets())
 
 
 @bp.post("/today/applied/<int:posting_id>")
