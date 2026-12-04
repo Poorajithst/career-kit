@@ -10,7 +10,8 @@
  *    touches a page.
  * 2. Static: src/lib/submit holds exactly one `.click(`, in press.ts, and no
  *    `.submit(` / `.requestSubmit(`; `pressSubmit(` is called once, in content.ts's
- *    `SUBMIT_PRESS` branch.
+ *    `SUBMIT_PRESS` branch; the service worker sends `SUBMIT_PRESS` once, in its
+ *    auto-submit flow, after the claim.
  * 3. Dynamic: a strict (tracker) fill through the real pipeline on a form with submit
  *    controls never submits the form and never clicks a submit control.
  */
@@ -133,9 +134,19 @@ describe('the one approved submit path (static)', () => {
     const hits = sourceFiles('src').filter((f) =>
       readFileSync(f, 'utf8').includes("'SUBMIT_PRESS'"),
     );
-    // TODO(Task 7): the service worker sends it; expect
-    // ['src/entrypoints/content.ts', 'src/lib/tracker/service.ts'] once Task 7 lands.
-    expect(hits).toEqual(['src/entrypoints/content.ts']);
+    expect(hits.sort()).toEqual(['src/entrypoints/content.ts', 'src/lib/tracker/service.ts']);
+  });
+
+  it("the service worker sends 'SUBMIT_PRESS' once, inside the auto-submit flow, after the claim", () => {
+    const service = readFileSync('src/lib/tracker/service.ts', 'utf8');
+    expect(count(service, /'SUBMIT_PRESS'/)).toBe(1);
+    const start = service.indexOf('async function doAutoSubmit(');
+    expect(start).toBeGreaterThan(-1);
+    const end = service.indexOf('\n  }\n', start);
+    const flow = service.slice(start, end);
+    expect(flow).toContain("'SUBMIT_PRESS'");
+    expect(flow.indexOf('.claim(')).toBeGreaterThan(-1);
+    expect(flow.indexOf('.claim(')).toBeLessThan(flow.indexOf("'SUBMIT_PRESS'"));
   });
 
   it('pressSubmit is called only from content.ts, once, inside the SUBMIT_PRESS branch', () => {

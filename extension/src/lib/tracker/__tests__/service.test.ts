@@ -6,7 +6,11 @@ import { LOST_REPLY_MESSAGE } from '../execute';
 import { TRACKER_PORT, createTrackerService, type TrackerServiceDeps } from '../service';
 import { TRACKER_TABS_KEY, sessionTabStore } from '../tab-state';
 import type { PacketMatch, TrackerError, TrackerResult } from '../types';
+import type { PageCheck } from '@/lib/submit/page-check';
+import { STOP_MESSAGES } from '../auto-submit';
 import match200 from './fixtures/match-200.json';
+import matchApproved200 from './fixtures/match-approved-200.json';
+import claim200 from './fixtures/claim-200.json';
 import ambiguous409 from './fixtures/ambiguous-409.json';
 import profileFixture from './fixtures/profile.json';
 import submitted200 from './fixtures/submitted-200.json';
@@ -50,6 +54,7 @@ function fakeClient() {
     postPrefilled: vi.fn(async () =>
       ok({ packet_id: 12, status: 'prefilled', prefilled_at: 'x', runs: 1 }),
     ),
+    claim: vi.fn(async () => ok(claim200.data)),
     postSubmitted: vi.fn(async () => ok(submitted200)),
   };
 }
@@ -125,6 +130,8 @@ describe('tracker service: sender and payload checks', () => {
     { type: 'TRACKER_TEST' },
     { type: 'TRACKER_TOKEN_SET', token: TOKEN },
     { type: 'TRACKER_TOKEN_CLEAR' },
+    { type: 'TRACKER_AUTO_SUBMIT', packetId: 12 },
+    { type: 'TRACKER_AUTO_CANCEL', packetId: 12 },
   ])('$type from a content script is refused and does nothing', async (message) => {
     const t = setup();
     expect(await t.send(message, CONTENT)).toEqual({ ok: false, error: 'forbidden' });
@@ -133,9 +140,14 @@ describe('tracker service: sender and payload checks', () => {
     expect(t.deps.loadToken).not.toHaveBeenCalled();
     expect(t.deps.runFill).not.toHaveBeenCalled();
     expect(t.client.postSubmitted).not.toHaveBeenCalled();
+    expect(t.client.claim).not.toHaveBeenCalled();
   });
 
   it.each([
+    { type: 'TRACKER_AUTO_SUBMIT', packetId: '12' },
+    { type: 'TRACKER_AUTO_SUBMIT' },
+    { type: 'TRACKER_AUTO_CANCEL', packetId: 0 },
+    { type: 'TRACKER_AUTO_SUBMIT', packetId: 12, frameId: 0 },
     { type: 'TRACKER_PICK', packetId: '12' },
     { type: 'TRACKER_PICK', packetId: -1 },
     { type: 'TRACKER_PICK', packetId: 1.5 },
@@ -290,7 +302,7 @@ describe('tracker service: submit', () => {
     release();
     const [ra, rb] = await Promise.all([a, b]);
     expect(t.client.postSubmitted).toHaveBeenCalledTimes(1);
-    expect(t.client.postSubmitted).toHaveBeenCalledWith(12, TAB_URL);
+    expect(t.client.postSubmitted).toHaveBeenCalledWith(12, TAB_URL, 'manual');
     expect(ra).toEqual(rb);
     expect(ra).toMatchObject({ ok: true, message: 'Logged as submitted (application #7).' });
   });
@@ -676,5 +688,314 @@ describe('tracker service: the fill record is scoped to the posting', () => {
     });
     expect(res.error).toMatch(/Pick one/);
     expect(t.deps.execute).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+ * Auto-submit (contract §9 "Auto-submit (kit-1.4)"): the side panel's TRACKER_AUTO_SUBMIT
+ * after the countdown runs check → decide → claim → press; a confirmation page within
+ * 30 s logs `mode: auto`. Mocked client, executor and chrome.tabs.sendMessage.
+ */
+describe('tracker service: auto submit', () => {
+  const DOC = 'DOC-1';
+  const RESUME = JSON.stringify({ name: 'resume.pdf', type: 'application/pdf', data: 'x' });
+  const EXEC_AUTO: ExecResult = {
+    result: { filled: 2, failed: 0, skipped: 0, total: 2 },
+    logs: [
+      {
+        field: 'First Name',
+        value: 'Jordan',
+        status: 'filled',
+        category: 'firstName',
+        source: 'static-map',
+      },
+      {
+        field: 'Resume/CV',
+        value: RESUME,
+        status: 'filled',
+        category: 'resume',
+        source: 'static-map',
+      },
+    ],
+    pageUrl: TAB_URL,
+    error: null,
+    frame: { frameId: 0, documentId: DOC },
+  };
+  const CLEAN: PageCheck = {
+    captcha: false,
+    required: [
+      { label: 'first name', empty: false },
+      { label: 'resumecv', empty: false },
+    ],
+    attestations: [],
+    submitControls: 1,
+  };
+  const CONFIRM = `${TAB_URL}/confirmation`;
+
+  function approvedMatch(): PacketMatch {
+    const m = structuredClone(matchApproved200) as unknown as PacketMatch;
+    m.packet.resume.sha256 = SHA;
+    return m;
+  }
+
+  function auto(opts: { check?: unknown; press?: unknown; documentId?: string } = {}) {
+    let clock = 1_000_000;
+    const t = setup({ execute: vi.fn(async () => EXEC_AUTO), now: () => clock });
+    t.client.matchPacket.mockResolvedValue(ok(approvedMatch()));
+    const order: string[] = [];
+    t.client.claim.mockImplementation(async () => {
+      order.push('claim');
+      return ok(claim200.data);
+    });
+    const sendMessage = vi.fn(async (_tabId: number, msg: { type: string }, _opts: unknown) => {
+      order.push(msg.type);
+      if (msg.type === 'SUBMIT_CHECK') return opts.check ?? CLEAN;
+      if (msg.type === 'SUBMIT_PRESS') return opts.press ?? { pressed: true };
+      return undefined;
+    });
+    const getFrame = vi.fn(async () => ({ documentId: opts.documentId ?? DOC }));
+    const base = (globalThis as unknown as { chrome: typeof chrome }).chrome;
+    vi.stubGlobal('chrome', {
+      ...base,
+      tabs: { ...base.tabs, sendMessage },
+      webNavigation: { getFrame },
+    });
+    t.service.connectPort(t.port as unknown as chrome.runtime.Port);
+    const lastView = () =>
+      (
+        t.port.postMessage.mock.calls.filter(([m]) => m.type === 'TRACKER_STATE').at(-1)![0] as {
+          view: Record<string, unknown> & { auto?: Record<string, unknown> };
+        }
+      ).view;
+    return {
+      ...t,
+      order,
+      sendMessage,
+      getFrame,
+      lastView,
+      tick: (ms: number) => (clock += ms),
+      panelFill: () => t.service.fillTab(TAB, undefined, undefined, { fromPanel: true }),
+      go: () => t.send({ type: 'TRACKER_AUTO_SUBMIT', packetId: 12 }),
+    };
+  }
+
+  const pressed = (a: ReturnType<typeof auto>) =>
+    a.sendMessage.mock.calls.filter(([, m]) => m.type === 'SUBMIT_PRESS');
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('a panel fill of an approved packet is eligible, with the 10 s countdown', async () => {
+    const a = auto();
+    await a.panelFill();
+    expect(a.lastView().auto).toEqual({ eligible: true, delayMs: 10_000 });
+    expect(a.client.claim).not.toHaveBeenCalled();
+    expect(a.sendMessage).not.toHaveBeenCalled();
+    expect(await a.send({ type: 'TRACKER_LOOKUP' })).toMatchObject({
+      view: { state: 'filled', auto: { eligible: true, delayMs: 10_000 } },
+    });
+  });
+
+  it('auto submit: clean page → claim once, then SUBMIT_PRESS once, in that order', async () => {
+    const a = auto();
+    await a.panelFill();
+    const reply = await a.go();
+    expect(reply).toMatchObject({ ok: true });
+    expect(a.order).toEqual(['SUBMIT_CHECK', 'claim', 'SUBMIT_PRESS']);
+    expect(a.client.claim).toHaveBeenCalledTimes(1);
+    expect(a.client.claim).toHaveBeenCalledWith(12);
+    expect(a.getFrame).toHaveBeenCalledWith({ tabId: 5, frameId: 0 });
+    for (const [tabId, , options] of a.sendMessage.mock.calls) {
+      expect(tabId).toBe(5);
+      expect(options).toEqual({ frameId: 0, documentId: DOC });
+    }
+    expect(pressed(a)).toHaveLength(1);
+    expect(a.lastView().auto).toMatchObject({
+      state: 'clicked',
+      message: 'Mira pressed Submit. Waiting for the confirmation page…',
+    });
+    expect(a.client.postSubmitted).not.toHaveBeenCalled();
+  });
+
+  it('a second TRACKER_AUTO_SUBMIT for the same fill presses nothing more', async () => {
+    const a = auto();
+    await a.panelFill();
+    await Promise.all([a.go(), a.go()]);
+    await a.go();
+    expect(a.client.claim).toHaveBeenCalledTimes(1);
+    expect(pressed(a)).toHaveLength(1);
+  });
+
+  it('auto submit: stop before claim (CAPTCHA)', async () => {
+    const a = auto({ check: { ...CLEAN, captcha: true } });
+    await a.panelFill();
+    expect(await a.go()).toMatchObject({ ok: false });
+    expect(a.client.claim).not.toHaveBeenCalled();
+    expect(pressed(a)).toEqual([]);
+    expect(a.lastView().auto).toMatchObject({
+      state: 'stopped',
+      message: STOP_MESSAGES.captcha,
+    });
+    expect(await a.send({ type: 'TRACKER_LOOKUP' })).toMatchObject({
+      view: { auto: { eligible: false, state: 'stopped', message: STOP_MESSAGES.captcha } },
+    });
+  });
+
+  it('auto submit: claim 409 daily_cap → no press', async () => {
+    const a = auto();
+    a.client.claim.mockResolvedValueOnce(
+      err('conflict', 409, 'daily_cap', 'daily cap reached: 5 of 5 used today') as never,
+    );
+    await a.panelFill();
+    expect(await a.go()).toMatchObject({ ok: false });
+    expect(a.client.claim).toHaveBeenCalledTimes(1);
+    expect(pressed(a)).toEqual([]);
+    expect(a.lastView().auto).toMatchObject({ state: 'stopped', message: STOP_MESSAGES.cap });
+  });
+
+  it('auto submit: claim 409 not_approved after a rebuild → no press', async () => {
+    const a = auto();
+    a.client.claim.mockResolvedValueOnce(err('conflict', 409, 'not_approved') as never);
+    await a.panelFill();
+    await a.go();
+    expect(pressed(a)).toEqual([]);
+    expect(a.lastView().auto).toMatchObject({ message: STOP_MESSAGES['not-approved'] });
+  });
+
+  it.each([
+    ['auto_submit_off', 'off'],
+    ['offline', 'tracker'],
+  ] as const)('claim %s → stop %s, no press', async (code, stop) => {
+    const a = auto();
+    a.client.claim.mockResolvedValueOnce(err('conflict', 409, code) as never);
+    await a.panelFill();
+    await a.go();
+    expect(pressed(a)).toEqual([]);
+    expect(a.lastView().auto).toMatchObject({ message: STOP_MESSAGES[stop] });
+  });
+
+  it('auto submit: page reloaded → no claim, no press', async () => {
+    const a = auto({ documentId: 'DOC-2' });
+    await a.panelFill();
+    await a.go();
+    expect(a.client.claim).not.toHaveBeenCalled();
+    expect(pressed(a)).toEqual([]);
+    expect(a.lastView().auto).toMatchObject({ message: STOP_MESSAGES['page-changed'] });
+  });
+
+  it('a SUBMIT_CHECK that cannot reach the frame → page-changed, no claim', async () => {
+    const a = auto();
+    a.sendMessage.mockRejectedValueOnce(new Error('Invalid document'));
+    await a.panelFill();
+    await a.go();
+    expect(a.client.claim).not.toHaveBeenCalled();
+    expect(a.lastView().auto).toMatchObject({ message: STOP_MESSAGES['page-changed'] });
+  });
+
+  it('a malformed SUBMIT_CHECK reply → page-changed, no claim', async () => {
+    const a = auto({ check: { captcha: 'no' } });
+    await a.panelFill();
+    await a.go();
+    expect(a.client.claim).not.toHaveBeenCalled();
+    expect(a.lastView().auto).toMatchObject({ message: STOP_MESSAGES['page-changed'] });
+  });
+
+  it('a fill older than 120 s → stale, no claim', async () => {
+    const a = auto();
+    await a.panelFill();
+    a.tick(120_001);
+    await a.go();
+    expect(a.client.claim).not.toHaveBeenCalled();
+    expect(a.lastView().auto).toMatchObject({ message: STOP_MESSAGES.stale });
+  });
+
+  it('the page refuses the press after the claim: stop with its reason, the slot stays used', async () => {
+    const a = auto({ press: { pressed: false, reason: 'captcha' } });
+    await a.panelFill();
+    expect(await a.go()).toMatchObject({ ok: false });
+    expect(a.client.claim).toHaveBeenCalledTimes(1);
+    expect(a.lastView().auto).toMatchObject({ state: 'stopped', message: STOP_MESSAGES.captcha });
+  });
+
+  it('auto submit: confirmation within 30 s posts /submitted with mode auto once', async () => {
+    const a = auto();
+    await a.panelFill();
+    await a.go();
+    a.tick(5_000);
+    await a.service.onNavigation({ tabId: 5, frameId: 0, url: CONFIRM });
+    await a.service.onNavigation({ tabId: 5, frameId: 0, url: CONFIRM });
+    expect(a.client.postSubmitted).toHaveBeenCalledTimes(1);
+    expect(a.client.postSubmitted).toHaveBeenCalledWith(12, CONFIRM, 'auto');
+    expect(a.lastView()).toMatchObject({
+      state: 'submitted',
+      auto: { state: 'logged' },
+    });
+  });
+
+  it('auto submit: confirmation after 30 s only sets the hint', async () => {
+    const a = auto();
+    await a.panelFill();
+    await a.go();
+    a.tick(30_001);
+    await a.service.onNavigation({ tabId: 5, frameId: 0, url: CONFIRM });
+    expect(a.client.postSubmitted).not.toHaveBeenCalled();
+    expect(a.port.postMessage).toHaveBeenCalledWith({ type: 'TRACKER_SUBMIT_HINT', tabId: 5 });
+  });
+
+  it('after a click, "I submitted this" (D5 fallback) posts mode auto', async () => {
+    const a = auto();
+    await a.panelFill();
+    await a.go();
+    a.tick(60_000);
+    await a.send({ type: 'TRACKER_SUBMITTED', packetId: 12 });
+    expect(a.client.postSubmitted).toHaveBeenCalledWith(12, TAB_URL, 'auto');
+  });
+
+  it('auto submit: from a shortcut fill the view is not eligible', async () => {
+    const a = auto();
+    await a.service.fillTab(TAB);
+    expect(a.lastView().auto).toEqual({ eligible: false, delayMs: 10_000 });
+    expect(a.client.claim).not.toHaveBeenCalled();
+    expect(a.sendMessage).not.toHaveBeenCalled();
+    expect(await a.go()).toEqual({ ok: false });
+    expect(a.client.claim).not.toHaveBeenCalled();
+    expect(a.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('a packet id that is not the tab record does nothing', async () => {
+    const a = auto();
+    await a.panelFill();
+    expect(await a.send({ type: 'TRACKER_AUTO_SUBMIT', packetId: 99 })).toEqual({ ok: false });
+    expect(a.sendMessage).not.toHaveBeenCalled();
+    expect(a.client.claim).not.toHaveBeenCalled();
+  });
+
+  it('a fill the tracker does not make eligible is not eligible', async () => {
+    const a = auto();
+    const m = approvedMatch();
+    m.automation = { ...m.automation, eligible: false };
+    a.client.matchPacket.mockResolvedValue(ok(m));
+    await a.panelFill();
+    expect(a.lastView().auto).toEqual({ eligible: false, delayMs: 10_000 });
+  });
+
+  it('Cancel stops the run: cancelled, and a later TRACKER_AUTO_SUBMIT does nothing', async () => {
+    const a = auto();
+    await a.panelFill();
+    expect(await a.send({ type: 'TRACKER_AUTO_CANCEL', packetId: 12 })).toMatchObject({ ok: true });
+    expect(a.lastView().auto).toMatchObject({
+      state: 'stopped',
+      message: STOP_MESSAGES.cancelled,
+    });
+    await a.go();
+    expect(a.client.claim).not.toHaveBeenCalled();
+    expect(a.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('a new fill starts a fresh run', async () => {
+    const a = auto();
+    await a.panelFill();
+    await a.send({ type: 'TRACKER_AUTO_CANCEL', packetId: 12 });
+    await a.panelFill();
+    expect(a.lastView().auto).toEqual({ eligible: true, delayMs: 10_000 });
   });
 });

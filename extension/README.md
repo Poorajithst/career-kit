@@ -19,6 +19,50 @@ answer bank, on-device ML field classifier) are still here.
 
 The tracker and the extension agree on `autofill-contract.md` in this folder.
 
+## Auto-submit (off by default)
+
+Mira can press Submit for you, but only on packets you approved, and only while you watch.
+
+- **Turning it on.** Run `/setup automation` in the kit. It sets whether auto-submit is on, your
+  daily cap (1 to 10, default 5) and the name of the password manager that fills your logins. It
+  is off until you turn it on.
+- **Approving.** You approve each packet yourself on the tracker's **Approvals** page. Claude
+  cannot approve a packet. Rebuilding a packet takes its approval away.
+- **Which forms.** Only Greenhouse, Lever and Ashby. On every other site Mira fills the form and
+  you submit it.
+- **Countdown.** After you fill an approved packet from the side panel, the panel shows "Mira
+  will submit this application in 10 s" with a **Cancel** button. Cancel stops it. A fill from
+  the keyboard shortcut or the right-click menu never submits.
+- **Daily cap.** Each auto-submit uses one slot of today's cap when Mira starts it. The slot
+  stays used even if the page then fails, and revoking or rebuilding does not give it back.
+- **Logging.** If the employer's confirmation page opens within 30 s of the press, Mira logs the
+  application in the tracker by itself. If not, it logs nothing and you press "I submitted this"
+  once you have checked that the form went through. A click is not proof that it was received.
+- **Mira never** types a password, creates an account or solves a CAPTCHA.
+
+Mira stops, and tells you to check the form and submit it yourself, when any of these is true:
+
+| Stop                 | When                                                                                                         |
+| -------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Off                  | auto-submit is off in your settings                                                                          |
+| Not approved         | the packet is not approved, or it was rebuilt after you approved it                                          |
+| Other site           | the form is not on Greenhouse, Lever or Ashby                                                                |
+| Cap                  | today's cap is used up                                                                                       |
+| Report               | the tracker did not save the fill report, or the page never reported back                                    |
+| Page changed         | the page reloaded or moved on after the fill                                                                 |
+| Too old              | the fill is more than two minutes old                                                                        |
+| CAPTCHA              | a CAPTCHA is showing on the page                                                                             |
+| Required field empty | a required field is still empty                                                                              |
+| Not from the packet  | a required field was not filled from your packet or profile, or was only guessed by the on-device classifier |
+| Attestation          | the page asks you to certify, sign or agree to something your profile does not answer                        |
+| Resume               | the fill did not attach the packet's resume                                                                  |
+| Submit button        | the page does not have exactly one Submit button                                                             |
+| Cancelled            | you pressed Cancel                                                                                           |
+| Tracker              | the tracker refused the submit for another reason                                                            |
+
+A stop before the claim uses no slot; a stop after it (the page refused the press) keeps the
+slot used.
+
 ## Install (no Node needed)
 
 `dist/` is a prebuilt copy of the extension. Open `chrome://extensions`, turn on

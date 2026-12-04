@@ -125,6 +125,19 @@ describe('tracker executor', () => {
     expect(ensureOffscreen).toHaveBeenCalled();
   });
 
+  it('a delivered FILL returns the pinned frame for the auto-submit messages', async () => {
+    stubChrome([top({ hasForm: true })]);
+    const res = await executor().exec(INPUT, { id: TAB_ID, url: URL_TOP });
+    expect(res.frame).toEqual({ frameId: 0, documentId: 'D0' });
+  });
+
+  it('a refused fill carries no frame', async () => {
+    const { sent } = stubChrome([top({ hasForm: true })], { tabUrl: 'https://evil.example/' });
+    const res = await executor().exec(INPUT, { id: TAB_ID, url: URL_TOP });
+    expect(sent).toEqual([]);
+    expect(res.frame).toBeUndefined();
+  });
+
   it('about:blank whose real origin is third-party is never filled', async () => {
     const { sent } = stubChrome([
       top({ hasForm: false }),
@@ -295,6 +308,7 @@ describe('tracker executor: lost FILL replies', () => {
     const res = await executor().exec(INPUT, { id: TAB_ID, url: URL_TOP });
     expect(res.lostReply).toBeFalsy();
     expect(res.result.failure?.title).toBe('Nothing was filled');
+    expect(res.frame).toBeUndefined();
   });
 
   it('failures before FILL are "Nothing was filled" and not lost replies', async () => {

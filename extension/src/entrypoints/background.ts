@@ -82,7 +82,8 @@ export default defineBackground(() => {
   const tracker = createWorkerTrackerService({
     ensureOffscreen,
     loadSettings,
-    runFill: (packetId) => runFillFromActiveTab(undefined, packetId),
+    // A packet pick comes from the side panel (TRACKER_PICK).
+    runFill: (packetId) => runFillFromActiveTab(undefined, packetId, true),
   });
   chrome.webNavigation.onCommitted.addListener((d) => void tracker.onNavigation(d));
   chrome.webNavigation.onHistoryStateUpdated.addListener((d) => void tracker.onNavigation(d));
@@ -467,6 +468,8 @@ export default defineBackground(() => {
   async function runFillFromActiveTab(
     presetId?: string,
     packetId?: number,
+    // Fork: only a side-panel fill may count down to an auto-submit (D3).
+    fromPanel = false,
   ): Promise<{
     result: FillResultSummary;
     logs: unknown[];
@@ -504,7 +507,7 @@ export default defineBackground(() => {
         });
       };
       const fillResult = (await tracker.isOn())
-        ? await tracker.fillTab(tab ?? {}, packetId, onPhase)
+        ? await tracker.fillTab(tab ?? {}, packetId, onPhase, { fromPanel })
         : await executeFill(presetId, onPhase);
 
       fillInProgress = false;
@@ -748,7 +751,7 @@ export default defineBackground(() => {
           return;
         }
 
-        sendResponse(await runFillFromActiveTab(message.presetId));
+        sendResponse(await runFillFromActiveTab(message.presetId, undefined, true));
       })();
       return true;
     }

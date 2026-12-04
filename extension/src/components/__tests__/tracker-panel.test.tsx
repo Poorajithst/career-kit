@@ -281,3 +281,120 @@ describe('TrackerPanel', () => {
     expect(screen.getByRole('button', { name: 'I submitted this' })).toBeInTheDocument();
   });
 });
+
+/** D3: the countdown runs in the panel; only its end sends TRACKER_AUTO_SUBMIT. */
+describe('TrackerPanel: auto-submit countdown', () => {
+  const APPROVED = { ...PACKET, status: 'approved' };
+  const eligible = view({
+    state: 'filled',
+    packet: APPROVED,
+    reportSaved: true,
+    auto: { eligible: true, delayMs: 10_000 },
+  });
+  const CLICKED = 'Mira pressed Submit. Waiting for the confirmation page…';
+  const CANCELLED =
+    'Auto-submit cancelled; Mira did not submit. Check the form and submit it yourself.';
+
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+  const advance = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+
+  function autoChrome(over: Record<string, unknown> = {}) {
+    return setupChrome((m) => {
+      if (m.type === 'TRACKER_AUTO_SUBMIT') {
+        return {
+          ok: true,
+          view: {
+            ...eligible,
+            auto: { eligible: false, delayMs: 10_000, state: 'clicked', message: CLICKED },
+          },
+        };
+      }
+      if (m.type === 'TRACKER_AUTO_CANCEL') {
+        return {
+          ok: true,
+          view: {
+            ...eligible,
+            auto: { eligible: false, delayMs: 10_000, state: 'stopped', message: CANCELLED },
+          },
+        };
+      }
+      return lookup({ ...eligible, ...over });
+    });
+  }
+
+  it('an eligible view shows the countdown and Cancel', async () => {
+    autoChrome();
+    render(<TrackerPanel />);
+    await advance(0);
+    expect(screen.getByText('Mira will submit this application in 10 s')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+    await advance(3_000);
+    expect(screen.getByText('Mira will submit this application in 7 s')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'I submitted this' })).toBeInTheDocument();
+  });
+
+  it('Cancel sends TRACKER_AUTO_CANCEL and never TRACKER_AUTO_SUBMIT', async () => {
+    const c = autoChrome();
+    render(<TrackerPanel />);
+    await advance(2_000);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await advance(20_000);
+    expect(c.sent('TRACKER_AUTO_CANCEL')).toEqual([
+      [{ type: 'TRACKER_AUTO_CANCEL', packetId: 12 }],
+    ]);
+    expect(c.sent('TRACKER_AUTO_SUBMIT')).toEqual([]);
+    expect(screen.getByText(CANCELLED)).toBeInTheDocument();
+    expect(screen.queryByText(/Mira will submit this application/)).not.toBeInTheDocument();
+  });
+
+  it('at 0 it sends TRACKER_AUTO_SUBMIT once and shows the result', async () => {
+    const c = autoChrome();
+    render(<TrackerPanel />);
+    await advance(9_000);
+    expect(c.sent('TRACKER_AUTO_SUBMIT')).toEqual([]);
+    await advance(1_000);
+    await advance(30_000);
+    expect(c.sent('TRACKER_AUTO_SUBMIT')).toEqual([
+      [{ type: 'TRACKER_AUTO_SUBMIT', packetId: 12 }],
+    ]);
+    expect(screen.getByText(CLICKED)).toBeInTheDocument();
+    // D5: until a confirmation page is logged, the user can still log it by hand.
+    expect(screen.getByRole('button', { name: 'I submitted this' })).toBeInTheDocument();
+  });
+
+  it('a filled view that is not eligible shows no countdown', async () => {
+    const c = autoChrome({ auto: { eligible: false, delayMs: 10_000 } });
+    render(<TrackerPanel />);
+    await advance(15_000);
+    expect(screen.getByRole('button', { name: 'I submitted this' })).toBeInTheDocument();
+    expect(screen.queryByText(/Mira will submit this application/)).not.toBeInTheDocument();
+    expect(c.sent('TRACKER_AUTO_SUBMIT')).toEqual([]);
+  });
+
+  it('a stopped run shows its message and keeps "I submitted this"', async () => {
+    const message =
+      'The page shows a CAPTCHA, and Mira never solves one; Mira did not submit. Check the form and submit it yourself.';
+    autoChrome({ auto: { eligible: false, delayMs: 10_000, state: 'stopped', message } });
+    render(<TrackerPanel />);
+    await advance(0);
+    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'I submitted this' })).toBeInTheDocument();
+  });
+
+  it('a logged run shows its message and no "I submitted this"', async () => {
+    const message = 'Mira submitted this application and logged it (application #7).';
+    autoChrome({
+      state: 'submitted',
+      message: 'Logged as submitted (application #7).',
+      auto: { eligible: false, delayMs: 10_000, state: 'logged', message },
+    });
+    render(<TrackerPanel />);
+    await advance(0);
+    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'I submitted this' })).not.toBeInTheDocument();
+  });
+});

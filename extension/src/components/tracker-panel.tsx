@@ -2,13 +2,15 @@
  * Tracker packet card above the fill bar (contract §3.2, §3.5).
  * Renders nothing unless tracker mode is on (a token is saved).
  *
- * Marking a packet submitted takes two clicks inside the panel ("I submitted this",
- * then the confirm button); nothing else in the extension can mark it submitted.
+ * Marking a packet submitted by hand takes two clicks inside the panel ("I submitted
+ * this", then the confirm button). Auto-submit (contract §9, kit-1.4) starts only here:
+ * after a side-panel fill the service worker called eligible, a countdown with Cancel
+ * runs in this panel, and only its end sends TRACKER_AUTO_SUBMIT (D3).
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { useTracker, type UseTracker } from '@/hooks/use-tracker';
+import { AUTO_NOT_STARTED, useTracker, type UseTracker } from '@/hooks/use-tracker';
 import type { PacketSummary, UnmatchedItem } from '@/lib/tracker/types';
 
 const CARD = 'mx-4 mt-2 mb-1 rounded-md border border-border px-3 py-2 text-[12px] space-y-1.5';
@@ -65,9 +67,70 @@ function Leftovers({ items, replyLost }: { items: UnmatchedItem[]; replyLost: bo
   );
 }
 
+/** Seconds left, from `delayMs`; calls `onEnd` once at 0. Unmounting stops it. */
+function Countdown({ delayMs, onEnd }: { delayMs: number; onEnd: () => void }) {
+  const [left, setLeft] = useState(Math.ceil(delayMs / 1000));
+  const ended = useRef(false);
+  const end = useRef(onEnd);
+  useEffect(() => {
+    end.current = onEnd;
+  });
+  useEffect(() => {
+    const id = setInterval(() => setLeft((n) => Math.max(0, n - 1)), 1000);
+    return () => clearInterval(id);
+  }, []);
+  useEffect(() => {
+    if (left > 0 || ended.current) return;
+    ended.current = true;
+    end.current();
+  }, [left]);
+  return (
+    <div className="font-medium text-foreground">{`Mira will submit this application in ${left} s`}</div>
+  );
+}
+
+function AutoSubmit({ t }: { t: UseTracker }) {
+  const auto = t.auto;
+  const packet = t.packet;
+  if (!auto || !packet) return null;
+  if (auto.state) {
+    return (
+      <div role="status" className="text-foreground/80">
+        {auto.message}
+      </div>
+    );
+  }
+  if (t.state !== 'filled' || !auto.eligible) return null;
+  if (t.autoLocal === 'failed') {
+    return (
+      <div role="alert" className="text-destructive">
+        {AUTO_NOT_STARTED}
+      </div>
+    );
+  }
+  if (t.autoLocal === 'running') {
+    return <div role="status">Mira is checking the page before it submits…</div>;
+  }
+  if (t.autoLocal === 'cancelling') return null;
+  return (
+    <div className="space-y-1 pt-1">
+      <Countdown
+        key={packet.id}
+        delayMs={auto.delayMs}
+        onEnd={() => void t.autoSubmit(packet.id)}
+      />
+      <Button size="sm" variant="outline" onClick={() => void t.cancelAuto(packet.id)}>
+        Cancel
+      </Button>
+    </div>
+  );
+}
+
 function SubmitControl({ t }: { t: UseTracker }) {
   const [confirming, setConfirming] = useState(false);
   if (!t.packet) return null;
+  // A send Mira logged from the confirmation page needs no button (D5).
+  if (t.auto?.state === 'logged') return null;
   if (t.state === 'submitted') return <div role="status">{t.message}</div>;
   return (
     <div className="space-y-1 pt-1">
@@ -149,6 +212,7 @@ export function TrackerPanel({ onModeChange }: TrackerPanelProps = {}) {
       {t.state === 'ambiguous' && <Picker t={t} />}
       {t.packet && <PacketCard packet={t.packet} />}
       {t.state === 'filled' && t.message && <div className="text-foreground/70">{t.message}</div>}
+      {afterFill && <AutoSubmit t={t} />}
       {afterFill && <Leftovers items={t.unmatched} replyLost={t.replyLost} />}
       {t.packet && <SubmitControl t={t} />}
     </section>
