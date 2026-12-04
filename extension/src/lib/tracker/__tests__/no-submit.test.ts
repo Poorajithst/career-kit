@@ -1,14 +1,20 @@
 /**
- * No auto-submit (contract §3.5, §9). Nothing in the extension clicks, submits or
- * presses Enter on an employer form. Only the user's
- * confirmed "I submitted this" click in the side panel POSTs `/submitted`.
+ * No submit except the approved path (contract §3.5, §9 "Auto-submit (kit-1.4)").
+ * Nothing in the extension clicks, submits or presses Enter on an employer form,
+ * with one exception: the content script's `SUBMIT_PRESS` handler calls `pressSubmit`
+ * (src/lib/submit/press.ts), which clicks the page's single Submit control for a
+ * packet the user approved. Only `service.ts` POSTs `/submitted`.
  *
- * 1. Static: the tracker code paths contain no click / submit / requestSubmit /
- *    synthetic key event at all.
- * 2. Dynamic: a strict (tracker) fill through the real pipeline on a form with submit
+ * 1. Static: the tracker code paths (service worker and side panel) contain no click /
+ *    submit / requestSubmit / synthetic key event at all; the service worker never
+ *    touches a page.
+ * 2. Static: src/lib/submit holds exactly one `.click(`, in press.ts, and no
+ *    `.submit(` / `.requestSubmit(`; `pressSubmit(` is called once, in content.ts's
+ *    `SUBMIT_PRESS` branch.
+ * 3. Dynamic: a strict (tracker) fill through the real pipeline on a form with submit
  *    controls never submits the form and never clicks a submit control.
  */
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fillPage } from '@/lib/autofill/pipeline';
 
@@ -83,6 +89,74 @@ describe('no auto-submit: tracker code paths (static)', () => {
     const service = readFileSync('src/lib/tracker/service.ts', 'utf8');
     expect(service.match(/\.postSubmitted\(/g)).toHaveLength(1);
     expect(service).toMatch(/case 'TRACKER_SUBMITTED':\s*return submit\(m\.packetId\);/);
+  });
+});
+
+/** Every non-test source file under `dir`, recursively. */
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) return name === '__tests__' ? [] : sourceFiles(path);
+    return /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) ? [path] : [];
+  });
+}
+
+const count = (text: string, pattern: RegExp) =>
+  (text.match(new RegExp(pattern.source, 'g')) ?? []).length;
+
+describe('the one approved submit path (static)', () => {
+  const SUBMIT_DIR = 'src/lib/submit';
+  const content = readFileSync('src/entrypoints/content.ts', 'utf8');
+
+  it('the scan covers the submit modules', () => {
+    expect(sourceFiles(SUBMIT_DIR)).toEqual(
+      expect.arrayContaining(['src/lib/submit/page-check.ts', 'src/lib/submit/press.ts']),
+    );
+  });
+
+  it('src/lib/submit holds exactly one .click(, in press.ts', () => {
+    const hits = sourceFiles(SUBMIT_DIR).flatMap((f) =>
+      Array(count(readFileSync(f, 'utf8'), /\.click\s*\(/)).fill(f),
+    );
+    expect(hits).toEqual(['src/lib/submit/press.ts']);
+  });
+
+  it.each(FORBIDDEN.filter(([name]) => name !== 'click()'))(
+    'no %s in src/lib/submit',
+    (_name, pattern) => {
+      const hits = sourceFiles(SUBMIT_DIR).filter((f) => pattern.test(readFileSync(f, 'utf8')));
+      expect(hits).toEqual([]);
+    },
+  );
+
+  it("'SUBMIT_PRESS' appears only in the content script and the service worker", () => {
+    const hits = sourceFiles('src').filter((f) =>
+      readFileSync(f, 'utf8').includes("'SUBMIT_PRESS'"),
+    );
+    // TODO(Task 7): the service worker sends it; expect
+    // ['src/entrypoints/content.ts', 'src/lib/tracker/service.ts'] once Task 7 lands.
+    expect(hits).toEqual(['src/entrypoints/content.ts']);
+  });
+
+  it('pressSubmit is called only from content.ts, once, inside the SUBMIT_PRESS branch', () => {
+    const callers = sourceFiles('src').filter((f) =>
+      /\bpressSubmit\s*\(/.test(readFileSync(f, 'utf8')),
+    );
+    expect(callers.sort()).toEqual(['src/entrypoints/content.ts', 'src/lib/submit/press.ts']);
+    expect(count(readFileSync('src/lib/submit/press.ts', 'utf8'), /\bpressSubmit\s*\(/)).toBe(1);
+    expect(readFileSync('src/lib/submit/press.ts', 'utf8')).toMatch(
+      /export function pressSubmit\s*\(/,
+    );
+    expect(count(content, /\bpressSubmit\s*\(/)).toBe(1);
+    expect(content).toMatch(
+      /if \(message\.type === 'SUBMIT_PRESS'\) \{\s*sendResponse\(pressSubmit\(document\)\);\s*return true;\s*\}/,
+    );
+  });
+
+  it('SUBMIT_CHECK only reads the page', () => {
+    expect(content).toMatch(
+      /if \(message\.type === 'SUBMIT_CHECK'\) \{\s*sendResponse\(checkPage\(document\)\);\s*return true;\s*\}/,
+    );
   });
 });
 
