@@ -150,10 +150,14 @@ CREATE TABLE IF NOT EXISTS packets (
   resume_sha256 TEXT NOT NULL,                           -- of the frozen copy packets/<id>/<name>
   answers_json TEXT NOT NULL DEFAULT '{"standard": {}, "custom": []}',
   account_email TEXT,
-  status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'ready', 'prefilled', 'submitted', 'abandoned')),
+  status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'ready', 'prefilled', 'approved', 'submitted',
+                                                         'abandoned')),
   prepared_at TEXT NOT NULL,                             -- UTC ISO-8601 ...Z
   prefilled_at TEXT,
   submitted_at TEXT,
+  approved_at TEXT,                                      -- UTC; set only on the Approvals page (actor user)
+  auto_claimed_at TEXT,                                  -- UTC; the auto-submit slot this packet took
+  submit_mode TEXT CHECK (submit_mode IN ('manual', 'auto')),
   jd_snapshot TEXT,
   applicant_count INTEGER,
   source TEXT CHECK (source IN ('linkedin', 'feed', 'referral', 'other')),

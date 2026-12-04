@@ -32,7 +32,7 @@ TS = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 class SchemaTest(TempDB):
     def test_new_tables_and_enums(self):
         self.assertEqual(self.repo.meta("packets")["enums"]["status"],
-                         ["draft", "ready", "prefilled", "submitted", "abandoned"])
+                         ["draft", "ready", "prefilled", "approved", "submitted", "abandoned"])
         self.assertEqual(self.repo.meta("events")["enums"]["actor"], ["claude", "user", "extension"])
         self.assertIn("packets", repo.TABLES)
         self.assertIn("events", repo.TABLES)

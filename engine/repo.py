@@ -42,7 +42,8 @@ MAX_EVENT_SUMMARY = 500
 GENERIC_EVENT_KINDS = ("note",)   # generic create (API POST /events, ct.py add events): notes only; the rest are internal
 OPEN_STAGES = ("applied", "recruiter_screen", "hm_screen", "loop", "offer")
 DATE_COLUMNS = frozenset({"due", "next_date", "last_contact", "applied", "found", "posted", "date", "updated"})
-TIMESTAMP_COLUMNS = frozenset({"ts", "prepared_at", "prefilled_at", "submitted_at"})   # UTC, ...T..Z
+TIMESTAMP_COLUMNS = frozenset({"ts", "prepared_at", "prefilled_at", "submitted_at", "approved_at",
+                               "auto_claimed_at"})   # UTC, ...T..Z
 MAX_TEXT = 20_000
 MAX_LIMIT = 1000
 MAX_ID = 2 ** 63 - 1          # SQLite INTEGER range
@@ -97,6 +98,29 @@ EMPLOYER_SORTS = {
 
 # Columns added after a database was first created: CREATE TABLE IF NOT EXISTS never adds them, so init() does.
 ADDED_COLUMNS = (("postings", "posted", "TEXT"),)
+
+
+_PACKETS_TABLE = re.compile(r"CREATE TABLE IF NOT EXISTS packets \(.*?\n\);", re.S)
+_PACKETS_INDEXES = re.compile(r"CREATE INDEX IF NOT EXISTS \w+ ON packets\b[^;]*;")
+
+
+def _migrate_packets(con) -> bool:
+    """Rebuild a packets table made by Plans 1-4 (its status CHECK lacks 'approved'; CHECKs cannot be altered)
+    with the packets DDL of schema.sql, keeping every row and value. True when it rebuilt; a no-op afterwards."""
+    row = con.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'packets'").fetchone()
+    if row is None or "'approved'" in row[0]:
+        return False
+    schema = SCHEMA.read_text(encoding="utf-8")
+    new_ddl = _PACKETS_TABLE.search(schema).group(0).replace("packets (", "packets_v2 (", 1)
+    cols = ", ".join(r[1] for r in con.execute("PRAGMA table_info(packets)"))
+    con.execute("BEGIN IMMEDIATE")
+    con.execute(new_ddl)
+    con.execute(f"INSERT INTO packets_v2 ({cols}) SELECT {cols} FROM packets")
+    con.execute("DROP TABLE packets")
+    con.execute("ALTER TABLE packets_v2 RENAME TO packets")
+    for index in _PACKETS_INDEXES.findall(schema):
+        con.execute(index)
+    return True
 
 
 def _add_missing_columns(con) -> None:
@@ -232,6 +256,7 @@ class Repo(PacketsMixin):
     def init(self) -> str:
         with self.connect() as con:
             con.executescript(SCHEMA.read_text(encoding="utf-8"))
+            _migrate_packets(con)
             _add_missing_columns(con)
         self._meta.clear()
         return f"initialised {self.db_path}"
