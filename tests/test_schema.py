@@ -114,6 +114,8 @@ class SchemaTest(unittest.TestCase):
         self.assertEqual(r.meta("packets")["enums"]["submit_mode"], ["manual", "auto"])
         indexes = self.con.execute("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'packets'")
         self.assertIn("packets_match_key", [i[0] for i in indexes])
+        claims = [c[1] for c in self.con.execute("PRAGMA table_info(auto_claims)")]
+        self.assertEqual(claims, ["id", "packet_id", "claimed_at"])          # added by init's executescript
         ddl = self.con.execute("SELECT sql FROM sqlite_master WHERE name = 'packets'").fetchone()[0]
         r.init()
         self.assertEqual(self.con.execute("SELECT sql FROM sqlite_master WHERE name = 'packets'").fetchone()[0], ddl)

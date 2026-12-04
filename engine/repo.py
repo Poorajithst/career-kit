@@ -43,7 +43,7 @@ GENERIC_EVENT_KINDS = ("note",)   # generic create (API POST /events, ct.py add 
 OPEN_STAGES = ("applied", "recruiter_screen", "hm_screen", "loop", "offer")
 DATE_COLUMNS = frozenset({"due", "next_date", "last_contact", "applied", "found", "posted", "date", "updated"})
 TIMESTAMP_COLUMNS = frozenset({"ts", "prepared_at", "prefilled_at", "submitted_at", "approved_at",
-                               "auto_claimed_at"})   # UTC, ...T..Z
+                               "auto_claimed_at", "claimed_at"})   # UTC, ...T..Z
 MAX_TEXT = 20_000
 MAX_LIMIT = 1000
 MAX_ID = 2 ** 63 - 1          # SQLite INTEGER range

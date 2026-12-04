@@ -166,6 +166,15 @@ CREATE TABLE IF NOT EXISTS packets (
 );
 CREATE INDEX IF NOT EXISTS packets_match_key ON packets(match_key);
 
+-- Auto-submit slots taken (Plan 5, D4). Append-only, one row per new claim; the daily cap counts these rows, so a
+-- revoked or rebuilt packet never gives a used slot back. No foreign key: a packets rebuild must not trip it.
+CREATE TABLE IF NOT EXISTS auto_claims (
+  id INTEGER PRIMARY KEY,
+  packet_id INTEGER NOT NULL,
+  claimed_at TEXT NOT NULL                               -- UTC ISO-8601 ...Z
+);
+CREATE INDEX IF NOT EXISTS auto_claims_day ON auto_claims (claimed_at);
+
 -- Activity log (autofill-design.md 7.1). Append-only.
 CREATE TABLE IF NOT EXISTS events (
   id INTEGER PRIMARY KEY,

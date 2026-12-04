@@ -416,12 +416,13 @@ class PacketsMixin:
 
     # ---- approval and auto-submit claims (Plan 5) ----------------------------------------------------------------
     def auto_used_today(self, now: dt.datetime | None = None, con=None) -> int:
-        """Auto-submit slots claimed today (local day of `now`), whatever became of the packets since."""
+        """Auto-submit slots claimed today (local day of `now`), counted from the append-only auto_claims table, so a
+        slot stays used whatever became of the packet since (revoked, rebuilt, abandoned)."""
         if con is None:
             with self.connect() as own:
                 return self.auto_used_today(now, own)
         start, end = local_day_bounds(_now(now))
-        return con.execute("SELECT COUNT(*) FROM packets WHERE auto_claimed_at >= ? AND auto_claimed_at < ?",
+        return con.execute("SELECT COUNT(*) FROM auto_claims WHERE claimed_at >= ? AND claimed_at < ?",
                            (start, end)).fetchone()[0]
 
     def approve_packet(self, packet_id, *, automation: Automation, actor="user") -> dict:
@@ -473,6 +474,7 @@ class PacketsMixin:
                                          code="daily_cap")
             stamp = repo._utc_stamp(now)
             con.execute("UPDATE packets SET auto_claimed_at = ? WHERE id = ?", (stamp, packet_id))
+            con.execute("INSERT INTO auto_claims (packet_id, claimed_at) VALUES (?, ?)", (packet_id, stamp))
             repo.insert_event(con, "packet", f"auto-submit claimed: {used + 1} of {automation.daily_cap} today "
                               f"({row['ats']})", actor, posting_id=row["posting_id"])
         return self._claim_result(row, stamp, used + 1, automation, already=False)

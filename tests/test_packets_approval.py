@@ -126,7 +126,7 @@ class ApproveTest(ApprovalBase):
         self.repo.claim_auto_submit(filled["id"], automation=ON)
         back = self.repo.revoke_packet(filled["id"])
         self.assertEqual((back["status"], back["approved_at"], back["auto_claimed_at"]), ("prefilled", None, None))
-        self.assertEqual(self.repo.auto_used_today(), 0)
+        self.assertEqual(self.repo.auto_used_today(), 1)                 # D4: a used slot is never given back
         err = self.code(lambda: self.repo.revoke_packet(filled["id"]))
         self.assertEqual(err.code, "not_approved")
         self.assertIn("prefilled", str(err))
@@ -198,6 +198,19 @@ class ClaimTest(ApprovalBase):
         self.assertIsNone(rebuilt["auto_claimed_at"])
         self.assertEqual(self.code(lambda: self.repo.claim_auto_submit(pk["id"], automation=ON)).code,
                          "not_approved")
+
+    def test_rebuild_keeps_used_slot(self):
+        """Fix round 1, I1 (D4): rebuilding and re-approving a claimed packet does not give its slot back."""
+        a, b = self.approved(), self.approved(LEVER_URL)
+        self.repo.claim_auto_submit(a["id"], automation=ON)
+        self.save(a["posting_id"])
+        self.repo.approve_packet(a["id"], automation=ON)
+        self.assertEqual(self.repo.auto_used_today(), 1)
+        again = self.repo.claim_auto_submit(a["id"], automation=ON)
+        self.assertEqual((again["already_claimed"], again["used_today"]), (False, 2))
+        self.assertEqual(self.repo.auto_used_today(), 2)
+        self.assertEqual(self.code(lambda: self.repo.claim_auto_submit(b["id"], automation=ON)).code, "daily_cap")
+        self.assertEqual(self.repo.auto_used_today(), 2)
 
     def test_local_day_bounds(self):
         start, end = repo_packets.local_day_bounds(dt.datetime(2026, 12, 3, 12, 0).astimezone())
