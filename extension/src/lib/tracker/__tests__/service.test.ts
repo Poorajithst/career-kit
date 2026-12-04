@@ -3,7 +3,12 @@ import type { TrackerClient } from '../client';
 import { OFFLINE_MESSAGE } from '../client';
 import type { ExecInput, ExecResult } from '../fill';
 import { LOST_REPLY_MESSAGE } from '../execute';
-import { TRACKER_PORT, createTrackerService, type TrackerServiceDeps } from '../service';
+import {
+  NO_CONFIRMATION_MESSAGE,
+  TRACKER_PORT,
+  createTrackerService,
+  type TrackerServiceDeps,
+} from '../service';
 import { TRACKER_TABS_KEY, sessionTabStore } from '../tab-state';
 import type { PacketMatch, TrackerError, TrackerResult } from '../types';
 import type { PageCheck } from '@/lib/submit/page-check';
@@ -1039,6 +1044,23 @@ describe('tracker service: auto submit', () => {
     await a.service.onNavigation({ tabId: 5, frameId: 0, url: CONFIRM });
     expect(a.client.postSubmitted).not.toHaveBeenCalled();
     expect(a.port.postMessage).toHaveBeenCalledWith({ type: 'TRACKER_SUBMIT_HINT', tabId: 5 });
+  });
+
+  it('M7-13: a click with no confirmation page after 30 s asks the user to check and confirm', async () => {
+    const a = auto();
+    await a.panelFill();
+    await a.go();
+    a.tick(30_000);
+    expect(await a.send({ type: 'TRACKER_LOOKUP' })).toMatchObject({
+      view: { auto: { state: 'clicked', message: MAY_HAVE_PRESSED } },
+    });
+    a.tick(1);
+    expect(await a.send({ type: 'TRACKER_LOOKUP' })).toMatchObject({
+      view: { state: 'filled', auto: { state: 'clicked', message: NO_CONFIRMATION_MESSAGE } },
+    });
+    expect(NO_CONFIRMATION_MESSAGE).toBe(
+      "No confirmation page within 30 s. Check the employer's site; if the application went through, press I submitted this.",
+    );
   });
 
   it('after a click, "I submitted this" (D5 fallback) posts mode auto', async () => {

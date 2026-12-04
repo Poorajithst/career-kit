@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { AUTO_NOT_STARTED, AUTO_UNKNOWN, useTracker, type UseTracker } from '@/hooks/use-tracker';
+import { pressedWarning } from '@/lib/tracker/pressed';
 import type { PacketSummary, UnmatchedItem } from '@/lib/tracker/types';
 
 const CARD = 'mx-4 mt-2 mb-1 rounded-md border border-border px-3 py-2 text-[12px] space-y-1.5';
@@ -211,6 +212,11 @@ export function TrackerPanel({ onModeChange }: TrackerPanelProps = {}) {
       )}
       {t.state === 'ambiguous' && <Picker t={t} />}
       {t.packet && <PacketCard packet={t.packet} />}
+      {t.state === 'filled' && t.packet?.pressed_at && (
+        <div role="alert" className="text-destructive">
+          {pressedWarning(t.packet.pressed_at)}
+        </div>
+      )}
       {t.state === 'filled' && t.message && <div className="text-foreground/70">{t.message}</div>}
       {afterFill && <AutoSubmit t={t} />}
       {afterFill && <Leftovers items={t.unmatched} replyLost={t.replyLost} />}

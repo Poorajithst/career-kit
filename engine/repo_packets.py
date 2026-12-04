@@ -12,7 +12,7 @@ Import `repo` (not this module) first: repo.py imports this module just before i
   abandon_packet
   approve_packet / revoke_packet   the user's auto-submit approval (Approvals page only)        (contract 7)
   claim_auto_submit  take one of today's auto-submit slots, under the daily cap; once per approval (contract 7)
-  auto_used_today / automation_for / approval_digest / finish_packets
+  auto_used_today / last_pressed_at / automation_for / approval_digest / finish_packets
 
 Every write runs in one BEGIN IMMEDIATE transaction with its event, and file copies come last inside it, so a failed
 copy rolls the database back and two clicks at once cannot both log a send.
@@ -48,8 +48,11 @@ _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 # auto-submitted again, whatever the packet's own status says (a send logged by hand leaves it open; contract 7).
 _POSTING_DONE = ("(p.status IN ('applied', 'closed') "
                  "OR EXISTS (SELECT 1 FROM applications a WHERE a.posting_id = p.id))")
-_SELECT = ("SELECT pk.*, e.name AS employer, p.title FROM packets pk JOIN postings p ON p.id = pk.posting_id "
-           "JOIN employers e ON e.id = p.employer_id")
+# pressed_at: the latest auto_claims row of the packet. That log is append-only, so the press history outlives a revoke
+# or a rebuild (both clear auto_claimed_at).
+_PRESSED_AT = "SELECT MAX(c.claimed_at) FROM auto_claims c WHERE c.packet_id = pk.id"
+_SELECT = (f"SELECT pk.*, e.name AS employer, p.title, ({_PRESSED_AT}) AS pressed_at FROM packets pk "
+           "JOIN postings p ON p.id = pk.posting_id JOIN employers e ON e.id = p.employer_id")
 _ORDER = " ORDER BY pk.prepared_at DESC, pk.id DESC"
 
 
@@ -64,6 +67,22 @@ def local_day_bounds(now: dt.datetime) -> tuple[str, str]:
     day = now.astimezone().date()
     midnight = dt.datetime.combine(day, dt.time())
     return repo._utc_stamp(midnight), repo._utc_stamp(midnight + dt.timedelta(days=1))
+
+
+def local_stamp(stamp: str) -> str:
+    """'2026-12-03T15:04:05Z' (UTC) -> '2026-12-03 10:04' in local time; anything else is returned as given."""
+    try:
+        return dt.datetime.fromisoformat(str(stamp).replace("Z", "+00:00")).astimezone().strftime("%Y-%m-%d %H:%M")
+    except ValueError:
+        return str(stamp)
+
+
+def pressed_note(packet: dict) -> str | None:
+    """The warning for a packet Mira pressed Submit for that has no logged send (Approvals page, ct.py digest)."""
+    if packet.get("status") == "submitted" or not packet.get("pressed_at"):
+        return None
+    return (f"Mira pressed Submit on {local_stamp(packet['pressed_at'])}; no confirmation logged. "
+            "Check the employer's site before approving again.")
 
 
 def _now(now) -> dt.datetime:
@@ -437,6 +456,13 @@ class PacketsMixin:
         return con.execute("SELECT COUNT(*) FROM auto_claims WHERE claimed_at >= ? AND claimed_at < ?",
                            (start, end)).fetchone()[0]
 
+    def last_pressed_at(self, packet_id) -> str | None:
+        """When Mira last pressed Submit for this packet (its latest auto_claims row), on any approval; else None."""
+        with self.connect() as con:
+            row = con.execute("SELECT MAX(claimed_at) FROM auto_claims WHERE packet_id = ?",
+                              (self._id(packet_id),)).fetchone()
+        return row[0]
+
     def approve_packet(self, packet_id, *, automation: Automation, actor="user") -> dict:
         """ready | prefilled -> approved for auto-submit. Only the Approvals page calls this (actor user)."""
         packet_id = self._id(packet_id)
@@ -521,10 +547,11 @@ class PacketsMixin:
 
     def approval_digest(self, automation: Automation, now=None) -> dict:
         """What the Approvals page shows: approved packets, open ones that could be approved, and fill-only ones.
-        A packet whose posting is done (a send logged by hand, or applied / closed) is listed nowhere."""
+        A packet whose posting is done (a send logged by hand, or applied / closed) is listed nowhere. Each row has
+        `pressed_note`, the warning when Mira pressed Submit for it before (else None)."""
         used = self.auto_used_today(now)
-        rows = self._packet_rows(f"pk.status IN ({', '.join('?' * len(OPEN_STATUSES))}) AND NOT {_POSTING_DONE}",
-                                 OPEN_STATUSES)
+        rows = [{**r, "pressed_note": pressed_note(r)} for r in self._packet_rows(
+            f"pk.status IN ({', '.join('?' * len(OPEN_STATUSES))}) AND NOT {_POSTING_DONE}", OPEN_STATUSES)]
         waiting = [r for r in rows if r["status"] in APPROVABLE]
         return {"automation": dataclasses.asdict(automation), "used_today": used,
                 "remaining": max(0, automation.daily_cap - used),

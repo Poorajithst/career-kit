@@ -142,6 +142,9 @@ const submittedText = (applicationId: number) =>
 
 const RUNNING = { state: 'running' as const, message: 'Mira is checking the page…' };
 const MAY_HAVE_PRESSED = 'Mira may have pressed Submit. Waiting for the confirmation page…';
+/** A `clicked` run with no confirmation page after CONFIRM_WINDOW_MS (D5): the user decides. */
+export const NO_CONFIRMATION_MESSAGE =
+  "No confirmation page within 30 s. Check the employer's site; if the application went through, press I submitted this.";
 const loggedText = (applicationId: number) =>
   `Mira submitted this application and logged it (application #${applicationId}).`;
 
@@ -151,8 +154,18 @@ const loggedText = (applicationId: number) =>
  */
 function autoView(record: TabRecord, now: number): NonNullable<TrackerView['auto']> {
   const delayMs = AUTO_SUBMIT_DELAY_MS;
-  if (record.auto) {
-    return { eligible: false, delayMs, state: record.auto.state, message: record.auto.message };
+  const run = record.auto;
+  if (run) {
+    const late =
+      run.state === 'clicked' &&
+      run.clickedAt !== undefined &&
+      now - run.clickedAt > CONFIRM_WINDOW_MS;
+    return {
+      eligible: false,
+      delayMs,
+      state: run.state,
+      message: late ? NO_CONFIRMATION_MESSAGE : run.message,
+    };
   }
   const fresh = record.filledAt !== undefined && now - record.filledAt <= MAX_FILL_AGE_MS;
   const eligible =

@@ -13,7 +13,8 @@
       {% set jd_name = pk.jd_snapshot.rsplit('/', 1)[-1] if pk.jd_snapshot else None %}
       <tr>
         <td data-label="Employer">{{ pk.employer }}</td>
-        <td data-label="Role" class="cell-main"><a href="{{ url_for('ui.posting', posting_id=pk.posting_id) }}">{{ pk.title }}</a></td>
+        <td data-label="Role" class="cell-main"><a href="{{ url_for('ui.posting', posting_id=pk.posting_id) }}">{{ pk.title }}</a>
+          {% if pk.pressed_note %}<p class="small flash flash-error" role="note">{{ pk.pressed_note }}</p>{% endif %}</td>
         <td data-label="ATS">{{ pk.ats|label }}</td>
         <td data-label="Resume"><a href="{{ url_for('ui.files', area='packets', name=pk.id ~ '/' ~ pk.resume.filename) }}">{{ pk.resume.filename }}</a> <span class="muted">{{ pk.resume_sha256[:12] }}</span></td>
         <td data-label="JD">{% if jd_name %}<a href="{{ url_for('ui.files', area='jd', name=jd_name) }}">snapshot</a>{% else %}<span class="muted">none</span>{% endif %}</td>

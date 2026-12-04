@@ -141,8 +141,8 @@ class AutofillApiTest(ApiBase):
             "id": pk["id"], "posting_id": self.post["id"], "status": "ready", "ats": "greenhouse", "generic": False,
             "employer": "Example Co", "title": "Analyst, Data", "apply_url": GH_URL,
             "match_key": "greenhouse/1234500001", "account_email": None, "prepared_at": pk["prepared_at"],
-            "prefilled_at": None, "approved_at": None, "resume": {"filename": "resume.pdf", "sha256": PDF_SHA, "size": 13,
-                                             "url": f"/api/v1/packets/{pk['id']}/resume"}})
+            "prefilled_at": None, "approved_at": None, "pressed_at": None,
+            "resume": {"filename": "resume.pdf", "sha256": PDF_SHA, "size": 13, "url": f"/api/v1/packets/{pk['id']}/resume"}})
         self.assertEqual(data["automation"], {"auto_submit": False, "daily_cap": 5, "used_today": 0,
                                               "eligible": False})
         for key in ("approved", "version", "standard", "custom"):

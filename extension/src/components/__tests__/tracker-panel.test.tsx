@@ -3,6 +3,7 @@ import { TrackerPanel } from '../tracker-panel';
 import match200 from '@/lib/tracker/__tests__/fixtures/match-200.json';
 import ambiguous409 from '@/lib/tracker/__tests__/fixtures/ambiguous-409.json';
 import { OFFLINE_MESSAGE } from '@/lib/tracker/client';
+import { localStamp, pressedWarning } from '@/lib/tracker/pressed';
 
 type Msg = { type: string } & Record<string, unknown>;
 type Handler = (msg: Msg) => unknown;
@@ -154,6 +155,38 @@ describe('TrackerPanel', () => {
     expect(screen.getByText('Why Example Research Institute?')).toBeInTheDocument();
     expect(screen.getByText(/Secret field/)).toBeInTheDocument();
     expect(screen.getByText('EEO questions are always yours to answer.')).toBeInTheDocument();
+  });
+
+  it('R17: a filled view of a packet Mira pressed before warns the user', async () => {
+    const pressedAt = '2026-11-29T20:45:00Z';
+    const c = setupChrome(() => lookup(view({ packet: { ...PACKET, pressed_at: pressedAt } })));
+    render(<TrackerPanel />);
+    await screen.findByText('Example Research Institute: Senior Data Analyst');
+    expect(screen.queryByText(/Mira pressed Submit for this packet/)).not.toBeInTheDocument();
+    c.push({
+      type: 'TRACKER_STATE',
+      tabId: 5,
+      view: view({
+        state: 'filled',
+        reportSaved: true,
+        packet: { ...PACKET, pressed_at: pressedAt },
+      }),
+    });
+    expect(
+      screen.getByText(
+        `Mira pressed Submit for this packet on ${localStamp(pressedAt)}. Check the employer's site before you submit it again.`,
+      ),
+    ).toBeInTheDocument();
+    expect(pressedWarning(pressedAt)).toMatch(/ on \d{4}-\d\d-\d\d \d\d:\d\d\. /);
+  });
+
+  it('R17: a filled view of a packet never pressed shows no warning', async () => {
+    const c = setupChrome(() => lookup(view()));
+    render(<TrackerPanel />);
+    await screen.findByText('Example Research Institute: Senior Data Analyst');
+    c.push({ type: 'TRACKER_STATE', tabId: 5, view: view({ state: 'filled', reportSaved: true }) });
+    expect(screen.getByText('Fill these yourself')).toBeInTheDocument();
+    expect(screen.queryByText(/Mira pressed Submit for this packet/)).not.toBeInTheDocument();
   });
 
   it('a push for another tab is ignored', async () => {

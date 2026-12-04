@@ -119,6 +119,7 @@ const packetSchema = z.object({
   prepared_at: text(40),
   prefilled_at: text(40).nullable(),
   approved_at: text(40).nullable(),
+  pressed_at: text(40).nullable(),
   resume: z.object({
     filename: text(255),
     sha256: z.string().regex(/^[0-9a-f]{64}$/),

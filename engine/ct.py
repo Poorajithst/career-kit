@@ -306,6 +306,8 @@ def _digest_group(title, packets, note="") -> list[str]:
         left = ", ".join(u["label"] for u in pk["last_run"]["unmatched"]) if pk["last_run"] else "not filled yet"
         lines.append(f"  posting #{pk['posting_id']} {pk['employer']}: {pk['title']} ({pk['ats']}), "
                      f"resume {pk['resume']['filename']} {pk['resume_sha256'][:12]}, unmatched: {left or 'none'}")
+        if pk.get("pressed_note"):
+            lines.append(f"    {pk['pressed_note']}")
     return lines
 
 

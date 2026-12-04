@@ -190,6 +190,14 @@ describe('tracker client: kit-1.4 (approval, automation, claim)', () => {
     expect(r.ok && r.data.packet.approved_at).toBe('2026-11-29T21:30:00Z');
   });
 
+  it('R17: packet.pressed_at is required and nullable', async () => {
+    const r = await client(fakeFetch(ok(matchApproved200))).matchPacket(TAB_URL);
+    expect(r.ok && r.data.packet.pressed_at).toBe('2026-11-29T20:45:00Z');
+    expect(matchSchema.parse(match200).packet.pressed_at).toBeNull();
+    const { pressed_at: _drop, ...packet } = match200.packet;
+    expect(matchSchema.safeParse({ ...match200, packet }).success).toBe(false);
+  });
+
   it('a match without automation fails the schema', () => {
     const { automation: _drop, ...rest } = match200;
     expect(matchSchema.safeParse(rest).success).toBe(false);

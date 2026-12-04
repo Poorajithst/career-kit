@@ -13,6 +13,7 @@
     "prepared_at": "2026-11-29T21:04:05Z",
     "prefilled_at": null,
     "approved_at": null,
+    "pressed_at": null,
     "resume": {
       "filename": "resume.pdf",
       "sha256": "3e1c5e8b0d8a2b0c1b9b6c2a1f1d7f0f6b8e2c5d4a3b2c1d0e9f8a7b6c5d4e3f",

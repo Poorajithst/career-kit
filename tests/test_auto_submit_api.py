@@ -116,6 +116,16 @@ class MatchAutomationTest(AutoBase):
         self.assertEqual(data["automation"], {"auto_submit": True, "daily_cap": 5, "used_today": 1,
                                               "eligible": False})
 
+    def test_match_packet_pressed_at(self):
+        """R17: packet.pressed_at is the last press of this packet (null before any), kept after revoke."""
+        pk = self.approved()
+        self.assertIsNone(self.match(GH_URL).get_json()["data"]["packet"]["pressed_at"])
+        stamp = self.claim(pk).get_json()["data"]["claimed_at"]
+        self.repo.revoke_packet(pk["id"], actor="user")
+        packet = self.match(GH_URL).get_json()["data"]["packet"]
+        self.assertEqual(packet["pressed_at"], stamp)
+        self.assertEqual(list(packet)[-2:], ["pressed_at", "resume"])
+
     def test_match_automation_when_off(self):
         self.approved()
         self.set_automation({"auto_submit": False})

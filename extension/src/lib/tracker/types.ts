@@ -116,6 +116,8 @@ export interface PacketSummary {
   prepared_at: string;
   prefilled_at: string | null;
   approved_at: string | null;
+  /** The last time Mira pressed Submit for this packet (any approval), else null (kit-1.4). */
+  pressed_at: string | null;
   resume: PacketResume;
 }
 

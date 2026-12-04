@@ -142,6 +142,15 @@ class ApprovalsPageTest(ApprovalsBase):
         self.assertIn(f"posting #{self.post['id']} is already applied; Mira will not submit it again", html)
         self.assertNotIn(f'action="/approvals/{pk["id"]}/approve"', html)
 
+    def test_page_warns_about_an_earlier_press(self):
+        """R17: a press stays visible after revoke, so the user does not re-approve blind."""
+        pk = self.approved()
+        self.repo.claim_auto_submit(pk["id"], automation=self.automation)
+        self.repo.revoke_packet(pk["id"], actor="user")
+        html = self.page()
+        self.assertIn("Mira pressed Submit on ", html)
+        self.assertIn("no confirmation logged. Check the employer&#39;s site before approving again.", html)
+
     def test_page_escapes_titles(self):
         self.repo.update("postings", self.post["id"], {"title": "<script>alert(1)</script>"})
         self.approved()

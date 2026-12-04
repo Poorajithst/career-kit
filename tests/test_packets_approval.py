@@ -395,5 +395,38 @@ class AppliedPostingTest(ApprovalBase):
                          {"approved": [], "approvable": [], "fill_only": [keep["id"]]})
 
 
+class PressHistoryTest(ApprovalBase):
+    """R17 (final review I2): auto_claims is the press history; revoke and rebuild keep it, so the user is warned."""
+
+    def local(self, stamp):
+        return _parse(stamp).astimezone().strftime("%Y-%m-%d %H:%M")
+
+    def test_last_pressed_at_survives_revoke_and_rebuild(self):
+        pk = self.approved()
+        self.assertIsNone(self.repo.last_pressed_at(pk["id"]))
+        self.assertIsNone(self.repo.packet_view(pk["id"])["pressed_at"])
+        first = self.repo.claim_auto_submit(pk["id"], automation=ON)["claimed_at"]
+        self.repo.revoke_packet(pk["id"])
+        self.assertEqual(self.repo.last_pressed_at(pk["id"]), first)
+        self.assertEqual(self.repo.packet_view(pk["id"])["pressed_at"], first)
+        self.repo.approve_packet(pk["id"], automation=ON)
+        later = dt.datetime.now().astimezone() + dt.timedelta(seconds=5)
+        second = self.repo.claim_auto_submit(pk["id"], automation=ON, now=later)["claimed_at"]
+        self.save(pk["posting_id"])                                   # rebuilt: approval and claim cleared
+        self.assertEqual(self.repo.last_pressed_at(pk["id"]), second)
+        self.assertIsNone(self.repo.last_pressed_at(999))
+
+    def test_digest_warns_on_pressed_packets(self):
+        pressed, approved_pressed, fresh = self.approved(), self.approved(LEVER_URL), self.approved(GH_URL_B)
+        stamp = self.repo.claim_auto_submit(pressed["id"], automation=ON)["claimed_at"]
+        self.repo.revoke_packet(pressed["id"])
+        self.repo.claim_auto_submit(approved_pressed["id"], automation=ON)
+        digest = self.repo.approval_digest(ON)
+        notes = {p["id"]: p["pressed_note"] for k in ("approved", "approvable") for p in digest[k]}
+        self.assertEqual(notes[pressed["id"]], f"Mira pressed Submit on {self.local(stamp)}; no confirmation logged. "
+                                               "Check the employer's site before approving again.")
+        self.assertTrue(notes[approved_pressed["id"]].startswith("Mira pressed Submit on "))
+        self.assertIsNone(notes[fresh["id"]])
+
 if __name__ == "__main__":
     unittest.main()
