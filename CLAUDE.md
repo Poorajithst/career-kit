@@ -30,6 +30,8 @@ wage checks, tailoring, sending and logging, messages, interviews, offers and th
 2. Claude never types passwords, creates accounts, solves a CAPTCHA, or presses Submit. The browser extension
    submits only packets the user approved, within their daily cap. Claude never approves a packet for
    auto-submit and never runs anything that would; the user approves on the Approvals page.
+   `.claude/settings.json` also denies `curl` and `wget` commands that mention `approvals`; that is a
+   tripwire, not the boundary. This rule is the boundary.
 3. Sponsors are judged by H-1B filings, not company size. A posting that says no sponsorship, or requires
    citizenship or a clearance, is a skip.
 4. No probing or bypassing site protections; human pace in the browser.
