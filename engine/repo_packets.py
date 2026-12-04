@@ -44,6 +44,10 @@ ABANDONABLE = ("draft", "ready", "prefilled", "approved")
 SUBMIT_MODES = ("manual", "auto")
 _KEEP_ON_UPDATE = ("answers_json", "account_email", "applicant_count", "source", "notes", "jd_snapshot")
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+# A posting with an applications row, or status applied / closed, is done: its packet is never approved, claimed or
+# auto-submitted again, whatever the packet's own status says (a send logged by hand leaves it open; contract 7).
+_POSTING_DONE = ("(p.status IN ('applied', 'closed') "
+                 "OR EXISTS (SELECT 1 FROM applications a WHERE a.posting_id = p.id))")
 _SELECT = ("SELECT pk.*, e.name AS employer, p.title FROM packets pk JOIN postings p ON p.id = pk.posting_id "
            "JOIN employers e ON e.id = p.employer_id")
 _ORDER = " ORDER BY pk.prepared_at DESC, pk.id DESC"
@@ -81,6 +85,18 @@ def _check_auto_ats(row):
 
 def _not_approved(row) -> repo.ConflictError:
     return repo.ConflictError(f"packet #{row['id']} is {row['status']}, not approved", code="not_approved")
+
+
+def _posting_done(con, posting_id) -> bool:
+    row = con.execute(f"SELECT {_POSTING_DONE} FROM postings p WHERE p.id = ?", (posting_id,)).fetchone()
+    return row is None or bool(row[0])
+
+
+def _check_posting_open(con, row):
+    """packet_closed when the packet's posting is done (_POSTING_DONE)."""
+    if _posting_done(con, row["posting_id"]):
+        raise repo.ConflictError(f"posting #{row['posting_id']} is already applied; Mira will not submit it again",
+                                 code="packet_closed")
 
 
 def _check_submit(row, mode):
@@ -430,6 +446,7 @@ class PacketsMixin:
             _check_auto_on(automation)
             if row["status"] not in APPROVABLE:
                 raise _closed(row)
+            _check_posting_open(con, row)
             _check_auto_ats(row)
             self.verify_frozen(row)
             con.execute("UPDATE packets SET status = 'approved', approved_at = ? WHERE id = ?", (utc_now(), packet_id))
@@ -460,7 +477,7 @@ class PacketsMixin:
         with self.connect() as con:
             con.execute("BEGIN IMMEDIATE")
             row = self._row(con, packet_id)
-            self._check_claimable(row, automation)
+            self._check_claimable(con, row, automation)
             if row["auto_claimed_at"]:
                 return self._claim_result(row, row["auto_claimed_at"], self.auto_used_today(now, con), automation,
                                           already=True)
@@ -475,10 +492,11 @@ class PacketsMixin:
                               f"({row['ats']})", actor, posting_id=row["posting_id"])
         return self._claim_result(row, stamp, used + 1, automation, already=False)
 
-    def _check_claimable(self, row, automation):
+    def _check_claimable(self, con, row, automation):
         _check_auto_on(automation)
         if row["status"] != "approved":
             raise _not_approved(row)
+        _check_posting_open(con, row)
         _check_auto_ats(row)
         self.verify_frozen(row)
 
@@ -489,18 +507,24 @@ class PacketsMixin:
 
     def automation_for(self, packet: dict, automation: Automation, now=None) -> dict:
         """Whether the extension may auto-submit this packet now (it still has to claim). A packet already claimed
-        under this approval is never eligible again: Mira presses Submit at most once per approval."""
+        under this approval is never eligible again: Mira presses Submit at most once per approval. Nor is one whose
+        posting is done (a send logged by hand)."""
         now = _now(now)
-        used = self.auto_used_today(now)
+        with self.connect() as con:
+            used = self.auto_used_today(now, con)
+            done = _posting_done(con, packet["posting_id"])
         eligible = (automation.auto_submit and packet["status"] == "approved" and packet["ats"] in AUTO_SUBMIT_ATS
-                    and not packet.get("auto_claimed_at") and used < automation.daily_cap)
+                    and not packet.get("auto_claimed_at") and used < automation.daily_cap
+                    and not done)
         return {"auto_submit": automation.auto_submit, "daily_cap": automation.daily_cap, "used_today": used,
                 "eligible": bool(eligible)}
 
     def approval_digest(self, automation: Automation, now=None) -> dict:
-        """What the Approvals page shows: approved packets, open ones that could be approved, and fill-only ones."""
+        """What the Approvals page shows: approved packets, open ones that could be approved, and fill-only ones.
+        A packet whose posting is done (a send logged by hand, or applied / closed) is listed nowhere."""
         used = self.auto_used_today(now)
-        rows = self._packet_rows(f"pk.status IN ({', '.join('?' * len(OPEN_STATUSES))})", OPEN_STATUSES)
+        rows = self._packet_rows(f"pk.status IN ({', '.join('?' * len(OPEN_STATUSES))}) AND NOT {_POSTING_DONE}",
+                                 OPEN_STATUSES)
         waiting = [r for r in rows if r["status"] in APPROVABLE]
         return {"automation": dataclasses.asdict(automation), "used_today": used,
                 "remaining": max(0, automation.daily_cap - used),

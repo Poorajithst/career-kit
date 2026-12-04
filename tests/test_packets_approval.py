@@ -347,5 +347,53 @@ class DigestTest(ApprovalBase):
                          sorted([prefilled["id"], approved_filled["id"]]))
 
 
+class AppliedPostingTest(ApprovalBase):
+    """R15 (final review C1): a posting with an applications row, or status applied / closed, closes its packet for
+    approval, claim and auto-submit, even when the packet itself still says approved."""
+    CLOSED = "posting #{} is already applied; Mira will not submit it again"
+
+    def log_by_hand(self, pk):
+        self.repo.log_send(pk["posting_id"], self.pdf, actor="user")       # Resumes page / ct.py sent
+
+    def test_claim_refused_after_hand_logged_send(self):
+        pk = self.approved()
+        self.log_by_hand(pk)
+        self.assertEqual(self.repo.packet_view(pk["id"])["status"], "approved")          # _log_send is unchanged
+        err = self.code(lambda: self.repo.claim_auto_submit(pk["id"], automation=ON))
+        self.assertEqual((err.code, str(err)), ("packet_closed", self.CLOSED.format(pk["posting_id"])))
+        self.assertEqual(self.repo.auto_used_today(), 0)
+        self.assertIsNone(self.repo.packet_view(pk["id"])["auto_claimed_at"])
+        self.assertFalse(self.repo.automation_for(self.repo.packet_view(pk["id"]), ON)["eligible"])
+
+    def test_claim_refused_on_closed_posting(self):
+        pk = self.approved()
+        self.repo.update("postings", pk["posting_id"], {"status": "closed"})
+        self.assertEqual(self.code(lambda: self.repo.claim_auto_submit(pk["id"], automation=ON)).code,
+                         "packet_closed")
+        self.assertFalse(self.repo.automation_for(self.repo.packet_view(pk["id"]), ON)["eligible"])
+
+    def test_approve_refused_after_hand_logged_send(self):
+        pk = self.packet()
+        self.log_by_hand(pk)
+        err = self.code(lambda: self.repo.approve_packet(pk["id"], automation=ON))
+        self.assertEqual((err.code, str(err)), ("packet_closed", self.CLOSED.format(pk["posting_id"])))
+        self.assertEqual(self.repo.packet_view(pk["id"])["status"], "ready")
+        other = self.packet(LEVER_URL)
+        self.repo.update("postings", other["posting_id"], {"status": "applied"})
+        self.assertEqual(self.code(lambda: self.repo.approve_packet(other["id"], automation=ON)).code,
+                         "packet_closed")
+        self.assertEqual(self.repo.packet_view(other["id"])["status"], "ready")
+
+    def test_digest_leaves_out_applied_postings(self):
+        approved, waiting, closed = self.approved(), self.packet(GH_URL_B), self.packet(LEVER_URL)
+        keep = self.packet(WD_URL)
+        self.log_by_hand(approved)
+        self.log_by_hand(waiting)
+        self.repo.update("postings", closed["posting_id"], {"status": "closed"})
+        digest = self.repo.approval_digest(ON)
+        self.assertEqual({k: [p["id"] for p in digest[k]] for k in ("approved", "approvable", "fill_only")},
+                         {"approved": [], "approvable": [], "fill_only": [keep["id"]]})
+
+
 if __name__ == "__main__":
     unittest.main()

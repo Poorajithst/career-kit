@@ -130,6 +130,18 @@ class ApprovalsPageTest(ApprovalsBase):
             self.assertIn(r.status_code, (400, 403, 404, 405))
         self.assertEqual(self.status(pk), "ready")
 
+    def test_approve_refused_for_applied_posting(self):
+        """R15: a send logged by hand closes the packet: the route refuses it with a flash, no button is shown."""
+        pk = self.save()
+        self.repo.log_send(self.post["id"], self.out / "resume.pdf", actor="user")
+        r = self.client.post(f"/approvals/{pk['id']}/approve", data={"csrf_token": self.csrf()}, base_url=BASE,
+                             follow_redirects=True)
+        html = r.get_data(as_text=True)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(self.status(pk), "ready")
+        self.assertIn(f"posting #{self.post['id']} is already applied; Mira will not submit it again", html)
+        self.assertNotIn(f'action="/approvals/{pk["id"]}/approve"', html)
+
     def test_page_escapes_titles(self):
         self.repo.update("postings", self.post["id"], {"title": "<script>alert(1)</script>"})
         self.approved()

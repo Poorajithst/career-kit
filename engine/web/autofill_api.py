@@ -129,8 +129,8 @@ def packet_submitted(packet_id):
 
 @bp.post("/packets/<int:packet_id>/claim")
 def packet_claim(packet_id):
-    """Check order (contract 3.6): token -> packet (404) -> auto-submit on (409) -> approved -> ATS -> cap.
-    `url` is validated as a string and not stored."""
+    """Check order (contract 3.6): token -> packet (404) -> auto-submit on (409) -> approved -> posting open -> ATS
+    -> cap. `url` is validated as a string and not stored."""
     body = _body()
     extra = sorted(set(body) - {"url"})
     if extra:

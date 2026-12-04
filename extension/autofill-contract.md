@@ -58,7 +58,7 @@ The tracker serves exactly this; the extension builds against it, and its tests 
 | 409  | `profile_invalid`      | `profile.yaml` missing, unparsable, or fails §4 validation (message says which key)                                                                                                   |
 | 409  | `ambiguous_match`      | more than one open packet has this `match_key`; `data.candidates` is filled                                                                                                           |
 | 409  | `resume_sha_mismatch`  | frozen file's current SHA-256 ≠ `resume_sha256`                                                                                                                                       |
-| 409  | `packet_closed`        | write to a packet whose status is `submitted`, `abandoned` or `draft` (message gives status)                                                                                          |
+| 409  | `packet_closed`        | write to a packet whose status is `submitted`, `abandoned` or `draft` (message gives status); approve or `/claim` when the posting is already applied (§7)                            |
 | 409  | `conflict`             | `/submitted` when the posting already has an `applications` row the packet did not create                                                                                             |
 | 409  | `auto_submit_off`      | `/claim`: `me/settings.yaml` says `automation.auto_submit: false`, or the `automation` section is invalid (the message says which: it names the bad key, e.g. `automation.daily_cap`) |
 | 409  | `not_approved`         | `/claim`: the packet is not `approved` (the user has not approved it, or approval was revoked or cleared by a rebuild)                                                                |
@@ -140,7 +140,8 @@ Match: `key = match_key(url)` (§6). Open = status `ready`, `prefilled` or `appr
 day; a slot stays used even if the page then fails, and revoking or rebuilding does not return it). `eligible` is true
 only when `auto_submit` is on, the packet is `approved`, its ATS is `greenhouse`, `lever` or `ashby`, the packet has not
 been claimed under this approval (`auto_claimed_at` unset; Mira presses Submit at most once per approval), and a slot is
-free. `packet.approved_at` is the UTC time the user approved it, else null.
+free, and the posting is not done (no `applications` row, status not `applied` or `closed`; §7).
+`packet.approved_at` is the UTC time the user approved it, else null.
 An `approved` packet is served like any open packet; approval does not change what is filled.
 
 **Merge (server side, once):**
@@ -289,9 +290,11 @@ Request body: `{}` or `{"url": "<tab url>"}`. `url` must be a string; it is vali
 400 `validation`.
 
 Check order: 401 → 404 `not_found` → 409 `auto_submit_off` (settings say off, or `automation` is invalid) → 409
-`not_approved` → 409 `auto_submit_ats` → resume check (409 `resume_sha_mismatch` / 404 `resume_missing`) → (a packet
-already claimed under this approval, on any day, returns 200 `already_claimed: true` with its original `claimed_at`; it
-writes nothing and uses no slot) → 409 `daily_cap` → claim.
+`not_approved` → 409 `packet_closed` (the posting already has an `applications` row or is `applied` / `closed`, e.g. a
+send logged by hand; message `"posting #36 is already applied; Mira will not submit it again"`) → 409 `auto_submit_ats`
+→ resume check (409 `resume_sha_mismatch` / 404 `resume_missing`) → (a packet already claimed under this approval, on
+any day, returns 200 `already_claimed: true` with its original `claimed_at`; it writes nothing and uses no slot) → 409
+`daily_cap` → claim.
 
 Effect (one transaction, so two tabs cannot both take the last slot): packets `auto_claimed_at` := now; one row appended to
 the append-only claims log that the cap counts; event `packet`, actor `extension`, summary
@@ -300,13 +303,13 @@ revoking or rebuilding the packet does not return it. The cap counts per local d
 approval: revoking or rebuilding clears `auto_claimed_at`, and only a new approval (then a new claim, which uses a new
 slot) allows another attempt. The extension treats `already_claimed: true` as a stop and never presses.
 
-| Status | Body                                                                                                                  |
-| ------ | --------------------------------------------------------------------------------------------------------------------- |
-| 200    | `data` = `{"packet_id": 12, "claimed_at": "<ts>", "used_today": 1, "daily_cap": 5, "already_claimed": false}` (§11.7) |
-| 400    | `validation`                                                                                                          |
-| 401    | §1                                                                                                                    |
-| 404    | `not_found` / `resume_missing`                                                                                        |
-| 409    | `auto_submit_off` / `not_approved` / `auto_submit_ats` / `daily_cap` (§11.8) / `resume_sha_mismatch`                  |
+| Status | Body                                                                                                                   |
+| ------ | ---------------------------------------------------------------------------------------------------------------------- |
+| 200    | `data` = `{"packet_id": 12, "claimed_at": "<ts>", "used_today": 1, "daily_cap": 5, "already_claimed": false}` (§11.7)  |
+| 400    | `validation`                                                                                                           |
+| 401    | §1                                                                                                                     |
+| 404    | `not_found` / `resume_missing`                                                                                         |
+| 409    | `auto_submit_off` / `not_approved` / `packet_closed` / `auto_submit_ats` / `daily_cap` (§11.8) / `resume_sha_mismatch` |
 
 No endpoint, CLI command or token approves a packet: only the user, on the tracker's Approvals page (actor `user`).
 
@@ -474,6 +477,11 @@ submitted is terminal: any create/update/abandon → 409 / CLI error.
 Rebuilding an approved packet clears its approval and its claim, so a tab filled from the old version cannot auto-submit
 (`/claim` → 409 `not_approved`). The daily cap is counted from an append-only claims log, so revoking or rebuilding never
 returns a used slot. Approving is refused while auto-submit is off.
+
+A packet whose posting is done (it has an `applications` row, or posting status `applied` or `closed`, for example a send
+logged by hand with `ct.py sent` or the Resumes page, which leave the packet's own status alone) is closed for
+auto-submit: approving it and claiming it answer 409 `packet_closed` ("posting #36 is already applied; Mira will not
+submit it again"), `automation.eligible` is false, and the Approvals page and `ct.py digest` do not list it.
 
 Packet create/update refused (409 `conflict` / CLI error) when the posting already has an `applications` row, or
 posting status is `applied` or `closed`. Every transition writes one event (`packet` for create/update/abandon/approve/revoke/claim,
@@ -876,4 +884,4 @@ The fixture files in `src/lib/tracker/__tests__/fixtures/` are the source of tru
 | 2026-11-29 | **v1.2**. Fill report `unmatched[].reason` gains `hidden`: the extension skips invisible fields (hidden inputs, display:none, zero-size, aria-hidden, hidden native selects/file inputs) in tracker fills and reports them. Tracker adds `hidden` to `UNMATCHED_REASONS`. Reason: a person cannot check a value they cannot see.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | fork maintainer |
 | 2026-12-03 | **kit-1.2**. Copied into career-kit: paths under `me/` and `engine/`, actor `user`, persona fixtures (§11) and synthetic §6 examples. No behaviour change.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | kit maintainer  |
 | 2026-12-03 | **kit-1.3**. §1: the tracker logs the first authenticated call per scoped token as an `events` note (actor `extension`); the token is shown only in a terminal. §5.1: `earliestStartYear` is this year to this year + 4 (was fixed 2026–2030).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| 2026-12-03 | **kit-1.4**. Auto-submit (Plan 5). §1: the scoped token also opens `POST /packets/<id>/claim` (six endpoints); new 409 codes `auto_submit_off`, `not_approved`, `auto_submit_ats`, `daily_cap`, `not_claimed`. §2: `packets.status` gains `approved`; `packets.submit_mode`. §3.2: open includes `approved`; 200 `data.automation`; `packet.approved_at`. §3.4: an approved packet stays approved. §3.5: body `mode` (`manual` default, `auto`). New §3.6 `/claim`. §7: approval, revoke, claim and rebuild rules; no CLI command, API endpoint or token approves. §3.6/§7: a packet is pressed at most once per approval (`already_claimed` for a claim on any day; not `eligible` once claimed). §9: auto-submit rules, run state, stop list (incl. `already-claimed`), page-check rules. §11: fixtures 11.6–11.8. Reason: let the user turn on auto-submit for packets they approved, within a daily cap, without letting Claude approve or press Submit unchecked. | kit maintainer  |
+| 2026-12-03 | **kit-1.4**. Auto-submit (Plan 5). §1: the scoped token also opens `POST /packets/<id>/claim` (six endpoints); new 409 codes `auto_submit_off`, `not_approved`, `auto_submit_ats`, `daily_cap`, `not_claimed`. §2: `packets.status` gains `approved`; `packets.submit_mode`. §3.2: open includes `approved`; 200 `data.automation`; `packet.approved_at`. §3.4: an approved packet stays approved. §3.5: body `mode` (`manual` default, `auto`). New §3.6 `/claim`. §7: approval, revoke, claim and rebuild rules; no CLI command, API endpoint or token approves. §3.6/§7: a packet is pressed at most once per approval (`already_claimed` for a claim on any day; not `eligible` once claimed). §9: auto-submit rules, run state, stop list (incl. `already-claimed`), page-check rules. §11: fixtures 11.6–11.8. Final review: a packet whose posting is already applied or closed (e.g. a send logged by hand) is never approved, claimed (409 `packet_closed`, §3.6 check order) or `eligible`, and is not listed for approval (§3.2, §7). Reason: let the user turn on auto-submit for packets they approved, within a daily cap, without letting Claude approve or press Submit unchecked. | kit maintainer  |

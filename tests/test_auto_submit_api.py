@@ -82,6 +82,16 @@ class ClaimTest(AutoBase):
         body = self.assert_error(self.claim(b), 409, "daily_cap")
         self.assertEqual(body["error"]["message"], "daily cap reached: 1 of 1 used today")
 
+    def test_claim_refused_after_hand_logged_send(self):
+        """R15: the match says not eligible and /claim answers 409 packet_closed once the send is logged by hand."""
+        pk = self.approved()
+        self.repo.log_send(self.post["id"], self.out / "resume.pdf", actor="user")
+        self.assertFalse(self.match(GH_URL).get_json()["data"]["automation"]["eligible"])
+        body = self.assert_error(self.claim(pk, token=self.scoped), 409, "packet_closed")
+        self.assertEqual(body["error"]["message"],
+                         f"posting #{self.post['id']} is already applied; Mira will not submit it again")
+        self.assertEqual(self.repo.auto_used_today(), 0)
+
     def test_claim_unknown_body_key(self):
         pk = self.approved()
         self.assert_error(self.claim(pk, {"x": 1}), 400, "validation")
