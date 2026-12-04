@@ -1,8 +1,11 @@
 """Approvals: the one place a packet is approved for auto-submit. A CSRF-protected form POST by the user; no API
-route, token or CLI command approves (Claude only prepares packets and reads this digest)."""
+route, token or CLI command approves (Claude only prepares packets and reads this digest).
+
+Approve and revoke also need the fetch-metadata headers a browser sends for a form the user clicked (R18): Claude does
+not approve; only you do, on the Approvals page. A script that read the CSRF token still gets 403."""
 from __future__ import annotations
 
-from flask import current_app, flash, redirect, render_template, url_for
+from flask import abort, current_app, flash, redirect, render_template, request, url_for
 
 import automation
 import repo
@@ -33,7 +36,17 @@ def approvals():
         ats_list=automation.AUTO_SUBMIT_ATS)
 
 
+# What Chrome, Firefox and Safari send when the user presses a form's button on a page of this origin.
+USER_CLICK = (("Sec-Fetch-Site", "same-origin"), ("Sec-Fetch-Mode", "navigate"), ("Sec-Fetch-User", "?1"))
+
+
+def _check_user_click():
+    if any(request.headers.get(name) != value for name, value in USER_CLICK):
+        abort(403, description="Approve from the Approvals page in your browser.")
+
+
 def _act(message: str, call):
+    _check_user_click()
     try:
         call()
     except repo.ConflictError as e:

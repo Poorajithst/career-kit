@@ -18,6 +18,8 @@ from test_auto_submit_api import AutoBase  # noqa: E402
 from test_packets import GH_URL, REPORT  # noqa: E402
 
 BASE = "http://127.0.0.1:5057"
+# R18: the fetch-metadata headers a browser sends when the user clicks a form button on the Approvals page.
+CLICK = {"Sec-Fetch-Site": "same-origin", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-User": "?1"}
 
 
 class ApprovalsBase(AutoBase):
@@ -43,9 +45,9 @@ class ApprovalsBase(AutoBase):
     def csrf(self):
         return re.search(r'name="csrf-token" content="([^"]+)"', self.page()).group(1)
 
-    def act(self, pk, action, csrf=True):
+    def act(self, pk, action, csrf=True, headers=CLICK, **kw):
         data = {"csrf_token": self.csrf()} if csrf else {}
-        return self.client.post(f"/approvals/{pk['id']}/{action}", data=data, base_url=BASE)
+        return self.client.post(f"/approvals/{pk['id']}/{action}", data=data, base_url=BASE, headers=headers, **kw)
 
     def status(self, pk):
         return self.repo.packet_view(pk["id"])["status"]
@@ -94,8 +96,7 @@ class ApprovalsPageTest(ApprovalsBase):
     def test_approve_refused_when_off_shows_flash(self):
         pk = self.save()
         self.set_automation({"auto_submit": False})
-        r = self.client.post(f"/approvals/{pk['id']}/approve", data={"csrf_token": self.csrf()}, base_url=BASE,
-                             follow_redirects=True)
+        r = self.act(pk, "approve", follow_redirects=True)
         self.assertEqual(self.status(pk), "ready")
         self.assertIn("Auto-submit is off", r.get_data(as_text=True))
         self.assertNotIn(f'action="/approvals/{pk["id"]}/approve"', r.get_data(as_text=True))
@@ -134,8 +135,7 @@ class ApprovalsPageTest(ApprovalsBase):
         """R15: a send logged by hand closes the packet: the route refuses it with a flash, no button is shown."""
         pk = self.save()
         self.repo.log_send(self.post["id"], self.out / "resume.pdf", actor="user")
-        r = self.client.post(f"/approvals/{pk['id']}/approve", data={"csrf_token": self.csrf()}, base_url=BASE,
-                             follow_redirects=True)
+        r = self.act(pk, "approve", follow_redirects=True)
         html = r.get_data(as_text=True)
         self.assertEqual(r.status_code, 200)
         self.assertEqual(self.status(pk), "ready")
@@ -150,6 +150,24 @@ class ApprovalsPageTest(ApprovalsBase):
         html = self.page()
         self.assertIn("Mira pressed Submit on ", html)
         self.assertIn("no confirmation logged. Check the employer&#39;s site before approving again.", html)
+
+    def test_approval_posts_need_a_browser_click(self):
+        """R18: a valid CSRF token is not enough; the POST must carry a user-clicked form's fetch-metadata headers."""
+        approved = self.approved()
+        ready = self.save(self.p2["id"], url="https://jobs.lever.co/example/abc")
+        tried = [{}, {**CLICK, "Sec-Fetch-User": ""}, {k: v for k, v in CLICK.items() if k != "Sec-Fetch-User"},
+                 {**CLICK, "Sec-Fetch-Mode": "cors"}, {**CLICK, "Sec-Fetch-Site": "none"}]
+        for headers in tried:
+            for pk, action, before in ((ready, "approve", "ready"), (approved, "revoke", "approved")):
+                with self.subTest(action=action, headers=headers):
+                    r = self.act(pk, action, headers=headers)
+                    self.assertEqual(r.status_code, 403)
+                    self.assertIn("Approve from the Approvals page in your browser.", r.get_data(as_text=True))
+                    self.assertEqual(self.status(pk), before)
+        self.assertEqual(self.act(approved, "revoke").status_code, 302)
+        self.assertEqual(self.status(approved), "ready")
+        self.assertEqual(self.act(ready, "approve").status_code, 302)
+        self.assertEqual(self.status(ready), "approved")
 
     def test_page_escapes_titles(self):
         self.repo.update("postings", self.post["id"], {"title": "<script>alert(1)</script>"})

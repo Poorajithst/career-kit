@@ -273,7 +273,7 @@ def _packet_show(pk) -> str:
 
 
 APPROVALS_URL = "http://127.0.0.1:5057/approvals"
-APPROVE_REFUSAL = f"approve packets on the tracker's Approvals page ({APPROVALS_URL}); Claude cannot approve"
+APPROVE_REFUSAL = f"Claude does not approve; only you do, on the Approvals page ({APPROVALS_URL})"
 
 
 def _packet_action(posting_id, action, rest) -> str:

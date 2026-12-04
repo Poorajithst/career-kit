@@ -169,8 +169,8 @@ class TrackerTest(unittest.TestCase):
         with redirect_stderr(buf), self.assertRaises(SystemExit) as cm:
             self.ct.main(["packet", "7", "approve"])
         self.assertEqual(cm.exception.code, 2)
-        self.assertEqual(buf.getvalue().strip(), "approve packets on the tracker's Approvals page "
-                         "(http://127.0.0.1:5057/approvals); Claude cannot approve")
+        self.assertEqual(buf.getvalue().strip(), "Claude does not approve; only you do, on the Approvals page "
+                         "(http://127.0.0.1:5057/approvals)")
 
 
 if __name__ == "__main__":

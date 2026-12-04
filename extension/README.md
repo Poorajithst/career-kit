@@ -26,8 +26,8 @@ Mira can press Submit for you, but only on packets you approved, and only while 
 - **Turning it on.** Run `/setup automation` in the kit. It sets whether auto-submit is on, your
   daily cap (1 to 10, default 5) and the name of the password manager that fills your logins. It
   is off until you turn it on.
-- **Approving.** You approve each packet yourself on the tracker's **Approvals** page. Claude
-  cannot approve a packet. Rebuilding a packet takes its approval away.
+- **Approving.** You approve each packet yourself on the tracker's **Approvals** page. Claude does
+  not approve; only you do, on the Approvals page. Rebuilding a packet takes its approval away.
 - **Which forms.** Only Greenhouse, Lever and Ashby. On every other site Mira fills the form and
   you submit it.
 - **Countdown.** After you fill an approved packet from the side panel, the panel shows "Mira
