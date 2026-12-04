@@ -556,7 +556,8 @@ passed; then the claim is made, and only after it succeeds is Submit pressed.
 
 **Page-check rules:**
 
-- **Form root:** the `<form>` holding the most visible fields; no form → `document.body`.
+- **Form root** (used only for Submit controls): the `<form>` holding the most visible fields, provided it holds at least
+  2; `document.body` when no form qualifies, or when the visible fields outside any form outnumber those in that form.
 - **Submit controls:** visible elements inside the root that are `button[type=submit]`, `input[type=submit]`, a `button`
   without `type` inside a `<form>`, or a `button` / `[role=button]` whose normalised text is one of `submit`,
   `submit application`, `submit your application`, `apply`, `apply now`, `send application`. Deduplicated. Exactly one is
@@ -565,10 +566,16 @@ passed; then the claim is made, and only after it succeeds is Submit pressed.
   and does not contain `size=invisible`, or a visible `.h-captcha`, `.cf-turnstile`, or
   `.g-recaptcha:not([data-size="invisible"])`. Anything inside `.grecaptcha-badge` does not count: an invisible reCAPTCHA
   badge is not a stop. If the site then shows a challenge, no confirmation follows and the user takes over.
-- **Required:** visible fields with `required`, `aria-required="true"`, or a label / legend whose trimmed text ends with
-  `*`. Empty means: a text, textarea or select with no value, a file input with no file, a radio group with none checked,
-  an unchecked checkbox. The label is the field's label text, normalised, with `*` stripped.
-- **Attestations:** a field label / legend matching
+- **Visible field** (for required fields and attestations): no ancestor hides the control (`display:none`,
+  `visibility:hidden`, `[hidden]`), and the control, its label, or a container up to 3 levels up has a visible box. The
+  control itself may be `display:none`, transparent or clipped (select2 / Chosen selects, styled inputs).
+- **Required:** scanned over the whole document, not only the form root. Visible fields with `required`,
+  `aria-required="true"`, or a required marker: `*` or `✱` (U+2731, Lever) at the end of the trimmed text of any of the
+  field's labels: `label[for]`, the wrapping label, the fieldset legend, the `aria-labelledby` target, Lever's
+  `.application-label`, or the resolved label. Empty means: a text, textarea or select with no value, a file input with no
+  file, a radio group with none checked, an unchecked checkbox. The label is the field's label text, normalised, with the
+  marker stripped.
+- **Attestations:** scanned over the whole document. A field label / legend matching
   `/\b(i certify|i attest|i hereby|i acknowledge|i affirm|i agree|i understand that|under penalty|true,? (and|&) (complete|correct|accurate)|electronic signature|e-?signature|signature)\b/i`.
   A checkbox or radio attestation is always listed; a text attestation is listed only when empty.
 

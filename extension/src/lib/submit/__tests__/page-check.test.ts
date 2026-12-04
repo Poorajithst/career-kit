@@ -232,6 +232,118 @@ describe('checkPage: required fields', () => {
   });
 });
 
+describe('checkPage: the required marker on every label source (I1, R6)', () => {
+  it('a * on the label[for] counts when aria-label names the field', () => {
+    mountGreenhouse('<label for="x">Current city*</label><input id="x" aria-label="Current city">');
+    expect(checkPage(document).required).toContainEqual({ label: 'current city', empty: true });
+  });
+
+  it("Lever's ✱ on .application-label counts", () => {
+    mountGreenhouse(`<div class="application-question">
+      <div class="application-label">Current company<span class="required">✱</span></div>
+      <div class="application-field"><input type="text" name="org" aria-label="Current company"></div>
+    </div>`);
+    expect(checkPage(document).required).toContainEqual({ label: 'current company', empty: true });
+  });
+
+  it('a ✱ on a wrapping label counts', () => {
+    mountGreenhouse(`<label>Full name<span class="required">✱</span>
+      <input type="text" name="name" aria-label="Full name" value="Jordan Example"></label>`);
+    expect(checkPage(document).required).toContainEqual({ label: 'full name', empty: false });
+  });
+
+  it('a * on an aria-labelledby target counts', () => {
+    mountGreenhouse(`<span id="pr-label">Pronouns *</span>
+      <input type="text" aria-labelledby="pr-label" aria-label="Pronouns">`);
+    expect(checkPage(document).required).toContainEqual({ label: 'pronouns', empty: true });
+  });
+
+  it('a * on the fieldset legend counts', () => {
+    mountGreenhouse(`<fieldset><legend>Mailing address*</legend>
+      <input type="text" aria-label="Street"></fieldset>`);
+    expect(checkPage(document).required).toContainEqual({ label: 'street', empty: true });
+  });
+});
+
+describe('checkPage: fields outside the chosen form (I2, R7)', () => {
+  const APPLICATION = `<div id="application">
+      <label for="fn">First Name*</label><input id="fn" value="Jordan">
+      <label for="ln">Last Name*</label><input id="ln" value="Example">
+      <label for="city">City*</label><input id="city">
+      <div role="button" id="go">Submit application</div>
+    </div>
+    <form id="news"><label for="nl">Newsletter email</label><input id="nl"><button id="nl-go">Sign up</button></form>`;
+
+  it('a div application plus a one-field newsletter form: body is the root, both buttons count', () => {
+    document.body.innerHTML = APPLICATION;
+    const check = checkPage(document);
+    expect(findSubmitControls(document).map((el) => el.id)).toEqual(['go', 'nl-go']);
+    expect(check.submitControls).toBe(2);
+    expect(check.required).toContainEqual({ label: 'city', empty: true });
+  });
+
+  it('more visible fields outside any form than in the best form: body is the root', () => {
+    document.body.innerHTML = `${APPLICATION}
+      <form id="search"><label for="q">Search</label><input id="q"><label for="loc">Where</label>
+        <input id="loc"><button type="submit" id="s-go">Search</button></form>`;
+    expect(findSubmitControls(document).map((el) => el.id)).toEqual(['go', 'nl-go', 's-go']);
+  });
+
+  it('a required empty field outside the chosen form is listed', () => {
+    mountGreenhouse();
+    const outside = document.createElement('div');
+    outside.innerHTML = '<label for="ref">Referral code*</label><input id="ref">';
+    document.body.appendChild(outside);
+    const check = checkPage(document);
+    expect(check.submitControls).toBe(1);
+    expect(check.required).toContainEqual({ label: 'referral code', empty: true });
+  });
+
+  it('an attestation outside the chosen form is listed', () => {
+    mountGreenhouse();
+    const outside = document.createElement('div');
+    outside.innerHTML = '<label><input type="checkbox">I certify the above is accurate</label>';
+    document.body.appendChild(outside);
+    expect(checkPage(document).attestations).toEqual(['i certify the above is accurate']);
+  });
+});
+
+describe('checkPage: required fields behind a styled proxy (I3, R8)', () => {
+  it('a display:none select2-style <select required> with a visible sibling widget is listed', () => {
+    mountGreenhouse(`<div class="field"><label for="deg">Degree</label>
+      <select id="deg" required style="display:none"><option value=""></option>
+        <option value="ms">Master's</option></select>
+      <span class="select2-container"><span class="select2-selection">Select...</span></span></div>`);
+    expect(checkPage(document).required).toContainEqual({ label: 'degree', empty: true });
+  });
+
+  it('an opacity:0 required input inside a visible wrapper is listed', () => {
+    mountGreenhouse(`<div class="custom-widget"><label for="start">Start date</label>
+      <input id="start" required style="opacity:0"></div>`);
+    expect(checkPage(document).required).toContainEqual({ label: 'start date', empty: true });
+  });
+
+  it('a 1px-clipped required select is listed', () => {
+    mountGreenhouse(`<div class="field"><label for="st">State</label>
+      <select id="st" required data-rect="0,0,1,1"><option value=""></option></select></div>`);
+    expect(checkPage(document).required).toContainEqual({ label: 'state', empty: true });
+  });
+
+  it('a required input inside a display:none section is not listed', () => {
+    mountGreenhouse(`<section style="display:none"><label for="vis">Visa number</label>
+      <input id="vis" required></section>`);
+    expect(checkPage(document).required.map((r) => r.label)).not.toContain('visa number');
+  });
+
+  it('a required input inside a [hidden] or visibility:hidden section is not listed', () => {
+    mountGreenhouse(`<div hidden><label for="h1">Alpha</label><input id="h1" required></div>
+      <div style="visibility:hidden"><label for="h2">Beta</label><input id="h2" required></div>`);
+    const labels = checkPage(document).required.map((r) => r.label);
+    expect(labels).not.toContain('alpha');
+    expect(labels).not.toContain('beta');
+  });
+});
+
 describe('checkPage: attestations', () => {
   const CERTIFY =
     'I certify that the information provided in this application is true and complete.';
