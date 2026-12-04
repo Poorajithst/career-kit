@@ -120,6 +120,8 @@ python3 engine/ct.py init          # create me/tracker.db and load your role tra
 python3 engine/web.py              # http://127.0.0.1:5057
 ```
 
+Upgrading: `ct.py init` and the web app's start both bring an older `me/tracker.db` up to date, keeping every row.
+
 ## Run the tests
 
 ```

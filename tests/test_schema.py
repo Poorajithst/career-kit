@@ -123,6 +123,66 @@ class SchemaTest(unittest.TestCase):
         self.assertEqual(self.con.execute("SELECT COUNT(*) FROM packets").fetchone()[0], 1)
 
 
+    def plan4_database(self):
+        """Turn the temp database into one made by Plans 1-4 that holds one packet."""
+        self.con.execute("DROP TABLE packets")
+        self.con.execute("DROP TABLE auto_claims")
+        self.con.executescript(PLAN4_PACKETS + "CREATE INDEX IF NOT EXISTS packets_match_key ON packets(match_key);")
+        self.con.execute("INSERT INTO employers (id, name) VALUES (1, 'Example Research Institute')")
+        self.con.execute("INSERT INTO postings (id, employer_id, title) VALUES (1, 1, 'Research Analyst')")
+        self.con.execute(f"INSERT INTO packets ({', '.join(PLAN4_COLUMNS)}) VALUES ({', '.join('?' * 18)})", PLAN4_ROW)
+        self.con.commit()
+
+    def test_web_start_migrates_a_plan4_database(self):
+        """R16: python3 engine/web.py runs init before it serves, so /approvals and /match work on an old database."""
+        import contextlib
+        import importlib.util
+        import io
+        from unittest import mock
+        self.plan4_database()
+        spec = importlib.util.spec_from_file_location("web_launcher", ENGINE / "web.py")
+        launcher = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(launcher)
+        app = mock.Mock(config={"TOKEN_FILE": "token"})
+        with mock.patch.dict(os.environ, {"CT_DB": str(self.db)}), \
+                mock.patch.object(launcher, "create_app", return_value=app) as create, \
+                contextlib.redirect_stdout(io.StringIO()):
+            launcher.main(["--port", "5060"])
+        create.assert_called_once()
+        app.run.assert_called_once()
+        ddl = self.con.execute("SELECT sql FROM sqlite_master WHERE name = 'packets'").fetchone()[0]
+        self.assertIn("'approved'", ddl)
+        self.assertEqual(self.con.execute("SELECT COUNT(*) FROM auto_claims").fetchone()[0], 0)
+        self.assertEqual(self.con.execute("SELECT id, status FROM packets").fetchall(), [(7, "prefilled")])
+
+    def test_migration_rechecks_under_the_write_lock(self):
+        """M2-1: an init that loses the race (another init migrated after its first look) changes nothing."""
+        self.plan4_database()
+        db = self.db
+
+        class Racing(sqlite3.Connection):
+            raced = False
+
+            def execute(self, sql, *args):
+                if sql == "BEGIN IMMEDIATE" and not Racing.raced:
+                    Racing.raced = True
+                    repo.Repo(db).init()                       # the other init wins and commits
+                    other = sqlite3.connect(db)
+                    other.execute("UPDATE packets SET approved_at = '2026-12-03T10:00:00Z', status = 'approved'")
+                    other.commit()
+                    other.close()
+                return super().execute(sql, *args)
+
+        con = sqlite3.connect(db, factory=Racing)
+        try:
+            self.assertFalse(repo._migrate_packets(con))
+            con.commit()
+        finally:
+            con.close()
+        self.assertTrue(Racing.raced)
+        self.assertEqual(self.con.execute("SELECT status, approved_at FROM packets").fetchone(),
+                         ("approved", "2026-12-03T10:00:00Z"))
+
 class CtInitTracksTest(unittest.TestCase):
     def test_init_creates_persona_tracks(self):
         home = persona_home()

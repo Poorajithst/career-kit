@@ -101,19 +101,28 @@ ADDED_COLUMNS = (("postings", "posted", "TEXT"),)
 
 
 _PACKETS_TABLE = re.compile(r"CREATE TABLE IF NOT EXISTS packets \(.*?\n\);", re.S)
+# init() runs all of schema.sql (these indexes included) on the old table first, so a future index on a column new to
+# packets must not go in schema.sql's executescript run: create it after _migrate_packets has rebuilt the table.
 _PACKETS_INDEXES = re.compile(r"CREATE INDEX IF NOT EXISTS \w+ ON packets\b[^;]*;")
+
+
+def _packets_need_rebuild(con) -> bool:
+    row = con.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'packets'").fetchone()
+    return row is not None and "'approved'" not in row[0]
 
 
 def _migrate_packets(con) -> bool:
     """Rebuild a packets table made by Plans 1-4 (its status CHECK lacks 'approved'; CHECKs cannot be altered)
-    with the packets DDL of schema.sql, keeping every row and value. True when it rebuilt; a no-op afterwards."""
-    row = con.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'packets'").fetchone()
-    if row is None or "'approved'" in row[0]:
+    with the packets DDL of schema.sql, keeping every row and value. True when it rebuilt; a no-op afterwards.
+    `ct.py init` and the web app start can run it at once, so the table is checked again under the write lock."""
+    if not _packets_need_rebuild(con):
+        return False
+    con.execute("BEGIN IMMEDIATE")
+    if not _packets_need_rebuild(con):           # another init migrated it between the first look and the lock
         return False
     schema = SCHEMA.read_text(encoding="utf-8")
     new_ddl = _PACKETS_TABLE.search(schema).group(0).replace("packets (", "packets_v2 (", 1)
     cols = ", ".join(r[1] for r in con.execute("PRAGMA table_info(packets)"))
-    con.execute("BEGIN IMMEDIATE")
     con.execute(new_ddl)
     con.execute(f"INSERT INTO packets_v2 ({cols}) SELECT {cols} FROM packets")
     con.execute("DROP TABLE packets")
