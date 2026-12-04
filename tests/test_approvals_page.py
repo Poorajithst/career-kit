@@ -169,6 +169,15 @@ class ApprovalsPageTest(ApprovalsBase):
         self.assertEqual(self.act(ready, "approve").status_code, 302)
         self.assertEqual(self.status(ready), "approved")
 
+    def test_approve_with_missing_resume_shows_a_flash(self):
+        """F5: resume_missing (a NotFoundError) is a flash on the Approvals page, not a 404 page."""
+        pk = self.save()
+        self.repo.frozen_resume(pk).unlink()
+        r = self.act(pk, "approve", follow_redirects=True)
+        self.assertEqual(r.status_code, 200)
+        self.assertIn(f"the frozen resume for packet #{pk['id']} is missing; rebuild the packet", r.get_data(as_text=True))
+        self.assertEqual(self.status(pk), "ready")
+
     def test_page_escapes_titles(self):
         self.repo.update("postings", self.post["id"], {"title": "<script>alert(1)</script>"})
         self.approved()

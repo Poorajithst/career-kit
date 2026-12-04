@@ -132,7 +132,7 @@ describe('tracker executor', () => {
   });
 
   it('a refused fill carries no frame', async () => {
-    const { sent } = stubChrome([top({ hasForm: true })], { tabUrl: 'https://evil.example/' });
+    const { sent } = stubChrome([top({ hasForm: true })], { tabUrl: 'https://evil.example.test/' });
     const res = await executor().exec(INPUT, { id: TAB_ID, url: URL_TOP });
     expect(sent).toEqual([]);
     expect(res.frame).toBeUndefined();

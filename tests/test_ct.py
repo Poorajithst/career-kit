@@ -153,9 +153,12 @@ class TrackerTest(unittest.TestCase):
                 self.assertIn(word, text)
             self.assertEqual(text.count("Mira pressed Submit on "), 1)      # R17: the claimed packet only
             self.assertIn("no confirmation logged. Check the employer's site before approving again.", text)
-            with self.assertRaises(SystemExit) as cm:
+            import io
+            from contextlib import redirect_stderr
+            with redirect_stderr(io.StringIO()) as err, self.assertRaises(SystemExit) as cm:
                 self.ct.main(["packet", str(posts[1]["id"]), "approve"])
             self.assertEqual(cm.exception.code, 2)
+            self.assertIn("Claude does not approve", err.getvalue())
             self.assertEqual(r.packet_view(pks[1]["id"])["status"], "ready")
             self.assertIn("revoked", self.ct.main(["packet", str(posts[0]["id"]), "revoke"]))
             self.assertEqual(r.packet_view(pks[0]["id"])["status"], "ready")

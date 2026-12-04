@@ -78,7 +78,7 @@ def check_host():
     return None
 
 
-# The five autofill endpoints (contract 3.1-3.5): the only ones the scoped token me/.autofill_token opens.
+# The six autofill endpoints (contract 3.1-3.6): the only ones the scoped token me/.autofill_token opens.
 AUTOFILL_ENDPOINTS = frozenset({"api.profile", "api.match_packet", "api.packet_resume", "api.packet_prefilled",
                                 "api.packet_submitted", "api.packet_claim"})
 
@@ -90,7 +90,7 @@ def read_token(path) -> str | None:
 
 def token_kind(sent: str) -> str | None:
     """Constant-time check. "api" for the full API token (any endpoint); "autofill" for the scoped autofill token,
-    on the five autofill endpoints only; None otherwise."""
+    on the six autofill endpoints only; None otherwise."""
     sent_b = sent.encode()
     if hmac.compare_digest(sent_b, current_app.config["API_TOKEN"].encode()):
         return "api"

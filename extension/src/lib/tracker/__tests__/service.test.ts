@@ -1072,6 +1072,45 @@ describe('tracker service: auto submit', () => {
     expect(a.client.postSubmitted).toHaveBeenCalledWith(12, TAB_URL, 'auto');
   });
 
+  it('after a click, "I submitted this" retries once as manual when the claim is gone', async () => {
+    const a = auto();
+    await a.panelFill();
+    await a.go();
+    a.client.postSubmitted.mockResolvedValueOnce(
+      err('conflict', 409, 'not_claimed', 'packet #12 has no auto-submit claim') as never,
+    );
+    a.tick(60_000);
+    const reply = await a.send({ type: 'TRACKER_SUBMITTED', packetId: 12 });
+    expect(a.client.postSubmitted.mock.calls).toEqual([
+      [12, TAB_URL, 'auto'],
+      [12, TAB_URL, 'manual'],
+    ]);
+    expect(reply).toMatchObject({ ok: true, applicationId: 7 });
+  });
+
+  it('only not_claimed is retried, and only once', async () => {
+    const a = auto();
+    await a.panelFill();
+    await a.go();
+    const notClaimed = err('conflict', 409, 'not_claimed') as never;
+    a.client.postSubmitted.mockResolvedValueOnce(notClaimed).mockResolvedValueOnce(notClaimed);
+    expect(await a.send({ type: 'TRACKER_SUBMITTED', packetId: 12 })).toMatchObject({ ok: false });
+    expect(a.client.postSubmitted).toHaveBeenCalledTimes(2);
+    a.client.postSubmitted.mockClear();
+    a.client.postSubmitted.mockResolvedValueOnce(
+      err('conflict', 409, 'resume_sha_mismatch') as never,
+    );
+    expect(await a.send({ type: 'TRACKER_SUBMITTED', packetId: 12 })).toMatchObject({ ok: false });
+    expect(a.client.postSubmitted.mock.calls).toEqual([[12, TAB_URL, 'auto']]);
+  });
+
+  it('a manual "I submitted this" refused with not_claimed is not retried', async () => {
+    const t = setup();
+    t.client.postSubmitted.mockResolvedValueOnce(err('conflict', 409, 'not_claimed') as never);
+    expect(await t.send({ type: 'TRACKER_SUBMITTED', packetId: 12 })).toMatchObject({ ok: false });
+    expect(t.client.postSubmitted.mock.calls).toEqual([[12, TAB_URL, 'manual']]);
+  });
+
   it('auto submit: from a shortcut fill the view is not eligible', async () => {
     const a = auto();
     await a.service.fillTab(TAB);

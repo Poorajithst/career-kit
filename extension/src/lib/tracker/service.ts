@@ -493,8 +493,11 @@ export function createTrackerService(deps: TrackerServiceDeps): TrackerService {
     const at = tab ?? (await deps.activeTab());
     // D5: a send Mira pressed is logged as auto, by the confirmation page or by the user.
     const pressed = (await packetRecord(at?.id, packetId))?.auto?.state === 'clicked';
-    const mode = pressed ? 'auto' : 'manual';
-    const res = await deps.makeClient(token).postSubmitted(packetId, at?.url, mode);
+    const client = deps.makeClient(token);
+    const post = (mode: 'auto' | 'manual') => client.postSubmitted(packetId, at?.url, mode);
+    let res = await post(pressed ? 'auto' : 'manual');
+    // The claim is gone since the press (revoked or rebuilt): the send is still logged, once, as manual.
+    if (pressed && !res.ok && res.code === 'not_claimed') res = await post('manual');
     if (!res.ok) return { ok: false, message: submitError(res) };
     const applicationId = res.data.application_id;
     const message = submittedText(applicationId);

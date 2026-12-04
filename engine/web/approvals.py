@@ -49,7 +49,7 @@ def _act(message: str, call):
     _check_user_click()
     try:
         call()
-    except repo.ConflictError as e:
+    except repo.RepoError as e:            # conflicts, and resume_missing (a NotFoundError): a flash, not a 404 page
         flash(str(e), "error")
     else:
         flash(message, "ok")
