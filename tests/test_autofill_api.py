@@ -47,7 +47,7 @@ class ApiBase(unittest.TestCase):
         self.scoped_file = d / ".autofill_token"
         self.scoped = security.write_token(self.scoped_file)
         self.app = create_app(db_path=self.repo.db_path, testing=True, port=5057, profile_path=self.profile,
-                              autofill_token_path=self.scoped_file, **dirs)
+                              autofill_token_path=self.scoped_file, settings_path=d / "settings.yaml", **dirs)
         self.client = self.app.test_client()
         self.token = self.app.config["API_TOKEN"]
         self.bodies = []
@@ -136,13 +136,15 @@ class AutofillApiTest(ApiBase):
         r = self.match(GH_URL_2)
         self.assertEqual(r.status_code, 200, r.get_json())
         data = r.get_json()["data"]
-        self.assertEqual(set(data), {"packet", "profile", "answers"})
+        self.assertEqual(set(data), {"packet", "profile", "answers", "automation"})
         self.assertEqual(data["packet"], {
             "id": pk["id"], "posting_id": self.post["id"], "status": "ready", "ats": "greenhouse", "generic": False,
             "employer": "Example Co", "title": "Analyst, Data", "apply_url": GH_URL,
             "match_key": "greenhouse/1234500001", "account_email": None, "prepared_at": pk["prepared_at"],
-            "prefilled_at": None, "resume": {"filename": "resume.pdf", "sha256": PDF_SHA, "size": 13,
+            "prefilled_at": None, "approved_at": None, "resume": {"filename": "resume.pdf", "sha256": PDF_SHA, "size": 13,
                                              "url": f"/api/v1/packets/{pk['id']}/resume"}})
+        self.assertEqual(data["automation"], {"auto_submit": False, "daily_cap": 5, "used_today": 0,
+                                              "eligible": False})
         for key in ("approved", "version", "standard", "custom"):
             self.assertNotIn(key, data["profile"])
         self.assertEqual(data["profile"]["education"], PROFILE["education"])

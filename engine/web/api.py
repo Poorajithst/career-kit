@@ -72,8 +72,11 @@ ENDPOINTS = [
                                                                     "URL's, merged with the profile; 404 no_packet / "
                                                                     "no_open_packet, 409 ambiguous_match"),
     ("GET", "/api/v1/packets/<id>/resume", "the frozen resume PDF with X-Resume-SHA256; 409 resume_sha_mismatch"),
-    ("POST", "/api/v1/packets/<id>/prefilled", "fill report {url, filled, unmatched}; repeatable; status prefilled"),
-    ("POST", "/api/v1/packets/<id>/submitted", "log the send from the frozen resume; {} or {url}; idempotent"),
+    ("POST", "/api/v1/packets/<id>/prefilled", "fill report {url, filled, unmatched}; repeatable; status prefilled (approved stays approved)"),
+    ("POST", "/api/v1/packets/<id>/submitted", "log the send from the frozen resume; {} or {url?, mode?: manual|auto}; "
+                                               "idempotent; auto needs an approved packet and a claim"),
+    ("POST", "/api/v1/packets/<id>/claim", "take one of today's auto-submit slots for an approved packet: {} or {url}; "
+                                           "409 auto_submit_off / not_approved / auto_submit_ats / daily_cap"),
 ]
 
 

@@ -3,7 +3,7 @@
   - Host check: only 127.0.0.1:<port> and localhost:<port> are served (blocks DNS rebinding).
   - API auth: every /api/ request needs "Authorization: Bearer <token>". Header-only, never a cookie, so a
     malicious page cannot ride on the browser's credentials (the API is CSRF-safe by construction). The scoped
-    token in me/.autofill_token (the extension's) opens only the five autofill endpoints (AUTOFILL_ENDPOINTS).
+    token in me/.autofill_token (the extension's) opens only the six autofill endpoints (AUTOFILL_ENDPOINTS).
   - CSRF: every UI write (POST/PUT/PATCH/DELETE outside /api/) needs the session's token, sent as the form field
     csrf_token or the X-CSRF-Token header; cross-site Origin / Sec-Fetch-Site requests are refused outright.
   - Security headers on every response.
@@ -80,7 +80,7 @@ def check_host():
 
 # The five autofill endpoints (contract 3.1-3.5): the only ones the scoped token me/.autofill_token opens.
 AUTOFILL_ENDPOINTS = frozenset({"api.profile", "api.match_packet", "api.packet_resume", "api.packet_prefilled",
-                                "api.packet_submitted"})
+                                "api.packet_submitted", "api.packet_claim"})
 
 
 def read_token(path) -> str | None:

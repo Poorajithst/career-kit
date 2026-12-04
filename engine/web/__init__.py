@@ -26,7 +26,7 @@ import repo  # noqa: E402  (needs the sys.path line above when imported from els
 from . import campaign, security  # noqa: E402
 
 DEFAULT_PORT = 5057
-# Token files default to paths.api_token() / paths.autofill_token() (scoped: the five autofill endpoints only).
+# Token files default to paths.api_token() / paths.autofill_token() (scoped: the six autofill endpoints only).
 
 
 def _dir(value, env, default) -> pathlib.Path:
@@ -62,11 +62,13 @@ def _tokens(testing, token_path, autofill_token_path) -> dict:
 
 
 def create_app(db_path=None, testing=False, token_path=None, port=DEFAULT_PORT, sent_dir=None, out_dir=None,
-               packets_dir=None, jd_dir=None, profile_path=None, autofill_token_path=None):
+               packets_dir=None, jd_dir=None, profile_path=None, autofill_token_path=None,
+               settings_path=None):
     """Build the Flask app.
 
     db_path: SQLite file (default $CT_DB, else me/tracker.db).
     token_path / autofill_token_path: the full API token and the scoped autofill token (see _tokens).
+    settings_path: me/settings.yaml (default paths.settings()); the person and the automation choices, read per request.
     packets_dir / jd_dir / profile_path: default $CT_PACKETS_DIR, $CT_JD_DIR, $CT_PROFILE (see _file_config).
     """
     app = Flask(__name__)
@@ -86,7 +88,7 @@ def create_app(db_path=None, testing=False, token_path=None, port=DEFAULT_PORT, 
         **_file_config(db_path, sent_dir, out_dir, packets_dir, jd_dir, profile_path),
         CAREER_DIR=paths.home(),  # the user's folder: cwd of the resume build; BUILD_RUNNER / SWEEP_FETCHERS / SWEEP_CONFIG are test hooks
         PLAYBOOK_DIR=paths.skill_dir(),  # SKILL.md and references/*.md; added by the setup plan
-        SETTINGS_PATH=paths.settings(),  # the person: owner, goal, milestones, targets, tracks (web/me.py)
+        SETTINGS_PATH=pathlib.Path(settings_path) if settings_path else paths.settings(),  # the person: owner, goal, milestones, targets, tracks (web/me.py)
         PACK_PATH=paths.pack(),  # the profession pack: titles, queries, feeds (web/me.py)
     )
     security.install(app)

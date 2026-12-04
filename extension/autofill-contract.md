@@ -1,6 +1,6 @@
 # Tracker ↔ extension contract (career-kit)
 
-**kit-1.3, copied from the upstream fork's v1.2 (changes in §12). Changes need a kit maintainer's sign-off** (record them in §12 with date and reason; the tracker and the extension are both updated to match).
+**kit-1.4, copied from the upstream fork's v1.2 (changes in §12). Changes need a kit maintainer's sign-off** (record them in §12 with date and reason; the tracker and the extension are both updated to match).
 
 The tracker serves exactly this; the extension builds against it, and its tests use a mock made from §11's fixtures.
 
@@ -11,7 +11,7 @@ The tracker serves exactly this; the extension builds against it, and its tests 
 | Item                        | Value                                                                                                                                                                                                                                                                                                                       |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Base URL                    | `http://127.0.0.1:5057/api/v1` (hard-coded in the extension; not configurable)                                                                                                                                                                                                                                              |
-| Auth                        | `Authorization: Bearer <token>`. The extension stores the scoped token `me/.autofill_token` (0600, created by `engine/ct.py autofill-token`), accepted ONLY on the five §3.1–§3.5 endpoints; the full API token `me/.api_token` is also accepted there (CLI). Any other endpoint with the scoped token → 401 `unauthorized` |
+| Auth                        | `Authorization: Bearer <token>`. The extension stores the scoped token `me/.autofill_token` (0600, created by `engine/ct.py autofill-token`), accepted ONLY on the six endpoints §3.1–§3.6; the full API token `me/.api_token` is also accepted there (CLI). Any other endpoint with the scoped token → 401 `unauthorized` |
 | Caller                      | the extension's **background service worker only** (never a content script or page)                                                                                                                                                                                                                                         |
 | Connection log              | **kit-1.3:** the tracker logs the first authenticated call per scoped token as an `events` note (actor `extension`, summary `Mira connected to the tracker (token <12 hex of sha256>)`); the token is shown only in a terminal (`engine/ct.py autofill-token --show`) |
 | Host header                 | must be `127.0.0.1:5057` or `localhost:5057`, otherwise 400 `bad_host` (existing guard)                                                                                                                                                                                                                                     |
@@ -52,7 +52,7 @@ The tracker serves exactly this; the extension builds against it, and its tests 
 | 401  | `unauthorized`         | missing/wrong token                                                                          |
 | 404  | `not_found`            | packet id does not exist                                                                     |
 | 404  | `no_packet`            | no packet has this page's `match_key`                                                        |
-| 404  | `no_open_packet`       | packets match, but none is `ready` or `prefilled` (message names the packet and its status)  |
+| 404  | `no_open_packet`       | packets match, but none is `ready`, `prefilled` or `approved` (message names the packet and its status) |
 | 404  | `resume_missing`       | the frozen resume file is gone from disk                                                     |
 | 409  | `profile_not_approved` | `me/profile.yaml` has `approved: false` (or no `approved` key)                               |
 | 409  | `profile_invalid`      | `profile.yaml` missing, unparsable, or fails §4 validation (message says which key)          |
@@ -60,6 +60,11 @@ The tracker serves exactly this; the extension builds against it, and its tests 
 | 409  | `resume_sha_mismatch`  | frozen file's current SHA-256 ≠ `resume_sha256`                                              |
 | 409  | `packet_closed`        | write to a packet whose status is `submitted`, `abandoned` or `draft` (message gives status) |
 | 409  | `conflict`             | `/submitted` when the posting already has an `applications` row the packet did not create    |
+| 409  | `auto_submit_off`      | `/claim`: `me/settings.yaml` says `automation.auto_submit: false`, or the `automation` section is invalid (the message says which: it names the bad key, e.g. `automation.daily_cap`) |
+| 409  | `not_approved`         | `/claim`: the packet is not `approved` (the user has not approved it, or approval was revoked or cleared by a rebuild) |
+| 409  | `auto_submit_ats`      | `/claim`: the packet's ATS is not `greenhouse`, `lever` or `ashby`                           |
+| 409  | `daily_cap`            | `/claim`: today's slots are used up; message `daily cap reached: 5 of 5 used today`          |
+| 409  | `not_claimed`          | `/submitted` with `mode: "auto"` when the packet is not `approved` or holds no claim        |
 
 ---
 
@@ -67,7 +72,8 @@ The tracker serves exactly this; the extension builds against it, and its tests 
 
 | Field                                                            | Values                                                                                                                 |
 | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `packets.status`                                                 | `draft` `ready` `prefilled` `submitted` `abandoned`                                                                    |
+| `packets.status`                                                 | `draft` `ready` `prefilled` `approved` `submitted` `abandoned`                                                         |
+| `packets.submit_mode`                                            | `manual` `auto` (null until submitted)                                                                                 |
 | `packets.ats`                                                    | `greenhouse` `lever` `ashby` `workday` `icims` `eightfold` `google` `amazon` `other`                                   |
 | generic ATS (side panel shows "generic fill: check every field") | `eightfold` `google` `amazon` `other`                                                                                  |
 | `packets.source`                                                 | `linkedin` `feed` `referral` `other` (nullable)                                                                        |
@@ -75,8 +81,8 @@ The tracker serves exactly this; the extension builds against it, and its tests 
 | `events.actor`                                                   | `claude` `user` `extension`                                                                                            |
 | fill report `unmatched[].reason`                                 | `no-value` `no-option-match` `no-dropdown` `select-failed` `element-error` `wrong-type` `file-on-text` `hidden` (v1.2) |
 
-Actor rule: CLI and generic API writes → `claude`; HTML UI writes → `user`; `POST /packets/<id>/prefilled` and
-`/submitted` → `extension`.
+Actor rule: CLI and generic API writes → `claude`; HTML UI writes (including approving and revoking a packet) → `user`;
+`POST /packets/<id>/prefilled`, `/submitted` and `/claim` → `extension`.
 
 ---
 
@@ -99,7 +105,7 @@ No query, no body. Reads `me/profile.yaml` on every request (no cache; approving
 
 Check order: 401 → 400 (`url`) → 409 profile (`profile_not_approved` / `profile_invalid`) → match.
 
-Match: `key = match_key(url)` (§6). Open = status `ready` or `prefilled`.
+Match: `key = match_key(url)` (§6). Open = status `ready`, `prefilled` or `approved`.
 
 - 0 packets with `key` → 404 `no_packet`.
 - ≥1 with `key`, 0 open → 404 `no_open_packet`, message e.g. `"packet #12 for this page is submitted"`.
@@ -118,15 +124,23 @@ Match: `key = match_key(url)` (§6). Open = status `ready` or `prefilled`.
     "apply_url": "https://job-boards.greenhouse.io/example-research/jobs/1234500001",
     "match_key": "greenhouse/1234500001",
     "account_email": null,
-    "prepared_at": "2026-11-29T21:04:05Z", "prefilled_at": null,
+    "prepared_at": "2026-11-29T21:04:05Z", "prefilled_at": null, "approved_at": null,
     "resume": {"filename": "Jordan_Example_Resume.pdf",
                "sha256": "<64 lowercase hex>", "size": 123456,
                "url": "/api/v1/packets/12/resume"}
   },
   "profile": { ...§4 identity fields only: no "approved", "version", "standard", "custom"... },
-  "answers": {"standard": { ...merged §5.1... }, "custom": [ ...merged §5.2... ]}
+  "answers": {"standard": { ...merged §5.1... }, "custom": [ ...merged §5.2... ]},
+  "automation": {"auto_submit": false, "daily_cap": 5, "used_today": 0, "eligible": false}
 }
 ```
+
+**`automation`** (kit-1.4) is read from `me/settings.yaml` on every request. `auto_submit` is the user's switch
+(false when the section is absent or invalid). `daily_cap` is 1–10 (default 5). `used_today` counts today's claims (local
+day; a slot stays used even if the page then fails, and revoking or rebuilding does not return it). `eligible` is true
+only when `auto_submit` is on, the packet is `approved`, its ATS is `greenhouse`, `lever` or `ashby`, and a slot is free
+(or this packet already holds today's slot). `packet.approved_at` is the UTC time the user approved it, else null.
+An `approved` packet is served like any open packet; approval does not change what is filled.
 
 **Merge (server side, once):**
 
@@ -186,7 +200,7 @@ side panel says "Resume does not match the packet; nothing was filled."
 
 ### 3.4 `POST /api/v1/packets/<id>/prefilled`
 
-Allowed while status is `ready` or `prefilled` (repeatable: Workday is multi-page, and re-fills happen).
+Allowed while status is `ready`, `prefilled` or `approved` (repeatable: Workday is multi-page, and re-fills happen).
 
 Request body:
 
@@ -223,14 +237,15 @@ Element shapes (all keys required; `null` allowed where shown):
 
 `url`: required string, http(s), ≤ 2048. Each list ≤ 500 elements; both may be empty.
 
-Effect (one transaction): status → `prefilled`; `prefilled_at` set **only if null** (first fill time kept);
+Effect (one transaction): status → `prefilled`, except that an `approved` packet **stays `approved`** (a fill never
+removes the user's approval); `prefilled_at` set **only if null** (first fill time kept);
 `fill_report_json` becomes `{"runs": [..., {"at": "<ts>", "url": "...", "filled": [...], "unmatched": [...]}]}`
 (append; keep the last 20 runs); event `prefilled`, actor `extension`, summary
 `"prefilled 14 fields, 3 left for you (greenhouse)"`. Posting status unchanged (stays `ready`).
 
 | Status | Body                                                                                   |
 | ------ | -------------------------------------------------------------------------------------- |
-| 200    | `data` = `{"packet_id": 12, "status": "prefilled", "prefilled_at": "<ts>", "runs": 2}` |
+| 200    | `data` = `{"packet_id": 12, "status": "prefilled", "prefilled_at": "<ts>", "runs": 2}`; `status` is `approved` for an approved packet (it stays approved) and `prefilled` otherwise |
 | 400    | `validation`                                                                           |
 | 401    | §1                                                                                     |
 | 404    | `not_found`                                                                            |
@@ -241,7 +256,10 @@ Effect (one transaction): status → `prefilled`; `prefilled_at` set **only if n
 The **only** HTTP path that marks an application submitted. Triggered by the side-panel "I submitted this" button
 after a confirm dialog (never by submit detection).
 
-Request body: `{"url": "<tab url>"}` (`url` optional; `{}` is valid).
+Request body: `{"url"?: string, "mode"?: "manual" | "auto"}` (`{}` is valid; `mode` defaults to `manual`; any other
+key or value → 400 `validation`). `mode: "auto"` needs status `approved` **and** a claim from §3.6, otherwise 409
+`not_claimed`; `manual` works from every open status. The mode is stored in `packets.submit_mode`. The response is
+unchanged.
 
 Effect (one transaction, file copy last so a failed copy rolls back): verify the frozen copy's SHA (409 on mismatch,
 nothing logged) → existing log-send on the frozen copy (`applications` row with `resume_file` = filename and
@@ -254,14 +272,41 @@ nothing logged) → existing log-send on the frozen copy (`applications` row wit
 | 200 (packet already `submitted`) | same shape, the **original** values, `"already_submitted": true`; no new row, copy or event                                                                                                                                            |
 | 401                              | §1                                                                                                                                                                                                                                     |
 | 404                              | `not_found` / `resume_missing`                                                                                                                                                                                                         |
-| 409                              | `resume_sha_mismatch`; `packet_closed` (status `draft` or `abandoned`); `conflict` if the posting already has an `applications` row but the packet is not `submitted` (message: "posting #36 already has application #5; fix by hand") |
+| 409                              | `not_claimed` (`mode: "auto"` without an approved, claimed packet); `resume_sha_mismatch`; `packet_closed` (status `draft` or `abandoned`); `conflict` if the posting already has an `applications` row but the packet is not `submitted` (message: "posting #36 already has application #5; fix by hand") |
 
 `sent_copy` is relative to `me/`.
 
 Idempotency: second and later calls return 200 `already_submitted: true`. The extension treats both 200s as
 success and shows "Logged as submitted".
 
-### 3.6 Unchanged
+### 3.6 `POST /api/v1/packets/<id>/claim`
+
+Takes one of today's auto-submit slots for an approved packet. The extension calls it once, just before it presses the
+page's Submit button (§9); it never writes anything else.
+
+Request body: `{}` or `{"url": "<tab url>"}`. `url` must be a string; it is validated and **not stored**. Any other key →
+400 `validation`.
+
+Check order: 401 → 404 `not_found` → 409 `auto_submit_off` (settings say off, or `automation` is invalid) → 409
+`not_approved` → 409 `auto_submit_ats` → resume check (409 `resume_sha_mismatch` / 404 `resume_missing`) → (a packet that
+already holds today's claim returns 200 `already_claimed: true`, free) → 409 `daily_cap` → claim.
+
+Effect (one transaction, so two tabs cannot both take the last slot): packets `auto_claimed_at` := now; one row appended to
+the append-only claims log that the cap counts; event `packet`, actor `extension`, summary
+`"auto-submit claimed: 2 of 5 today (greenhouse)"`. A slot is used when the claim succeeds, even if the page then fails;
+revoking or rebuilding the packet does not return it. The cap counts per local day.
+
+| Status | Body                                                                                                                                  |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| 200    | `data` = `{"packet_id": 12, "claimed_at": "<ts>", "used_today": 1, "daily_cap": 5, "already_claimed": false}` (§11.7)                 |
+| 400    | `validation`                                                                                                                          |
+| 401    | §1                                                                                                                                    |
+| 404    | `not_found` / `resume_missing`                                                                                                        |
+| 409    | `auto_submit_off` / `not_approved` / `auto_submit_ats` / `daily_cap` (§11.8) / `resume_sha_mismatch`                                  |
+
+No endpoint, CLI command or token approves a packet: only the user, on the tracker's Approvals page (actor `user`).
+
+### 3.7 Unchanged
 
 Generic `GET /api/v1/packets`, `GET /api/v1/packets/<id>`, `GET /api/v1/events` (list/get) work through
 `repo.TABLES`. **Generic writes to `packets` are refused** (400 `validation`, "packets are written by engine/ct.py packet and
@@ -409,15 +454,25 @@ the posting. If the tab does not match, update the packet with the apply page's 
 (create, --status draft) → draft
 (create/update)          → ready          posting.status := 'ready'
 ready | prefilled  --POST /prefilled-->   prefilled   (posting unchanged)
-ready | prefilled  --POST /submitted or ct.py packet <posting_id> submitted--> submitted
-                                           posting.status := 'applied', applications row (log-send)
-draft | ready | prefilled --ct.py packet <posting_id> abandon--> abandoned   (posting unchanged)
-draft | ready | prefilled | abandoned --update (re-run ct.py packet ... <pdf>)--> ready (new frozen resume)
+ready | prefilled  --Approvals page (user)--> approved   (approved_at; needs automation.auto_submit on)
+approved --revoke (Approvals page, user)--> prefilled (or ready, when it was never filled)   (approved_at cleared)
+approved --POST /prefilled--> approved   (the fill is recorded; the approval stays)
+approved --POST /claim--> approved   (auto_claimed_at set; one slot used)
+ready | prefilled | approved --POST /submitted or ct.py packet <posting_id> submitted--> submitted
+                                           posting.status := 'applied', applications row (log-send), submit_mode
+draft | ready | prefilled | approved --ct.py packet <posting_id> abandon--> abandoned   (posting unchanged)
+draft | ready | prefilled | approved | abandoned --update (re-run ct.py packet ... <pdf>)--> ready (new frozen resume;
+                                           approved_at and auto_claimed_at are cleared, so the approval is gone)
 submitted is terminal: any create/update/abandon → 409 / CLI error.
 ```
 
+**No CLI command, API endpoint or token approves a packet.** Only the HTML Approvals page does (CSRF, actor `user`).
+Rebuilding an approved packet clears its approval and its claim, so a tab filled from the old version cannot auto-submit
+(`/claim` → 409 `not_approved`). The daily cap is counted from an append-only claims log, so revoking or rebuilding never
+returns a used slot. Approving is refused while auto-submit is off.
+
 Packet create/update refused (409 `conflict` / CLI error) when the posting already has an `applications` row, or
-posting status is `applied` or `closed`. Every transition writes one event (`packet` for create/update/abandon,
+posting status is `applied` or `closed`. Every transition writes one event (`packet` for create/update/abandon/approve/revoke/claim,
 `prefilled`, `submitted`).
 
 Existing write paths that also append an event (actor per §2): score (`score`, or `skip` when decision is skip),
@@ -458,11 +513,77 @@ salaryRange noticePeriod startDate visaType securityClearance resume`.
 "data:application/pdf;base64,<b64>"})` (same format as Mira's `StoredFile.data`).
 - Network: the extension's only network destination is `http://127.0.0.1:5057`.
 
+### Auto-submit (kit-1.4)
+
+Spec §6.6 rule 2 stands: Claude never types passwords, creates accounts, solves CAPTCHAs, or presses Submit. The extension
+submits only packets the user approved, within their daily cap.
+
+**Eligibility** (`data.automation` and `data.packet` of §3.2): `automation.auto_submit` is on, `packet.status` is
+`approved`, `packet.ats` is `greenhouse`, `lever` or `ashby`, a slot is free (`automation.eligible`), and the last fill
+report was saved. Every other ATS stays fill-only.
+
+**Start.** Only from the open side panel, after a 10 s countdown with a Cancel button. A fill from the shortcut or the
+context menu never submits, and the panel shows the filled form for the whole countdown.
+
+**Sequence:** page check, then claim (§3.6), then press Submit, then a confirmation page within 30 s, then `/submitted`
+(§3.5) with `mode: "auto"`. If no confirmation page follows within 30 s, Mira logs nothing and the panel asks the user to
+confirm ("I submitted this"). A click is not proof that the employer received the form.
+
+**Stop list.** Any of these stops the run with a plain message that ends "Check the form and submit it yourself." The
+stops before the claim use no slot; a stop after the claim keeps the slot used.
+
+| Stop              | When                                                                                                                       |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `off`             | `automation.auto_submit` is false; or `/claim` answers `auto_submit_off`                                                    |
+| `not-approved`    | `packet.status` is not `approved`; or `/claim` answers `not_approved`                                                       |
+| `ats`             | the packet's ATS is not `greenhouse`, `lever` or `ashby`                                                                    |
+| `cap`             | `automation.eligible` is false (only the cap is left); or `/claim` answers `daily_cap`                                      |
+| `report`          | the last fill report was not saved, or the tracker's reply to it was lost                                                   |
+| `page-changed`    | the tab URL differs from the page that was filled, or the frame's `documentId` changed, or the page check could not reach the frame |
+| `stale`           | more than 120 s since the fill                                                                                              |
+| `captcha`         | a visible CAPTCHA is on the page                                                                                            |
+| `required-empty`  | a required field is empty                                                                                                   |
+| `not-from-packet` | a required field has no filled item of the same label in the last report, or its `source` is `ml` (a guessed match)         |
+| `attestation`     | the page has a legal attestation the profile does not answer                                                                |
+| `resume`          | the last report has no filled item with category `resume`                                                                   |
+| `submit-control`  | the page does not have exactly one Submit control                                                                           |
+| `cancelled`       | the user pressed Cancel                                                                                                     |
+| `tracker`         | the claim failed for any other reason                                                                                       |
+
+**Decide order** (first hit wins): `off`, `not-approved`, `ats`, `cap`, `report`, `page-changed`, `stale`, `captcha`,
+`required-empty`, `not-from-packet`, `attestation`, `resume`, `submit-control`. No claim is made until every one has
+passed; then the claim is made, and only after it succeeds is Submit pressed.
+
+**Page-check rules:**
+
+- **Form root:** the `<form>` holding the most visible fields; no form → `document.body`.
+- **Submit controls:** visible elements inside the root that are `button[type=submit]`, `input[type=submit]`, a `button`
+  without `type` inside a `<form>`, or a `button` / `[role=button]` whose normalised text is one of `submit`,
+  `submit application`, `submit your application`, `apply`, `apply now`, `send application`. Deduplicated. Exactly one is
+  required to press.
+- **CAPTCHA:** a visible (non-zero box) `iframe` whose `src` matches `/recaptcha|hcaptcha|challenges\.cloudflare\.com|turnstile|arkoselabs|funcaptcha/i`
+  and does not contain `size=invisible`, or a visible `.h-captcha`, `.cf-turnstile`, or
+  `.g-recaptcha:not([data-size="invisible"])`. Anything inside `.grecaptcha-badge` does not count: an invisible reCAPTCHA
+  badge is not a stop. If the site then shows a challenge, no confirmation follows and the user takes over.
+- **Required:** visible fields with `required`, `aria-required="true"`, or a label / legend whose trimmed text ends with
+  `*`. Empty means: a text, textarea or select with no value, a file input with no file, a radio group with none checked,
+  an unchecked checkbox. The label is the field's label text, normalised, with `*` stripped.
+- **Attestations:** a field label / legend matching
+  `/\b(i certify|i attest|i hereby|i acknowledge|i affirm|i agree|i understand that|under penalty|true,? (and|&) (complete|correct|accurate)|electronic signature|e-?signature|signature)\b/i`.
+  A checkbox or radio attestation is always listed; a text attestation is listed only when empty.
+
+**The daily cap.** A slot is used when the claim succeeds, even if the page then fails; revoking or rebuilding does not
+return it. The cap counts per local day.
+
 ---
 
 ## 10. Database (additive; for reference, the tracker owns it)
 
 Two tables `packets`, `events` (DDL in the tracker's schema), both in `repo.TABLES`. No other table's columns change.
+
+kit-1.4 adds to `packets`: status `approved`, `approved_at`, `auto_claimed_at`, `submit_mode`; and an append-only
+`auto_claims` table (`packet_id`, `claimed_at`) that the daily cap counts. Existing databases are rebuilt once, keeping
+every row.
 
 ---
 
@@ -537,6 +658,7 @@ Two tables `packets`, `events` (DDL in the tracker's schema), both in `repo.TABL
     "account_email": null,
     "prepared_at": "2026-11-29T21:04:05Z",
     "prefilled_at": null,
+    "approved_at": null,
     "resume": {
       "filename": "resume.pdf",
       "sha256": "3e1c5e8b0d8a2b0c1b9b6c2a1f1d7f0f6b8e2c5d4a3b2c1d0e9f8a7b6c5d4e3f",
@@ -580,7 +702,10 @@ Two tables `packets`, `events` (DDL in the tracker's schema), both in `repo.TABL
       "workAuthorization": true,
       "sponsorshipNeeded": true,
       "willingToRelocate": true,
-      "workArrangement": ["Hybrid", "On-site"],
+      "workArrangement": [
+        "Hybrid",
+        "On-site"
+      ],
       "visaType": "H-1B",
       "salaryMin": "120000"
     },
@@ -590,6 +715,12 @@ Two tables `packets`, `events` (DDL in the tracker's schema), both in `repo.TABL
         "answer": "Yes"
       }
     ]
+  },
+  "automation": {
+    "auto_submit": false,
+    "daily_cap": 5,
+    "used_today": 0,
+    "eligible": false
   }
 }
 ```
@@ -605,7 +736,122 @@ overwrites `sha256` in its copy of the fixture before use (the hex above is a pl
 
 `2026-11-29T22:10:00Z`, `<hex>` = 64 × `a`, filename `resume.pdf`, `already_submitted` false / true.
 
-The fixture files in `src/lib/tracker/__tests__/fixtures/` are the source of truth; §11.1 and §11.2 repeat them.
+### 11.6 `match-approved-200.json` (`GET /packets/match` 200 `data`, kit-1.4)
+
+§11.2 with `status` `approved`, `approved_at` and a live `automation` block:
+
+```json
+{
+  "packet": {
+    "id": 12,
+    "posting_id": 36,
+    "status": "approved",
+    "ats": "greenhouse",
+    "generic": false,
+    "employer": "Example Research Institute",
+    "title": "Senior Data Analyst",
+    "apply_url": "https://job-boards.greenhouse.io/example-research/jobs/1234500001",
+    "match_key": "greenhouse/1234500001",
+    "account_email": null,
+    "prepared_at": "2026-11-29T21:04:05Z",
+    "prefilled_at": null,
+    "approved_at": "2026-11-29T21:30:00Z",
+    "resume": {
+      "filename": "resume.pdf",
+      "sha256": "3e1c5e8b0d8a2b0c1b9b6c2a1f1d7f0f6b8e2c5d4a3b2c1d0e9f8a7b6c5d4e3f",
+      "size": 13,
+      "url": "/api/v1/packets/12/resume"
+    }
+  },
+  "profile": {
+    "firstName": "Jordan",
+    "lastName": "Example",
+    "preferredName": "",
+    "email": "jordan@example.com",
+    "phone": "+1 555 555 0100",
+    "city": "Springfield",
+    "state": "Illinois",
+    "zipCode": "",
+    "country": "United States",
+    "linkedin": "https://linkedin.example.org/in/jordan-example",
+    "portfolio": "https://jordan.example.com",
+    "workExperience": [
+      {
+        "company": "Acme Analytics",
+        "title": "Data Analyst",
+        "location": "Springfield, IL",
+        "startMonth": 10,
+        "startYear": 2024,
+        "current": true
+      }
+    ],
+    "education": [
+      {
+        "school": "Example State University",
+        "degree": "Master of Science",
+        "fieldOfStudy": "Data Science",
+        "gradYear": 2024
+      }
+    ]
+  },
+  "answers": {
+    "standard": {
+      "workAuthorization": true,
+      "sponsorshipNeeded": true,
+      "willingToRelocate": true,
+      "workArrangement": [
+        "Hybrid",
+        "On-site"
+      ],
+      "visaType": "H-1B",
+      "salaryMin": "120000"
+    },
+    "custom": [
+      {
+        "match": "are you open to working in-person",
+        "answer": "Yes"
+      }
+    ]
+  },
+  "automation": {
+    "auto_submit": true,
+    "daily_cap": 5,
+    "used_today": 1,
+    "eligible": true
+  }
+}
+```
+
+### 11.7 `claim-200.json` (`POST /packets/<id>/claim` 200 body)
+
+```json
+{
+  "ok": true,
+  "data": {
+    "packet_id": 12,
+    "claimed_at": "2026-11-29T22:05:00Z",
+    "used_today": 2,
+    "daily_cap": 5,
+    "already_claimed": false
+  },
+  "error": null
+}
+```
+
+### 11.8 `claim-cap-409.json` (`POST /packets/<id>/claim` 409 body)
+
+```json
+{
+  "ok": false,
+  "data": null,
+  "error": {
+    "code": "daily_cap",
+    "message": "daily cap reached: 5 of 5 used today"
+  }
+}
+```
+
+The fixture files in `src/lib/tracker/__tests__/fixtures/` are the source of truth; §11.1, §11.2 and §11.6–§11.8 repeat them.
 
 ---
 
@@ -618,3 +864,4 @@ The fixture files in `src/lib/tracker/__tests__/fixtures/` are the source of tru
 | 2026-11-29 | **v1.2**. Fill report `unmatched[].reason` gains `hidden`: the extension skips invisible fields (hidden inputs, display:none, zero-size, aria-hidden, hidden native selects/file inputs) in tracker fills and reports them. Tracker adds `hidden` to `UNMATCHED_REASONS`. Reason: a person cannot check a value they cannot see.                                                                                                                                                                                                                                                                                                                                                                                                                                               | fork maintainer |
 | 2026-12-03 | **kit-1.2**. Copied into career-kit: paths under `me/` and `engine/`, actor `user`, persona fixtures (§11) and synthetic §6 examples. No behaviour change.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | kit maintainer  |
 | 2026-12-03 | **kit-1.3**. §1: the tracker logs the first authenticated call per scoped token as an `events` note (actor `extension`); the token is shown only in a terminal. §5.1: `earliestStartYear` is this year to this year + 4 (was fixed 2026–2030). |
+| 2026-12-03 | **kit-1.4**. Auto-submit (Plan 5). §1: the scoped token also opens `POST /packets/<id>/claim` (six endpoints); new 409 codes `auto_submit_off`, `not_approved`, `auto_submit_ats`, `daily_cap`, `not_claimed`. §2: `packets.status` gains `approved`; `packets.submit_mode`. §3.2: open includes `approved`; 200 `data.automation`; `packet.approved_at`. §3.4: an approved packet stays approved. §3.5: body `mode` (`manual` default, `auto`). New §3.6 `/claim`. §7: approval, revoke, claim and rebuild rules; no CLI command, API endpoint or token approves. §9: auto-submit rules, stop list, page-check rules. §11: fixtures 11.6–11.8. Reason: let the user turn on auto-submit for packets they approved, within a daily cap, without letting Claude approve or press Submit unchecked. | kit maintainer |

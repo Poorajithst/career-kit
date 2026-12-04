@@ -42,7 +42,7 @@ PROFILE = json.loads("""
 }
 """)
 
-# Contract section 11.2, verbatim.
+# Contract section 11.2, verbatim (the Example Co / Analyst, Data persona row).
 MATCH_200 = json.loads("""
 {
   "packet": {
@@ -50,7 +50,7 @@ MATCH_200 = json.loads("""
     "employer": "Example Co", "title": "Analyst, Data",
     "apply_url": "https://job-boards.greenhouse.io/example-research/jobs/1234500001",
     "match_key": "greenhouse/1234500001", "account_email": null,
-    "prepared_at": "2026-11-29T21:04:05Z", "prefilled_at": null,
+    "prepared_at": "2026-11-29T21:04:05Z", "prefilled_at": null, "approved_at": null,
     "resume": {"filename": "resume.pdf",
                "sha256": "3e1c5e8b0d8a2b0c1b9b6c2a1f1d7f0f6b8e2c5d4a3b2c1d0e9f8a7b6c5d4e3f",
                "size": 13, "url": "/api/v1/packets/12/resume"}
@@ -328,7 +328,8 @@ class MergeTest(unittest.TestCase):
         pkt = packet_row(answers={"standard": {"salaryMin": "98000"},
                                   "custom": [{"match": "are you open to working in-person", "answer": "Yes"}]})
         pkt["resume"] = {"filename": "resume.pdf", "sha256": MATCH_200["packet"]["resume"]["sha256"], "size": 13}
-        self.assertEqual(autofill.merge_for_match(profile, pkt), MATCH_200)
+        want = {k: v for k, v in MATCH_200.items() if k != "automation"}      # the handler adds `automation`
+        self.assertEqual(autofill.merge_for_match(profile, pkt), want)
 
 
 class ReportTest(unittest.TestCase):
