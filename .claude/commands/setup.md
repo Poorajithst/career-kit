@@ -1,6 +1,6 @@
 ---
-description: "Set up the career kit for a new user, or re-run one setup section: /setup, or /setup about, contact, links, visa, targets, pack, data, forms, mira or tracker."
-argument-hint: "[about | contact | links | visa | targets | pack | data | forms | mira | tracker]"
+description: "Set up the career kit for a new user, or re-run one setup section: /setup, or /setup about, contact, links, visa, targets, pack, data, forms, mira, automation or tracker."
+argument-hint: "[about | contact | links | visa | targets | pack | data | forms | mira | automation | tracker]"
 ---
 
 # Setup interview
@@ -21,7 +21,7 @@ Arguments: `$ARGUMENTS`
 2. Run `python3 engine/setup_write.py --status`. It prints one row per section: `done`, `missing` or `optional`.
    It exits 0 when nothing required is missing, else 2.
 3. Pick where to start:
-   - `$ARGUMENTS` names a section (`about`, `contact`, `links`, `visa`, `targets`, `pack`, `data`, `forms`, `mira`): run only
+   - `$ARGUMENTS` names a section (`about`, `contact`, `links`, `visa`, `targets`, `pack`, `data`, `forms`, `mira`, `automation`): run only
      that section, then stop and show `--status` again. Re-running a section is safe: the old file is backed up,
      no claim is duplicated, and a claim the user already verified is never changed.
    - `$ARGUMENTS` is `tracker`: run `python3 engine/ct.py init`, then stop.
@@ -41,7 +41,7 @@ Arguments: `$ARGUMENTS`
    user they apply to everyone and cannot be turned off. If they ask to turn one off, say no and explain why that
    rule exists.
 
-Interview order: **about**, **contact**, **links**, **visa**, **targets**, **pack**, **data**, **forms**, **mira**, then the
+Interview order: **about**, **contact**, **links**, **visa**, **targets**, **pack**, **data**, **forms**, **mira**, **automation**, then the
 first build.
 
 ## Fixed rules (shown once, cannot be turned off)
@@ -163,6 +163,10 @@ mira:
   switches:                                # only with settings or code; only keys Mira has
     skipEeo: true
     overlayDismissMs: 15000                # 4000, 8000, 15000 or null
+automation:
+  auto_submit: false                       # true only if the user asked for it
+  daily_cap: 5                             # 1 to 10; leave out to get 5
+  password_manager: browser                # a label only: see the automation section
 ```
 
 ## 4. The sections
@@ -336,6 +340,31 @@ for settings only, `switches`:
 **Not now.** If the user does not want Mira yet, write `install: false` as above and say they can come back with
 `/setup mira`.
 
+### automation
+
+Step 9: whether Mira may press Submit for packets the user approved, how many a day, and which password manager
+fills logins. One question at a time. Auto-submit is **off** unless the user turns it on.
+
+Before the first question, say in plain words:
+
+- Claude never presses Submit and never approves a packet. The user approves each packet on the tracker's
+  Approvals page.
+- Mira submits only Greenhouse, Lever and Ashby forms.
+- Mira stops for a CAPTCHA, an empty required field, a legal attestation, or anything it did not fill from the
+  packet or the profile.
+- A 10-second countdown in the side panel can be cancelled.
+
+1. "Do you want Mira to press Submit for packets you approve? It is off unless you turn it on." Record
+   `auto_submit` as true or false.
+2. Only if yes: "How many applications at most per day?" Default 5; the answer is a whole number from 1 to 10.
+   Record `daily_cap`. If no, leave `daily_cap` out.
+3. "Which password manager fills your logins?" Offer: `browser` (the browser's own), `1password`, `bitwarden`,
+   `dashlane`, `keeper`, `lastpass`, `proton-pass`, `other`, `none`. Record `password_manager`. Say: Claude never
+   types a password and setup never asks for one; the label only tells you which manager to expect on a login page.
+
+**Record the choice.** Write the `automation` section through `python3 engine/setup_write.py --section automation`
+(dry-run, confirm, write, as in section 2), so `--status` shows it done. Changing it later is `/setup automation`.
+
 ## 5. First build
 
 1. `python3 engine/ct.py init` (creates or updates the tracker and loads the role tracks).
@@ -347,9 +376,3 @@ for settings only, `switches`:
 5. `python3 engine/sweep.py --dry-run` to preview postings from their feeds.
 6. `python3 engine/web.py`, and give them the address http://127.0.0.1:5057.
 7. Run `python3 engine/setup_write.py --status` one last time and show it.
-
-## Not in this version yet
-
-The automation choices (submitting approved packets, a daily cap, filling logins) are not part of setup yet. If the
-user asks, say so plainly: those steps will come in a later version of the kit, and until then they submit every
-form themselves.

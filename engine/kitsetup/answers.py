@@ -10,7 +10,7 @@ from pathlib import Path
 
 import yaml
 
-SECTION_ORDER = ("about", "contact", "links", "visa", "targets", "pack", "forms", "mira")
+SECTION_ORDER = ("about", "contact", "links", "visa", "targets", "pack", "forms", "mira", "automation")
 VERSION = 1
 
 

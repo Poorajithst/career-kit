@@ -4,9 +4,9 @@ Usage: python3 engine/setup_write.py [ANSWERS] [--section NAME ...] [--dry-run]
        python3 engine/setup_write.py --status
 
 ANSWERS defaults to me/setup/answers.yaml. Without --section, every section present in the file is written, in
-the order about, contact, links, visa, targets, pack, forms, mira. Every requested section is checked first; if any
-problem is found, all of them are printed and nothing is written. --status prints what is done and what is
-missing, creates nothing, and exits 0 when nothing required is missing, else 2.
+the order about, contact, links, visa, targets, pack, forms, mira, automation. Every requested section is
+checked first; if any problem is found, all of them are printed and nothing is written. --status prints what is
+done and what is missing, creates nothing, and exits 0 when nothing required is missing, else 2.
 
 Exit codes: 0 written (or, with --dry-run, the plan printed); 1 problems (nothing written); 3 a question for the
 user first (nothing written).
@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 import paths
-from kitsetup import about, answers, commit, mirastep, packstep, profile, settings, status
+from kitsetup import about, answers, automationstep, commit, mirastep, packstep, profile, settings, status
 from kitsetup.state import Staged
 
 # One stage function per section: stage(section_data, staged, problems). Sections without one cannot be written yet.
@@ -32,6 +32,7 @@ STAGERS = {
     "pack": packstep.stage,
     "forms": profile.stage_forms,
     "mira": mirastep.stage,
+    "automation": automationstep.stage,
 }
 
 

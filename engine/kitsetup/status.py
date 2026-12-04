@@ -5,11 +5,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+import automation
 import mira
 import pack
 import paths
 
-REQUIRED = ("about", "contact", "visa", "targets", "pack", "forms", "mira", "tracker")
+REQUIRED = ("about", "contact", "visa", "targets", "pack", "forms", "mira", "automation", "tracker")
 LINK_KEYS = ("linkedin", "portfolio", "github", "scholar", "orcid", "licenseLookup")
 
 
@@ -68,6 +69,18 @@ def _mira_row(home: Path) -> Row:
     return Row("mira", "missing", "run /setup mira")
 
 
+def _automation_row(home: Path) -> Row:
+    path = home / "settings.yaml"
+    if automation.read_section(path) is None:
+        return Row("automation", "missing", "run /setup automation")
+    a = automation.load(path)
+    if a.problem:
+        return Row("automation", "missing", f"{a.problem}: run /setup automation")
+    if a.auto_submit:
+        return Row("automation", "done", f"auto-submit on, cap {a.daily_cap} a day; logins: {a.password_manager}")
+    return Row("automation", "done", f"auto-submit off; logins: {a.password_manager}")
+
+
 def status(home: Path) -> list[Row]:
     home = Path(home)
     profile, settings = _yaml(home / "profile.yaml"), _yaml(home / "settings.yaml")
@@ -81,6 +94,7 @@ def status(home: Path) -> list[Row]:
         _pack_row(home),
         _row("forms", bool(profile.get("standard")) and profile.get("approved") is True, "profile approved"),
         _mira_row(home),
+        _automation_row(home),
         _data_row(home),
         _row("tracker", (home / "tracker.db").is_file(), "tracker.db"),
     ]

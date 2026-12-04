@@ -90,3 +90,7 @@ mira:
   browser: chrome
   customize: settings
   switches: {skipEeo: true}
+automation:
+  auto_submit: false
+  daily_cap: 5
+  password_manager: 1password

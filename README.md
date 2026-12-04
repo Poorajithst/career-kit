@@ -47,7 +47,8 @@ Claude never writes these files directly. It records your answers in `me/setup/a
 is copied to `me/setup/backups/` first. Setup never asks for a password. To see what is done, run
 `python3 engine/setup_write.py --status`; to redo one section, run `/setup <section>` (for example `/setup pack`).
 
-Not in this version yet: the automation choices (submitting approved packets, a daily cap, filling logins).
+Auto-submit (off by default): `/setup automation` sets whether Mira may submit packets you approved, a daily cap
+and your password manager. You approve each packet yourself on the tracker's Approvals page; Claude never does.
 
 ## Autofill (Mira)
 
