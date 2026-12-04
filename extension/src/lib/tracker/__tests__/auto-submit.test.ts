@@ -64,6 +64,12 @@ describe('auto-submit constants', () => {
     expect(MAX_FILL_AGE_MS).toBe(120_000);
   });
 
+  it('the already-claimed message (R12)', () => {
+    expect(STOP_MESSAGES['already-claimed']).toBe(
+      'Mira already pressed Submit for this packet. Check the form and submit it yourself.',
+    );
+  });
+
   it('every stop message ends with the hand-over sentence', () => {
     for (const message of Object.values(STOP_MESSAGES)) {
       expect(message).toMatch(/Check the form and submit it yourself\.$/);
@@ -83,6 +89,7 @@ describe('auto-submit constants', () => {
         'attestation',
         'resume',
         'submit-control',
+        'already-claimed',
         'cancelled',
         'tracker',
       ].sort(),

@@ -212,6 +212,18 @@ class ClaimTest(ApprovalBase):
         self.assertEqual(self.code(lambda: self.repo.claim_auto_submit(b["id"], automation=ON)).code, "daily_cap")
         self.assertEqual(self.repo.auto_used_today(), 2)
 
+    def test_revoke_and_reapprove_allows_one_more_claim(self):
+        """R12: the user allows another attempt by revoking and approving again; it uses a new slot."""
+        a = self.approved()
+        self.repo.claim_auto_submit(a["id"], automation=ON)
+        self.assertTrue(self.repo.claim_auto_submit(a["id"], automation=ON)["already_claimed"])
+        self.repo.revoke_packet(a["id"])
+        self.assertIsNone(self.repo.packet_view(a["id"])["auto_claimed_at"])
+        self.repo.approve_packet(a["id"], automation=ON)
+        again = self.repo.claim_auto_submit(a["id"], automation=ON)
+        self.assertEqual((again["already_claimed"], again["used_today"]), (False, 2))
+        self.assertEqual(self.repo.auto_used_today(), 2)
+
     def test_local_day_bounds(self):
         start, end = repo_packets.local_day_bounds(dt.datetime(2026, 12, 3, 12, 0).astimezone())
         self.assertEqual(_parse(start).astimezone().replace(tzinfo=None), dt.datetime(2026, 12, 3))
@@ -225,9 +237,13 @@ class ClaimTest(ApprovalBase):
         self.assertEqual(self.repo.auto_used_today(before), 1)
         self.assertEqual(self.repo.auto_used_today(midnight), 0)
         self.assertEqual(self.repo.claim_auto_submit(b["id"], automation=ON, now=midnight)["used_today"], 1)
-        again = self.repo.claim_auto_submit(a["id"], automation=ON, now=midnight)   # yesterday's claim is spent
-        self.assertEqual((again["already_claimed"], again["used_today"]), (False, 2))
-        self.assertEqual(again["claimed_at"], midnight.strftime(STAMP))
+        events = len(self.events("packet"))
+        # R12: pressed yesterday is pressed: an earlier-day claim is never re-claimed as new.
+        again = self.repo.claim_auto_submit(a["id"], automation=ON, now=midnight)
+        self.assertEqual((again["already_claimed"], again["used_today"]), (True, 1))
+        self.assertEqual(again["claimed_at"], claim["claimed_at"])
+        self.assertEqual(self.repo.auto_used_today(midnight), 1)
+        self.assertEqual(len(self.events("packet")), events)
 
     def test_claim_race_two_threads(self):
         cap1 = Automation(True, 1, "browser")
@@ -313,7 +329,10 @@ class DigestTest(ApprovalBase):
         self.assertFalse(self.repo.automation_for(ready, cap1)["eligible"])
         self.assertFalse(self.repo.automation_for(self.repo.packet_view(a["id"]), OFF)["eligible"])
         self.repo.claim_auto_submit(a["id"], automation=cap1)
-        self.assertTrue(self.repo.automation_for(self.repo.packet_view(a["id"]), cap1)["eligible"])   # own slot
+        # R12: a claimed packet is never eligible again under this approval, even with slots free.
+        self.assertFalse(self.repo.automation_for(self.repo.packet_view(a["id"]), cap1)["eligible"])
+        self.assertFalse(self.repo.automation_for(self.repo.packet_view(a["id"]), Automation(True, 5, "browser"))
+                         ["eligible"])
         self.assertEqual(self.repo.automation_for(self.repo.packet_view(b["id"]), cap1),
                          {"auto_submit": True, "daily_cap": 1, "used_today": 1, "eligible": False})
 

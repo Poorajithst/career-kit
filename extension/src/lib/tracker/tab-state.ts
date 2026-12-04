@@ -9,6 +9,8 @@ import type { Automation, FillSource, PacketSummary, UnmatchedItem } from './typ
 
 export const TRACKER_TABS_KEY = 'mira_tracker_tabs';
 
+export type AutoState = 'running' | 'stopped' | 'clicked' | 'logged';
+
 export interface TabRecord {
   packet: PacketSummary;
   /** The URL the fill ran on; the record only applies within the same posting. */
@@ -29,9 +31,12 @@ export interface TabRecord {
   filled?: Array<{ label: string; category: string | null; source: FillSource | null }>;
   /** The fill was started from the side panel (fill button or packet pick), D3. */
   fromPanel?: boolean;
-  /** The auto-submit run for this fill, once it started or stopped. */
+  /**
+   * The auto-submit run for this fill, persisted from its start (R13): `running` while it
+   * checks and claims, `clicked` before Submit is pressed, then `stopped` or `logged`.
+   */
   auto?: {
-    state: 'stopped' | 'clicked' | 'logged';
+    state: AutoState;
     stop?: StopReason;
     message: string;
     clickedAt?: number;

@@ -53,7 +53,9 @@ and your password manager. You approve each packet yourself on the tracker's App
 ## Autofill (Mira)
 
 Mira is a browser extension that fills application forms from your `me/profile.yaml` and reports each fill to the
-tracker. It never presses Submit. It is a fork of [Mira](https://github.com/hyunwoo312/mira) by Hyunwoo Kim (MIT).
+tracker. It presses Submit only for packets you approved on the tracker's Approvals page, after a 10-second countdown
+you can cancel, within your daily cap; auto-submit is off by default. It is a fork of
+[Mira](https://github.com/hyunwoo312/mira) by Hyunwoo Kim (MIT).
 
 - Install: run `/setup mira`. You load the prebuilt extension unpacked from the kit's `extension/dist` folder in
   `chrome://extensions` (Edge: `edge://extensions`), so no Node is needed. Claude walks you through each click.

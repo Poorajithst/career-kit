@@ -35,9 +35,14 @@ Mira can press Submit for you, but only on packets you approved, and only while 
   the keyboard shortcut or the right-click menu never submits.
 - **Daily cap.** Each auto-submit uses one slot of today's cap when Mira starts it. The slot
   stays used even if the page then fails, and revoking or rebuilding does not give it back.
+- **Once per approval.** Mira presses Submit for a packet at most once. Filling it again, today
+  or on a later day, does not start another countdown. To let Mira try again, revoke the packet
+  on the Approvals page and approve it again (that uses a new slot).
 - **Logging.** If the employer's confirmation page opens within 30 s of the press, Mira logs the
   application in the tracker by itself. If not, it logs nothing and you press "I submitted this"
   once you have checked that the form went through. A click is not proof that it was received.
+  When the panel says "Mira may have pressed Submit", check the employer's page before you send
+  the form yourself, so it does not go twice.
 - **Mira never** types a password, creates an account or solves a CAPTCHA.
 
 Mira stops, and tells you to check the form and submit it yourself, when any of these is true:
@@ -57,6 +62,7 @@ Mira stops, and tells you to check the form and submit it yourself, when any of 
 | Attestation          | the page asks you to certify, sign or agree to something your profile does not answer                        |
 | Resume               | the fill did not attach the packet's resume                                                                  |
 | Submit button        | the page does not have exactly one Submit button                                                             |
+| Already pressed      | Mira already pressed Submit for this packet under this approval                                              |
 | Cancelled            | you pressed Cancel                                                                                           |
 | Tracker              | the tracker refused the submit for another reason                                                            |
 

@@ -738,7 +738,20 @@ describe('tracker service: auto submit', () => {
     return m;
   }
 
-  function auto(opts: { check?: unknown; press?: unknown; documentId?: string } = {}) {
+  const MAY_HAVE_PRESSED = 'Mira may have pressed Submit. Waiting for the confirmation page…';
+
+  function auto(
+    opts: {
+      check?: unknown;
+      press?: unknown;
+      documentId?: string;
+      /** Runs while the page check is in flight (the run is in progress). */
+      duringCheck?: () => Promise<void>;
+      /** Runs after SUBMIT_PRESS reached the page, before its reply is handled. */
+      duringPress?: () => Promise<void>;
+      pressThrows?: boolean;
+    } = {},
+  ) {
     let clock = 1_000_000;
     const t = setup({ execute: vi.fn(async () => EXEC_AUTO), now: () => clock });
     t.client.matchPacket.mockResolvedValue(ok(approvedMatch()));
@@ -749,8 +762,16 @@ describe('tracker service: auto submit', () => {
     });
     const sendMessage = vi.fn(async (_tabId: number, msg: { type: string }, _opts: unknown) => {
       order.push(msg.type);
-      if (msg.type === 'SUBMIT_CHECK') return opts.check ?? CLEAN;
-      if (msg.type === 'SUBMIT_PRESS') return opts.press ?? { pressed: true };
+      if (msg.type === 'SUBMIT_CHECK') {
+        await opts.duringCheck?.();
+        return opts.check ?? CLEAN;
+      }
+      if (msg.type === 'SUBMIT_PRESS') {
+        await opts.duringPress?.();
+        if (opts.pressThrows)
+          throw new Error('The message port closed before a response was received.');
+        return opts.press ?? { pressed: true };
+      }
       return undefined;
     });
     const getFrame = vi.fn(async () => ({ documentId: opts.documentId ?? DOC }));
@@ -809,11 +830,90 @@ describe('tracker service: auto submit', () => {
       expect(options).toEqual({ frameId: 0, documentId: DOC });
     }
     expect(pressed(a)).toHaveLength(1);
-    expect(a.lastView().auto).toMatchObject({
-      state: 'clicked',
-      message: 'Mira pressed Submit. Waiting for the confirmation page…',
-    });
+    expect(a.lastView().auto).toMatchObject({ state: 'clicked', message: MAY_HAVE_PRESSED });
     expect(a.client.postSubmitted).not.toHaveBeenCalled();
+  });
+
+  it('R12: claim already_claimed → stop already-claimed, no press', async () => {
+    const a = auto();
+    a.client.claim.mockResolvedValueOnce(ok({ ...claim200.data, already_claimed: true }));
+    await a.panelFill();
+    expect(await a.go()).toMatchObject({ ok: false });
+    expect(a.client.claim).toHaveBeenCalledTimes(1);
+    expect(pressed(a)).toEqual([]);
+    expect(a.lastView().auto).toMatchObject({
+      state: 'stopped',
+      message:
+        'Mira already pressed Submit for this packet. Check the form and submit it yourself.',
+    });
+  });
+
+  it('R13: the run is persisted from its start; a refresh during it shows no countdown', async () => {
+    let during: unknown;
+    const a = auto({
+      duringCheck: async () => {
+        during = await a.send({ type: 'TRACKER_LOOKUP' });
+      },
+    });
+    await a.panelFill();
+    await a.go();
+    expect(during).toMatchObject({
+      view: {
+        state: 'filled',
+        auto: { eligible: false, state: 'running', message: 'Mira is checking the page…' },
+      },
+    });
+  });
+
+  it('R13: clicked is persisted before the press; a confirmation page before the reply auto-logs once', async () => {
+    let seen: unknown;
+    const a = auto({
+      duringPress: async () => {
+        seen = await a.send({ type: 'TRACKER_LOOKUP' });
+        a.tick(2_000);
+        await a.service.onNavigation({ tabId: 5, frameId: 0, url: CONFIRM });
+      },
+    });
+    await a.panelFill();
+    await a.go();
+    expect(seen).toMatchObject({
+      view: { auto: { eligible: false, state: 'clicked', message: MAY_HAVE_PRESSED } },
+    });
+    expect(a.client.postSubmitted).toHaveBeenCalledTimes(1);
+    expect(a.client.postSubmitted).toHaveBeenCalledWith(12, CONFIRM, 'auto');
+    expect(a.lastView()).toMatchObject({ state: 'submitted', auto: { state: 'logged' } });
+    expect(await a.send({ type: 'TRACKER_LOOKUP' })).toMatchObject({
+      view: { state: 'submitted', submitHint: true, auto: { state: 'logged' } },
+    });
+  });
+
+  it.each([
+    ['a press send error', { pressThrows: true }],
+    ['a malformed press reply', { press: { pressed: 'yes' } }],
+  ])('R13: %s keeps clicked with the "may have pressed" message', async (_name, opts) => {
+    const a = auto(opts);
+    await a.panelFill();
+    expect(await a.go()).toMatchObject({ ok: true });
+    expect(a.client.claim).toHaveBeenCalledTimes(1);
+    expect(a.lastView().auto).toMatchObject({ state: 'clicked', message: MAY_HAVE_PRESSED });
+    a.tick(3_000);
+    await a.service.onNavigation({ tabId: 5, frameId: 0, url: CONFIRM });
+    expect(a.client.postSubmitted).toHaveBeenCalledWith(12, CONFIRM, 'auto');
+  });
+
+  it('Cancel while the page is being checked stops the run before the claim', async () => {
+    const a = auto({
+      duringCheck: async () => {
+        expect(await a.send({ type: 'TRACKER_AUTO_CANCEL', packetId: 12 })).toMatchObject({
+          ok: true,
+        });
+      },
+    });
+    await a.panelFill();
+    await a.go();
+    expect(a.client.claim).not.toHaveBeenCalled();
+    expect(pressed(a)).toEqual([]);
+    expect(a.lastView().auto).toMatchObject({ message: STOP_MESSAGES.cancelled });
   });
 
   it('a second TRACKER_AUTO_SUBMIT for the same fill presses nothing more', async () => {

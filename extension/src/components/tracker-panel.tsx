@@ -10,7 +10,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { AUTO_NOT_STARTED, useTracker, type UseTracker } from '@/hooks/use-tracker';
+import { AUTO_NOT_STARTED, AUTO_UNKNOWN, useTracker, type UseTracker } from '@/hooks/use-tracker';
 import type { PacketSummary, UnmatchedItem } from '@/lib/tracker/types';
 
 const CARD = 'mx-4 mt-2 mb-1 rounded-md border border-border px-3 py-2 text-[12px] space-y-1.5';
@@ -101,10 +101,10 @@ function AutoSubmit({ t }: { t: UseTracker }) {
     );
   }
   if (t.state !== 'filled' || !auto.eligible) return null;
-  if (t.autoLocal === 'failed') {
+  if (t.autoLocal === 'not-started' || t.autoLocal === 'unknown') {
     return (
       <div role="alert" className="text-destructive">
-        {AUTO_NOT_STARTED}
+        {t.autoLocal === 'unknown' ? AUTO_UNKNOWN : AUTO_NOT_STARTED}
       </div>
     );
   }

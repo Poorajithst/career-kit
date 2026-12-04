@@ -34,8 +34,11 @@ export interface UseTracker {
   submitError?: string;
   /** Auto-submit for this fill (countdown offer, or how the run ended). */
   auto?: TrackerView['auto'];
-  /** From the end of the countdown (or Cancel) until a new view arrives; `failed`: nothing ran. */
-  autoLocal?: 'running' | 'cancelling' | 'failed';
+  /**
+   * From the end of the countdown (or Cancel) until a new view arrives. `not-started`: the
+   * service worker answered a well-formed `{ok: false}`; `unknown`: no usable answer (R14).
+   */
+  autoLocal?: 'running' | 'cancelling' | 'not-started' | 'unknown';
   pick(id: number): Promise<void>;
   markSubmitted(): Promise<void>;
   /** End of the countdown: the service worker checks, claims and presses (D3). */
@@ -43,9 +46,19 @@ export interface UseTracker {
   cancelAuto(packetId: number): Promise<void>;
 }
 
-/** Shown when the service worker ran nothing for the countdown's end or for Cancel. */
+/** Shown when the service worker answered a well-formed `{ok: false}`: nothing ran. */
 export const AUTO_NOT_STARTED =
   'Mira did not start the submit. Check the form and submit it yourself.';
+
+/** Shown when the countdown's end got no usable answer: the run may have pressed Submit (R14). */
+export const AUTO_UNKNOWN =
+  "Mira may have pressed Submit. Check the employer's page before you submit it yourself, so it is not sent twice.";
+
+const isRefusal = (reply: unknown): boolean =>
+  !!reply &&
+  typeof reply === 'object' &&
+  (reply as { ok?: unknown }).ok === false &&
+  (reply as { view?: unknown }).view === undefined;
 
 interface Snapshot {
   mode: 'off' | 'on';
@@ -185,18 +198,20 @@ export function useTracker(): UseTracker {
   const sendAuto = useCallback(
     async (type: 'TRACKER_AUTO_SUBMIT' | 'TRACKER_AUTO_CANCEL', packetId: number) => {
       setAutoLocal(type === 'TRACKER_AUTO_SUBMIT' ? 'running' : 'cancelling');
-      let reply: AutoReply | undefined;
+      let reply: unknown;
       try {
-        reply = (await chrome.runtime.sendMessage({ type, packetId })) as AutoReply | undefined;
+        reply = await chrome.runtime.sendMessage({ type, packetId });
       } catch {
         reply = undefined;
       }
-      const view = reply?.view;
+      const view = (reply as AutoReply | undefined)?.view;
       if (view) {
         setSnap((s) => (s.mode === 'on' ? { ...s, view } : s));
         setAutoLocal(undefined);
       } else {
-        setAutoLocal('failed');
+        // Cancel never sent TRACKER_AUTO_SUBMIT, so nothing can have been pressed from it.
+        const known = type === 'TRACKER_AUTO_CANCEL' || isRefusal(reply);
+        setAutoLocal(known ? 'not-started' : 'unknown');
       }
     },
     [],

@@ -385,6 +385,55 @@ describe('TrackerPanel: auto-submit countdown', () => {
     expect(screen.getByRole('button', { name: 'I submitted this' })).toBeInTheDocument();
   });
 
+  it('R13: a running view shows its message and no countdown', async () => {
+    const c = autoChrome({
+      auto: {
+        eligible: false,
+        delayMs: 10_000,
+        state: 'running',
+        message: 'Mira is checking the page…',
+      },
+    });
+    render(<TrackerPanel />);
+    await advance(15_000);
+    expect(screen.getByText('Mira is checking the page…')).toBeInTheDocument();
+    expect(screen.queryByText(/Mira will submit this application/)).not.toBeInTheDocument();
+    expect(c.sent('TRACKER_AUTO_SUBMIT')).toEqual([]);
+  });
+
+  const NOT_STARTED = 'Mira did not start the submit. Check the form and submit it yourself.';
+  const MAY_HAVE =
+    "Mira may have pressed Submit. Check the employer's page before you submit it yourself, so it is not sent twice.";
+
+  it('R14: a well-formed {ok: false} says Mira did not start', async () => {
+    setupChrome((m) => (m.type === 'TRACKER_AUTO_SUBMIT' ? { ok: false } : lookup(eligible)));
+    render(<TrackerPanel />);
+    await advance(0);
+    await advance(10_000);
+    await advance(0);
+    expect(screen.getByText(NOT_STARTED)).toBeInTheDocument();
+    expect(screen.queryByText(MAY_HAVE)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['a thrown sendMessage', 'throw'],
+    ['{ok: true} without a view', { ok: true }],
+    ['no answer', undefined],
+  ])('R14: %s says Mira may have pressed Submit', async (_name, answer) => {
+    setupChrome((m) => {
+      if (m.type !== 'TRACKER_AUTO_SUBMIT') return lookup(eligible);
+      if (answer === 'throw')
+        throw new Error('The message port closed before a response was received.');
+      return answer;
+    });
+    render(<TrackerPanel />);
+    await advance(0);
+    await advance(10_000);
+    await advance(0);
+    expect(screen.getByText(MAY_HAVE)).toBeInTheDocument();
+    expect(screen.queryByText(NOT_STARTED)).not.toBeInTheDocument();
+  });
+
   it('a logged run shows its message and no "I submitted this"', async () => {
     const message = 'Mira submitted this application and logged it (application #7).';
     autoChrome({

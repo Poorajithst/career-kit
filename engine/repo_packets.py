@@ -11,7 +11,7 @@ Import `repo` (not this module) first: repo.py imports this module just before i
   submit_packet      log the send from the frozen copy, once; mode manual or auto                (contract 3.5)
   abandon_packet
   approve_packet / revoke_packet   the user's auto-submit approval (Approvals page only)        (contract 7)
-  claim_auto_submit  take one of today's auto-submit slots, under the daily cap                 (contract 7)
+  claim_auto_submit  take one of today's auto-submit slots, under the daily cap; once per approval (contract 7)
   auto_used_today / automation_for / approval_digest / finish_packets
 
 Every write runs in one BEGIN IMMEDIATE transaction with its event, and file copies come last inside it, so a failed
@@ -60,10 +60,6 @@ def local_day_bounds(now: dt.datetime) -> tuple[str, str]:
     day = now.astimezone().date()
     midnight = dt.datetime.combine(day, dt.time())
     return repo._utc_stamp(midnight), repo._utc_stamp(midnight + dt.timedelta(days=1))
-
-
-def _in_day(stamp, bounds) -> bool:
-    return bool(stamp) and bounds[0] <= stamp < bounds[1]
 
 
 def _now(now) -> dt.datetime:
@@ -457,15 +453,15 @@ class PacketsMixin:
 
     def claim_auto_submit(self, packet_id, *, automation: Automation, now=None, actor="extension") -> dict:
         """Take one of today's auto-submit slots for an approved packet, in one transaction so two tabs cannot both
-        take the last slot. A packet already claimed today claims again for free and writes nothing."""
+        take the last slot. A packet is pressed at most once per approval: one already claimed (on any day) answers
+        `already_claimed`, writes nothing and uses no slot. Revoking or rebuilding clears the claim."""
         packet_id = self._id(packet_id)
         now = _now(now)
-        bounds = local_day_bounds(now)
         with self.connect() as con:
             con.execute("BEGIN IMMEDIATE")
             row = self._row(con, packet_id)
             self._check_claimable(row, automation)
-            if _in_day(row["auto_claimed_at"], bounds):
+            if row["auto_claimed_at"]:
                 return self._claim_result(row, row["auto_claimed_at"], self.auto_used_today(now, con), automation,
                                           already=True)
             used = self.auto_used_today(now, con)
@@ -492,11 +488,12 @@ class PacketsMixin:
                 "daily_cap": automation.daily_cap, "already_claimed": already}
 
     def automation_for(self, packet: dict, automation: Automation, now=None) -> dict:
-        """Whether the extension may auto-submit this packet now (it still has to claim)."""
+        """Whether the extension may auto-submit this packet now (it still has to claim). A packet already claimed
+        under this approval is never eligible again: Mira presses Submit at most once per approval."""
         now = _now(now)
         used = self.auto_used_today(now)
         eligible = (automation.auto_submit and packet["status"] == "approved" and packet["ats"] in AUTO_SUBMIT_ATS
-                    and (used < automation.daily_cap or _in_day(packet.get("auto_claimed_at"), local_day_bounds(now))))
+                    and not packet.get("auto_claimed_at") and used < automation.daily_cap)
         return {"auto_submit": automation.auto_submit, "daily_cap": automation.daily_cap, "used_today": used,
                 "eligible": bool(eligible)}
 

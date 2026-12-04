@@ -46,7 +46,7 @@ import {
 import { isExtensionPageSender } from './sender';
 import { postingKey } from './posting-key';
 import { looksSubmitted } from './submit-signal';
-import type { TabRecord, TabStore } from './tab-state';
+import type { AutoState, TabRecord, TabStore } from './tab-state';
 import type { Candidate, PacketSummary, TrackerError, UnmatchedItem } from './types';
 
 export { TRACKER_PORT };
@@ -69,7 +69,7 @@ export interface TrackerView {
   auto?: {
     eligible: boolean;
     delayMs: number;
-    state?: 'stopped' | 'clicked' | 'logged';
+    state?: AutoState;
     message?: string;
   };
 }
@@ -140,7 +140,8 @@ const blockedView = (b: Blocked): TrackerView => ({
 const submittedText = (applicationId: number) =>
   `Logged as submitted (application #${applicationId}).`;
 
-const CLICKED_MESSAGE = 'Mira pressed Submit. Waiting for the confirmation page…';
+const RUNNING = { state: 'running' as const, message: 'Mira is checking the page…' };
+const MAY_HAVE_PRESSED = 'Mira may have pressed Submit. Waiting for the confirmation page…';
 const loggedText = (applicationId: number) =>
   `Mira submitted this application and logged it (application #${applicationId}).`;
 
@@ -324,6 +325,30 @@ export function createTrackerService(deps: TrackerServiceDeps): TrackerService {
   const inflight = new Map<number, Promise<SubmitReply>>();
   const autoInflight = new Map<number, Promise<AutoReply>>();
   const now = deps.now ?? Date.now;
+  const tabLocks = new Map<number, Promise<unknown>>();
+
+  /**
+   * Read-modify-write of a tab's record, one at a time per tab, so a write never
+   * starts from a stale read (R13). `change` returns null to write nothing.
+   */
+  function update(
+    tabId: number,
+    change: (current: TabRecord | null) => TabRecord | null,
+  ): Promise<TabRecord | null> {
+    const run = (tabLocks.get(tabId) ?? Promise.resolve())
+      .catch(() => undefined)
+      .then(async () => {
+        const next = change(await deps.store.get(tabId));
+        if (next) await deps.store.set(tabId, next);
+        return next;
+      });
+    tabLocks.set(tabId, run);
+    const release = () => {
+      if (tabLocks.get(tabId) === run) tabLocks.delete(tabId);
+    };
+    run.then(release, release);
+    return run;
+  }
 
   const push = (msg: Record<string, unknown>) => {
     for (const port of ports) {
@@ -414,7 +439,7 @@ export function createTrackerService(deps: TrackerServiceDeps): TrackerService {
         filled: report.filled.map(({ label, category, source }) => ({ label, category, source })),
         ...(fromPanel ? { fromPanel: true } : {}),
       };
-      await deps.store.set(tabId, record);
+      await update(tabId, () => record);
       return show(tabId, { ...outcomeView(outcome), auto: autoView(record, now()) });
     }
     const fallback = recordFallback(outcome, await recordFor(tabId, url), now());
@@ -460,14 +485,16 @@ export function createTrackerService(deps: TrackerServiceDeps): TrackerService {
     if (!res.ok) return { ok: false, message: submitError(res) };
     const applicationId = res.data.application_id;
     const message = submittedText(applicationId);
-    const record = await packetRecord(at?.id, packetId);
-    if (at?.id !== undefined && record) {
-      const logged = record.auto?.state === 'clicked' && {
-        auto: { ...record.auto, state: 'logged' as const, message: loggedText(applicationId) },
-      };
-      const next: TabRecord = { ...record, applicationId, ...logged };
-      await deps.store.set(at.id, next);
-      show(at.id, recordView(record.packet, next, now()));
+    if (at?.id !== undefined) {
+      const next = await update(at.id, (current) => {
+        if (!current || current.packet.id !== packetId) return null;
+        const auto = current.auto;
+        const logged = auto?.state === 'clicked' && {
+          auto: { ...auto, state: 'logged' as const, message: loggedText(applicationId) },
+        };
+        return { ...current, applicationId, ...logged };
+      });
+      if (next) show(at.id, recordView(next.packet, next, now()));
     }
     return { ok: true, message, applicationId };
   }
@@ -481,40 +508,47 @@ export function createTrackerService(deps: TrackerServiceDeps): TrackerService {
     return p;
   }
 
-  /** Record how the run stands, on the same fill only, and push the view. */
-  async function setAuto(
+  /**
+   * Move the run of `record`'s fill from one of the `from` states to `auto`, and push the
+   * view. Undefined (nothing written) when the tab was refilled or the run moved on.
+   */
+  async function transition(
     tabId: number,
     record: TabRecord,
+    from: ReadonlyArray<AutoState | undefined>,
     auto: NonNullable<TabRecord['auto']>,
   ): Promise<TrackerView | undefined> {
-    const current = await deps.store.get(tabId);
-    if (!sameFill(current, record) || current.auto?.state === 'logged') return undefined;
-    const next = { ...current, auto };
-    await deps.store.set(tabId, next);
+    const next = await update(tabId, (current) =>
+      sameFill(current, record) && from.includes(current.auto?.state) ? { ...current, auto } : null,
+    );
+    if (!next) return undefined;
     const view = recordView(next.packet, next, now());
     show(tabId, view);
     return view;
   }
 
-  async function stopRun(tabId: number, record: TabRecord, stop: StopReason): Promise<AutoReply> {
-    const view = await setAuto(tabId, record, {
-      state: 'stopped',
-      stop,
-      message: STOP_MESSAGES[stop],
-    });
+  async function stopRun(
+    tabId: number,
+    record: TabRecord,
+    stop: StopReason,
+    from: ReadonlyArray<AutoState | undefined> = ['running'],
+  ): Promise<AutoReply> {
+    const auto = { state: 'stopped' as const, stop, message: STOP_MESSAGES[stop] };
+    const view = await transition(tabId, record, from, auto);
     return view ? { ok: false, view } : { ok: false };
   }
 
-  /** Not cancelled, refilled or closed since the run started. */
+  /** Still `running`: not cancelled, refilled or closed since the run started. */
   async function stillRunning(tabId: number, record: TabRecord): Promise<boolean> {
     const current = await deps.store.get(tabId);
-    return sameFill(current, record) && !current.auto;
+    return sameFill(current, record) && current.auto?.state === 'running';
   }
 
   /**
    * The side panel's countdown ended (D3): check the page, decide, claim, press.
    * Nothing is claimed unless every stop passed, and nothing is pressed unless the
-   * claim succeeded. A slot used by the claim stays used if the press fails (D4).
+   * claim succeeded and was new (R12). A slot used by the claim stays used (D4).
+   * The run is on record from its start (R13).
    */
   async function doAutoSubmit(packetId: number): Promise<AutoReply> {
     const tab = await deps.activeTab();
@@ -523,23 +557,31 @@ export function createTrackerService(deps: TrackerServiceDeps): TrackerService {
     const record = await packetRecord(tabId, packetId);
     // Only a side-panel fill of this packet, and only one run per fill.
     if (!record || !record.fromPanel || record.auto) return { ok: false };
+    if (!(await transition(tabId, record, [undefined], RUNNING))) return { ok: false };
     const { documentId, check } = await inspectFrame(tabId, record.frame);
-    const input = { record, tabUrl: tab.url, documentId, now: now(), check };
-    const decision = decide(input);
+    const decision = decide({ record, tabUrl: tab.url, documentId, now: now(), check });
     if (!decision.go) return stopRun(tabId, record, decision.stop);
-    const frame = record.frame!;
     const token = await deps.loadToken();
     if (!token) return stopRun(tabId, record, 'tracker');
     if (!(await stillRunning(tabId, record))) return { ok: false };
     const claim = await deps.makeClient(token).claim(packetId);
     if (!claim.ok) return stopRun(tabId, record, claimStop(claim));
-    if (!(await stillRunning(tabId, record))) return { ok: false };
-    const press = await sendToFrame(tabId, frame, { type: 'SUBMIT_PRESS' }, pressReplySchema);
-    if (!press) return stopRun(tabId, record, 'page-changed');
-    if (!press.pressed) return stopRun(tabId, record, press.reason ?? 'submit-control');
-    const auto = { state: 'clicked' as const, clickedAt: now(), message: CLICKED_MESSAGE };
-    const view = await setAuto(tabId, record, auto);
-    return view ? { ok: true, view } : { ok: true };
+    if (claim.data.already_claimed) return stopRun(tabId, record, 'already-claimed');
+    // `clicked` is written before the press, so a confirmation page that comes first is logged.
+    const clicked = { state: 'clicked' as const, clickedAt: now(), message: MAY_HAVE_PRESSED };
+    const view = await transition(tabId, record, ['running'], clicked);
+    if (!view) return { ok: false };
+    const press = await sendToFrame(
+      tabId,
+      record.frame!,
+      { type: 'SUBMIT_PRESS' },
+      pressReplySchema,
+    );
+    // Only the page's own "not pressed" stops; a lost or malformed answer keeps `clicked`.
+    if (press && !press.pressed) {
+      return stopRun(tabId, record, press.reason ?? 'submit-control', ['clicked']);
+    }
+    return { ok: true, view: views.get(tabId) ?? view };
   }
 
   /** One run per packet at a time, like `submit`. */
@@ -551,12 +593,13 @@ export function createTrackerService(deps: TrackerServiceDeps): TrackerService {
     return p;
   }
 
+  /** Cancel during the countdown, or while the run is still checking (before the claim). */
   async function cancelAuto(packetId: number): Promise<AutoReply> {
     const tab = await deps.activeTab();
     const record = await packetRecord(tab?.id, packetId);
-    if (tab?.id === undefined || !record || record.auto) return { ok: false };
-    const reply = await stopRun(tab.id, record, 'cancelled');
-    return { ...reply, ok: true };
+    if (tab?.id === undefined || !record) return { ok: false };
+    const reply = await stopRun(tab.id, record, 'cancelled', [undefined, 'running']);
+    return reply.view ? { ...reply, ok: true } : { ok: false };
   }
 
   async function test(): Promise<TestReply> {
@@ -638,17 +681,19 @@ export function createTrackerService(deps: TrackerServiceDeps): TrackerService {
       return true;
     },
     async onNavigation({ tabId, url }) {
-      // The hint is for the packet's posting only, never another job's page.
-      const record = await deps.store.get(tabId);
-      if (!record || !looksSubmitted(url) || !withinPosting(record, url)) return;
-      const next = { ...record, submitHint: true };
-      await deps.store.set(tabId, next);
-      views.set(tabId, recordView(record.packet, next, now()));
+      // The hint is for the packet's posting only, never another job's page. The record is
+      // read at write time and only the hint changes here (R13).
+      if (!looksSubmitted(url)) return;
+      const next = await update(tabId, (current) =>
+        current && withinPosting(current, url) ? { ...current, submitHint: true } : null,
+      );
+      if (!next) return;
+      views.set(tabId, recordView(next.packet, next, now()));
       push({ type: 'TRACKER_SUBMIT_HINT', tabId });
       // D5: a confirmation page soon after Mira's press is the proof of sending.
-      const auto = record.auto;
+      const auto = next.auto;
       const recent = auto?.clickedAt !== undefined && now() - auto.clickedAt <= CONFIRM_WINDOW_MS;
-      if (auto?.state === 'clicked' && recent) await submit(record.packet.id, { id: tabId, url });
+      if (auto?.state === 'clicked' && recent) await submit(next.packet.id, { id: tabId, url });
     },
     async onTabRemoved(tabId) {
       views.delete(tabId);

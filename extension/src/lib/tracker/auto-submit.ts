@@ -35,6 +35,7 @@ export type StopReason =
   | 'attestation'
   | 'resume'
   | 'submit-control'
+  | 'already-claimed'
   | 'cancelled'
   | 'tracker';
 
@@ -54,6 +55,7 @@ export const STOP_MESSAGES: Record<StopReason, string> = {
   attestation: `The page asks for a legal attestation your profile does not answer; Mira did not submit. ${YOURS}`,
   resume: `The fill did not attach the packet's resume; Mira did not submit. ${YOURS}`,
   'submit-control': `Mira could not find exactly one Submit button; it did not submit. ${YOURS}`,
+  'already-claimed': `Mira already pressed Submit for this packet. ${YOURS}`,
   cancelled: `Auto-submit cancelled; Mira did not submit. ${YOURS}`,
   tracker: `The tracker did not grant the submit; Mira did not submit. ${YOURS}`,
 };

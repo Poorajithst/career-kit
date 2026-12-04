@@ -98,6 +98,14 @@ class MatchAutomationTest(AutoBase):
         picked = self.match(GH_URL, pk["id"]).get_json()["data"]
         self.assertEqual(picked["automation"]["eligible"], True)
 
+    def test_match_after_claim_is_not_eligible(self):
+        """R12: a packet is pressed at most once per approval, so the match stops offering it."""
+        pk = self.approved()
+        self.assertEqual(self.claim(pk).status_code, 200)
+        data = self.match(GH_URL).get_json()["data"]
+        self.assertEqual(data["automation"], {"auto_submit": True, "daily_cap": 5, "used_today": 1,
+                                              "eligible": False})
+
     def test_match_automation_when_off(self):
         self.approved()
         self.set_automation({"auto_submit": False})
