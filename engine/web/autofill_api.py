@@ -1,10 +1,11 @@
-"""Autofill endpoints for the browser extension (autofill-contract.md 3.1-3.5), registered on the API blueprint.
+"""Autofill endpoints for the browser extension (autofill-contract.md 3.1-3.6), registered on the API blueprint.
 
   GET  /api/v1/profile                     profile.yaml, only once the user has approved it
   GET  /api/v1/packets/match?url=...       the open packet for the tab's URL, merged with the profile
   GET  /api/v1/packets/<id>/resume         the frozen resume PDF, after its SHA-256 is checked
   POST /api/v1/packets/<id>/prefilled      the fill report (repeatable)
   POST /api/v1/packets/<id>/submitted      log the send (the only HTTP path that does)
+  POST /api/v1/packets/<id>/claim          take one of today's auto-submit slots for an approved packet
 
 Bearer auth, the Host check and the envelope come from security.py / api.py. The logic lives in repo_packets and
 autofill; these handlers only translate.
@@ -20,6 +21,7 @@ from flask import current_app, request, send_file
 import autofill
 import match_key as mk
 import repo
+import automation
 import repo_packets
 
 from . import security
@@ -51,12 +53,19 @@ def _needs_pick(url, row) -> str | None:
     return tab_host if tab_host is not None and mk.host_of(row["apply_url"]) != tab_host else None
 
 
+def _matched(row):
+    """The 200 `data` for one packet, with the automation state read from settings.yaml on this request."""
+    data = autofill.merge_for_match(autofill.load_profile(current_app.config["PROFILE_PATH"]), row)
+    data["automation"] = _repo().automation_for(row, automation.load(current_app.config["SETTINGS_PATH"]))
+    return ok(data)
+
+
 @bp.get("/packets/match")
 def match_packet():
     """Check order (contract 3.2): token -> url (400) -> profile (409) -> match."""
     url = request.args.get("url", "")
     rows = _repo().match_packets(url)
-    prof = autofill.load_profile(current_app.config["PROFILE_PATH"])
+    autofill.load_profile(current_app.config["PROFILE_PATH"])      # 409 profile_not_approved before any match
     if not rows:
         return security.api_error(404, "no_packet", "no packet matches this page; prepare one with ct.py packet")
     open_rows = [r for r in rows if r["status"] in repo_packets.OPEN_STATUSES]
@@ -65,7 +74,7 @@ def match_packet():
         chosen = [r for r in open_rows if str(r["id"]) == picked.strip()]
         if not chosen:
             return security.api_error(404, "no_packet", f"packet #{picked} is not an open packet for this page")
-        return ok(autofill.merge_for_match(prof, chosen[0]))
+        return _matched(chosen[0])
     if not open_rows:
         return _no_open(rows)
     host = _needs_pick(url, open_rows[0]) if len(open_rows) == 1 else None
@@ -73,7 +82,7 @@ def match_packet():
         msg = (f"1 packet matches this page only by its job id, and this page is on {host}, not the packet's site; "
                "pick it to confirm") if host else f"{len(open_rows)} packets match this page; pick one"
         return security.api_error(409, "ambiguous_match", msg, data={"candidates": [_candidate(r) for r in open_rows]})
-    return ok(autofill.merge_for_match(prof, open_rows[0]))
+    return _matched(open_rows[0])
 
 
 @bp.get("/packets/<int:packet_id>/resume")
@@ -108,7 +117,25 @@ def packet_prefilled(packet_id):
 @bp.post("/packets/<int:packet_id>/submitted")
 def packet_submitted(packet_id):
     body = _body()
+    extra = sorted(set(body) - {"url", "mode"})
+    if extra:
+        raise repo.ValidationError(f"unknown key '{extra[0]}'; send {{}} or {{\"url\"?: \"<tab url>\", "
+                                   f"\"mode\"?: \"manual\" | \"auto\"}}")
+    mode = body.get("mode", "manual")
+    if not isinstance(mode, str):
+        raise repo.ValidationError("mode must be a string: manual or auto")
+    return ok(_repo().submit_packet(packet_id, actor="extension", url=body.get("url"), mode=mode))
+
+
+@bp.post("/packets/<int:packet_id>/claim")
+def packet_claim(packet_id):
+    """Check order (contract 3.6): token -> packet (404) -> auto-submit on (409) -> approved -> posting open -> ATS
+    -> cap. `url` is validated as a string and not stored."""
+    body = _body()
     extra = sorted(set(body) - {"url"})
     if extra:
         raise repo.ValidationError(f"unknown key '{extra[0]}'; send {{}} or {{\"url\": \"<tab url>\"}}")
-    return ok(_repo().submit_packet(packet_id, actor="extension", url=body.get("url")))
+    if "url" in body and not isinstance(body["url"], str):
+        raise repo.ValidationError("url must be a string")
+    return ok(_repo().claim_auto_submit(packet_id, automation=automation.load(current_app.config["SETTINGS_PATH"]),
+                                        actor="extension"))

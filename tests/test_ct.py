@@ -123,6 +123,58 @@ class TrackerTest(unittest.TestCase):
             self.ct.sql("DELETE FROM tasks")
         self.assertIn("(no rows)", self.ct.sql("SELECT * FROM tasks"))
 
+    def test_digest_and_approval_commands(self):
+        from unittest import mock
+        import repo_packets  # noqa: F401
+        from _persona import init_repo
+        import repo
+        d = pathlib.Path(self.tmp.name)
+        out = d / "out"
+        out.mkdir()
+        (out / "r.pdf").write_bytes(b"%PDF-1.4 test")
+        (d / "jd.txt").write_text("JD", encoding="utf-8")
+        (d / "settings.yaml").write_text("automation:\n  auto_submit: true\n  daily_cap: 5\n  password_manager: browser\n",
+                                         encoding="utf-8")
+        r = repo.Repo(d / "p.db", sent_dir=d / "sent", packets_dir=d / "packets", jd_dir=d / "jd", out_dir=out)
+        init_repo(r)
+        emp = r.create("employers", {"name": "Example Co"})
+        posts = [r.create("postings", {"employer_id": emp["id"], "title": t, "url": u}) for t, u in (
+            ("Analyst, Data", "https://job-boards.greenhouse.io/example-research/jobs/1234500001"),
+            ("Analyst, Ops", "https://jobs.lever.co/example/abc"), ("Analyst, Risk", "https://x.test/1"))]
+        pks = [r.save_packet(p["id"], out / "r.pdf", apply_url=p["url"], jd=d / "jd.txt",
+                             **({"ats": "other"} if "x.test" in p["url"] else {})) for p in posts]
+        from automation import Automation
+        r.approve_packet(pks[0]["id"], automation=Automation(True, 5, "browser"))
+        r.claim_auto_submit(pks[0]["id"], automation=Automation(True, 5, "browser"))
+        with mock.patch.object(self.ct, "REPO", r), mock.patch.object(self.ct.paths, "settings", return_value=d / "settings.yaml"):
+            text = self.ct.main(["digest"])
+            for word in ("1 of 5 used today", "Approved", "Waiting for approval", "Fill only", "Analyst, Data",
+                         "Analyst, Ops", "Analyst, Risk", "http://127.0.0.1:5057/approvals"):
+                self.assertIn(word, text)
+            self.assertEqual(text.count("Mira pressed Submit on "), 1)      # R17: the claimed packet only
+            self.assertIn("no confirmation logged. Check the employer's site before approving again.", text)
+            import io
+            from contextlib import redirect_stderr
+            with redirect_stderr(io.StringIO()) as err, self.assertRaises(SystemExit) as cm:
+                self.ct.main(["packet", str(posts[1]["id"]), "approve"])
+            self.assertEqual(cm.exception.code, 2)
+            self.assertIn("Claude does not approve", err.getvalue())
+            self.assertEqual(r.packet_view(pks[1]["id"])["status"], "ready")
+            self.assertIn("revoked", self.ct.main(["packet", str(posts[0]["id"]), "revoke"]))
+            self.assertEqual(r.packet_view(pks[0]["id"])["status"], "ready")
+            with self.assertRaises(SystemExit):
+                self.ct.main(["packet", str(posts[0]["id"]), "revoke"])
+
+    def test_approve_refusal_message_is_exact(self):
+        import io
+        from contextlib import redirect_stderr
+        buf = io.StringIO()
+        with redirect_stderr(buf), self.assertRaises(SystemExit) as cm:
+            self.ct.main(["packet", "7", "approve"])
+        self.assertEqual(cm.exception.code, 2)
+        self.assertEqual(buf.getvalue().strip(), "Claude does not approve; only you do, on the Approvals page "
+                         "(http://127.0.0.1:5057/approvals)")
+
 
 if __name__ == "__main__":
     unittest.main()

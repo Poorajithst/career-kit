@@ -17,7 +17,8 @@
   python3 engine/ct.py packet 36 out/pdf/<resume>.pdf --url URL --jd jd.txt [--answers a.json] [--ats A]
         [--account-email E] [--applicants N] [--source S] [--notes T] [--status draft|ready]
                                                       create or update the posting's application packet
-  python3 engine/ct.py packet 36 show | submitted | abandon [--reason T]
+  python3 engine/ct.py packet 36 show | submitted | abandon [--reason T] | revoke
+  python3 engine/ct.py digest                        approved, waiting and fill-only packets, and today's auto-submit count
   python3 engine/ct.py lint FILE                     run the pack's lints on a .txt or .pdf (rule:line: text per hit)
   python3 engine/ct.py pack check [PATH]             check me/pack.yaml (or PATH) and show what it says
   python3 engine/ct.py pack show [PATH]              the pack's vocabulary, credentials, sites and visa notes
@@ -40,6 +41,7 @@ import os
 import pathlib
 import sys
 
+import automation as automation_mod
 import repo as repo_mod
 import mira  # noqa: E402
 import paths  # noqa: E402
@@ -270,7 +272,14 @@ def _packet_show(pk) -> str:
     return "\n".join(lines)
 
 
+APPROVALS_URL = "http://127.0.0.1:5057/approvals"
+APPROVE_REFUSAL = f"Claude does not approve; only you do, on the Approvals page ({APPROVALS_URL})"
+
+
 def _packet_action(posting_id, action, rest) -> str:
+    if action == "approve":                 # before any lookup: no CLI path approves a packet
+        print(APPROVE_REFUSAL, file=sys.stderr)
+        raise SystemExit(2)
     pk = REPO.packet_for_posting(posting_id)
     if pk is None:
         raise SystemExit(f"posting #{posting_id} has no packet; create one with: ct.py packet {posting_id} <pdf> --url URL")
@@ -285,13 +294,46 @@ def _packet_action(posting_id, action, rest) -> str:
     if action == "abandon" and rest[:1] in ([], ["--reason"]) and len(rest) in (0, 2):
         REPO.abandon_packet(posting_id, rest[1] if rest else "", actor="claude")
         return f"packets #{pk['id']} abandoned"
-    raise SystemExit("usage: ct.py packet <posting_id> show | submitted | abandon [--reason T]")
+    if action == "revoke" and not rest:
+        REPO.revoke_packet(pk["id"], actor="claude")
+        return f"packets #{pk['id']} approval revoked"
+    raise SystemExit("usage: ct.py packet <posting_id> show | submitted | abandon [--reason T] | revoke")
+
+
+def _digest_group(title, packets, note="") -> list[str]:
+    lines = ["", f"{title} ({len(packets)}){note}"]
+    for pk in packets:
+        left = ", ".join(u["label"] for u in pk["last_run"]["unmatched"]) if pk["last_run"] else "not filled yet"
+        lines.append(f"  posting #{pk['posting_id']} {pk['employer']}: {pk['title']} ({pk['ats']}), "
+                     f"resume {pk['resume']['filename']} {pk['resume_sha256'][:12]}, unmatched: {left or 'none'}")
+        if pk.get("pressed_note"):
+            lines.append(f"    {pk['pressed_note']}")
+    return lines
+
+
+@cli_errors
+def digest(argv=()) -> str:
+    """`ct.py digest`: what waits for the user's approval. Read-only; approving happens on the Approvals page."""
+    auto = automation_mod.load(paths.settings())
+    d = REPO.approval_digest(auto)
+    if auto.problem:
+        head = f"Auto-submit is off: {auto.problem}"
+    elif not auto.auto_submit:
+        head = "Auto-submit is off. Turn it on with /setup automation."
+    else:
+        head = f"Auto-submit is on: {d['used_today']} of {auto.daily_cap} used today"
+    lines = [head, f"Logins: your password manager ({auto.password_manager}) fills them; Mira never types a password."]
+    lines += _digest_group("Approved", d["approved"])
+    lines += _digest_group("Waiting for approval", d["approvable"])
+    lines += _digest_group("Fill only", d["fill_only"], " - you submit these yourself")
+    lines += ["", f"Approve on the tracker's Approvals page: {APPROVALS_URL}"]
+    return "\n".join(lines)
 
 
 @cli_errors
 def packet(argv) -> str:
     """`ct.py packet ...`: create/update (with a PDF), or show / submitted / abandon an existing packet."""
-    if len(argv) >= 2 and argv[1] in ("show", "submitted", "abandon"):
+    if len(argv) >= 2 and argv[1] in ("show", "submitted", "abandon", "revoke", "approve"):
         return _packet_action(argv[0], argv[1], list(argv[2:]))
     a = _packet_parser().parse_args(argv)
     pk = REPO.save_packet(a.posting_id, a.resume, apply_url=a.url, ats=a.ats, answers=_read_answers(a.answers),
@@ -581,6 +623,8 @@ def main(argv):
         return log(rest)
     if cmd == "note" and rest:
         return note(rest)
+    if cmd == "digest" and not rest:
+        return digest()
     if cmd == "packet" and rest:
         return packet(rest)
     raise SystemExit(__doc__)

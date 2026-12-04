@@ -1,0 +1,77 @@
+{
+  "packet": {
+    "id": 12,
+    "posting_id": 36,
+    "status": "approved",
+    "ats": "greenhouse",
+    "generic": false,
+    "employer": "Example Research Institute",
+    "title": "Senior Data Analyst",
+    "apply_url": "https://job-boards.greenhouse.io/example-research/jobs/1234500001",
+    "match_key": "greenhouse/1234500001",
+    "account_email": null,
+    "prepared_at": "2026-11-29T21:04:05Z",
+    "prefilled_at": null,
+    "approved_at": "2026-11-29T21:30:00Z",
+    "pressed_at": "2026-11-29T20:45:00Z",
+    "resume": {
+      "filename": "resume.pdf",
+      "sha256": "3e1c5e8b0d8a2b0c1b9b6c2a1f1d7f0f6b8e2c5d4a3b2c1d0e9f8a7b6c5d4e3f",
+      "size": 13,
+      "url": "/api/v1/packets/12/resume"
+    }
+  },
+  "profile": {
+    "firstName": "Jordan",
+    "lastName": "Example",
+    "preferredName": "",
+    "email": "jordan@example.com",
+    "phone": "+1 555 555 0100",
+    "city": "Springfield",
+    "state": "Illinois",
+    "zipCode": "",
+    "country": "United States",
+    "linkedin": "https://linkedin.example.org/in/jordan-example",
+    "portfolio": "https://jordan.example.com",
+    "workExperience": [
+      {
+        "company": "Acme Analytics",
+        "title": "Data Analyst",
+        "location": "Springfield, IL",
+        "startMonth": 10,
+        "startYear": 2024,
+        "current": true
+      }
+    ],
+    "education": [
+      {
+        "school": "Example State University",
+        "degree": "Master of Science",
+        "fieldOfStudy": "Data Science",
+        "gradYear": 2024
+      }
+    ]
+  },
+  "answers": {
+    "standard": {
+      "workAuthorization": true,
+      "sponsorshipNeeded": true,
+      "willingToRelocate": true,
+      "workArrangement": ["Hybrid", "On-site"],
+      "visaType": "H-1B",
+      "salaryMin": "120000"
+    },
+    "custom": [
+      {
+        "match": "are you open to working in-person",
+        "answer": "Yes"
+      }
+    ]
+  },
+  "automation": {
+    "auto_submit": true,
+    "daily_cap": 5,
+    "used_today": 1,
+    "eligible": true
+  }
+}

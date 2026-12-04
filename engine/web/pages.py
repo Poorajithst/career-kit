@@ -30,6 +30,7 @@ MORE_PAGES = (
     ("evidence", "Evidence", "The claims ledger behind every resume line"),
     ("stories", "Stories", "Interview story bank"),
     ("resumes", "Resumes", "Build a variant, log a send by hand"),
+    ("approvals", "Approvals", "Approve packets for Mira to submit, within your daily cap"),
     ("playbook", "Playbook", "The application playbook and message templates"),
     ("sweep", "Sweep", "Preview and add postings from the job feeds"),
     ("wages", "Wages", "H-1B wage levels for any job code and city"),

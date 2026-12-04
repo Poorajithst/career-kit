@@ -2,12 +2,13 @@
  * Side-panel view of the tracker packet for the active tab.
  *
  * The side panel never reads the token and never calls the tracker: it asks the
- * service worker (TRACKER_LOOKUP / TRACKER_PICK / TRACKER_SUBMITTED) and listens on
- * the tracker port for TRACKER_STATE, TRACKER_SUBMIT_HINT and TRACKER_MODE pushes.
+ * service worker (TRACKER_LOOKUP / TRACKER_PICK / TRACKER_SUBMITTED, and at the end of
+ * the auto-submit countdown TRACKER_AUTO_SUBMIT or on Cancel TRACKER_AUTO_CANCEL) and
+ * listens on the tracker port for TRACKER_STATE, TRACKER_SUBMIT_HINT and TRACKER_MODE pushes.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { TRACKER_PORT } from '@/lib/tracker/messages';
-import type { LookupReply, SubmitReply, TrackerView } from '@/lib/tracker/service';
+import type { AutoReply, LookupReply, SubmitReply, TrackerView } from '@/lib/tracker/service';
 import type { Candidate, PacketSummary, UnmatchedItem } from '@/lib/tracker/types';
 
 export type TrackerPanelState =
@@ -31,9 +32,33 @@ export interface UseTracker {
   replyLost: boolean;
   submitting: boolean;
   submitError?: string;
+  /** Auto-submit for this fill (countdown offer, or how the run ended). */
+  auto?: TrackerView['auto'];
+  /**
+   * From the end of the countdown (or Cancel) until a new view arrives. `not-started`: the
+   * service worker answered a well-formed `{ok: false}`; `unknown`: no usable answer (R14).
+   */
+  autoLocal?: 'running' | 'cancelling' | 'not-started' | 'unknown';
   pick(id: number): Promise<void>;
   markSubmitted(): Promise<void>;
+  /** End of the countdown: the service worker checks, claims and presses (D3). */
+  autoSubmit(packetId: number): Promise<void>;
+  cancelAuto(packetId: number): Promise<void>;
 }
+
+/** Shown when the service worker answered a well-formed `{ok: false}`: nothing ran. */
+export const AUTO_NOT_STARTED =
+  'Mira did not start the submit. Check the form and submit it yourself.';
+
+/** Shown when the countdown's end got no usable answer: the run may have pressed Submit (R14). */
+export const AUTO_UNKNOWN =
+  "Mira may have pressed Submit. Check the employer's page before you submit it yourself, so it is not sent twice.";
+
+const isRefusal = (reply: unknown): boolean =>
+  !!reply &&
+  typeof reply === 'object' &&
+  (reply as { ok?: unknown }).ok === false &&
+  (reply as { view?: unknown }).view === undefined;
 
 interface Snapshot {
   mode: 'off' | 'on';
@@ -83,6 +108,7 @@ export function useTracker(): UseTracker {
   const [snap, setSnap] = useState<Snapshot>(LOADING);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | undefined>();
+  const [autoLocal, setAutoLocal] = useState<UseTracker['autoLocal']>();
   const tabId = useRef<number | null>(null);
   const inflight = useRef(false);
 
@@ -91,6 +117,7 @@ export function useTracker(): UseTracker {
     if (reply.mode === 'off') return setSnap({ mode: 'off', view: null });
     tabId.current = reply.tabId;
     setSubmitError(undefined);
+    setAutoLocal(undefined);
     setSnap({ mode: 'on', view: reply.view });
   }, []);
 
@@ -122,6 +149,7 @@ export function useTracker(): UseTracker {
     if (msg.tabId !== tabId.current) return;
     if (msg.type === 'TRACKER_STATE' && msg.view) {
       setSubmitError(undefined);
+      setAutoLocal(undefined);
       setSnap({ mode: 'on', view: msg.view as TrackerView });
     }
     if (msg.type === 'TRACKER_SUBMIT_HINT') {
@@ -166,6 +194,37 @@ export function useTracker(): UseTracker {
     }
   }, [packet]);
 
+  /** Auto-submit replies carry the new view for this tab; no view means nothing ran. */
+  const sendAuto = useCallback(
+    async (type: 'TRACKER_AUTO_SUBMIT' | 'TRACKER_AUTO_CANCEL', packetId: number) => {
+      setAutoLocal(type === 'TRACKER_AUTO_SUBMIT' ? 'running' : 'cancelling');
+      let reply: unknown;
+      try {
+        reply = await chrome.runtime.sendMessage({ type, packetId });
+      } catch {
+        reply = undefined;
+      }
+      const view = (reply as AutoReply | undefined)?.view;
+      if (view) {
+        setSnap((s) => (s.mode === 'on' ? { ...s, view } : s));
+        setAutoLocal(undefined);
+      } else {
+        // Cancel never sent TRACKER_AUTO_SUBMIT, so nothing can have been pressed from it.
+        const known = type === 'TRACKER_AUTO_CANCEL' || isRefusal(reply);
+        setAutoLocal(known ? 'not-started' : 'unknown');
+      }
+    },
+    [],
+  );
+  const autoSubmit = useCallback(
+    (packetId: number) => sendAuto('TRACKER_AUTO_SUBMIT', packetId),
+    [sendAuto],
+  );
+  const cancelAuto = useCallback(
+    (packetId: number) => sendAuto('TRACKER_AUTO_CANCEL', packetId),
+    [sendAuto],
+  );
+
   const view = snap.view;
   return {
     mode: snap.mode,
@@ -179,7 +238,11 @@ export function useTracker(): UseTracker {
     replyLost: view?.replyLost === true,
     submitting,
     submitError,
+    auto: view?.auto,
+    autoLocal,
     pick,
     markSubmitted,
+    autoSubmit,
+    cancelAuto,
   };
 }

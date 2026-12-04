@@ -15,6 +15,9 @@ export const trackerMessageSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('TRACKER_LOOKUP') }),
   z.strictObject({ type: z.literal('TRACKER_PICK'), packetId }),
   z.strictObject({ type: z.literal('TRACKER_SUBMITTED'), packetId }),
+  // Sent by the side panel at the end of its countdown, or by its Cancel button (D3).
+  z.strictObject({ type: z.literal('TRACKER_AUTO_SUBMIT'), packetId }),
+  z.strictObject({ type: z.literal('TRACKER_AUTO_CANCEL'), packetId }),
   z.strictObject({ type: z.literal('TRACKER_TEST') }),
   z.strictObject({ type: z.literal('TRACKER_TOKEN_SET'), token: z.string().max(600) }),
   z.strictObject({ type: z.literal('TRACKER_TOKEN_CLEAR') }),

@@ -19,7 +19,7 @@ import _root  # noqa: E402,F401  (engine/ on sys.path)
 
 from test_autofill_api import UNAUTHORIZED, ApiBase  # noqa: E402
 from test_packets import GH_URL, REPORT  # noqa: E402
-from web import create_app  # noqa: E402
+from web import create_app, security  # noqa: E402
 
 EVIL = "https://evil-phish.example/apply?gh_jid=1234500001"
 EX3 = "https://www.example.test/careers/jobs?gh_jid=1234500001"                       # contract 6, example 3
@@ -67,7 +67,12 @@ class ScopedTokenTest(ApiBase):
                 ("POST", f"/api/v1/packets/{pk['id']}/prefilled", REPORT),
                 ("POST", f"/api/v1/packets/{pk['id']}/submitted", {}))
 
-    def test_scoped_token_works_on_the_five_endpoints_only(self):
+    def test_endpoint_set_is_exactly_six(self):
+        self.assertEqual(security.AUTOFILL_ENDPOINTS, {"api.profile", "api.match_packet", "api.packet_resume",
+                                                        "api.packet_prefilled", "api.packet_submitted",
+                                                        "api.packet_claim"})
+
+    def test_scoped_token_works_on_the_six_endpoints_only(self):
         pk = self.save()
         for method, path, body in self.autofill_calls(pk):
             with self.subTest(path=path):
@@ -76,7 +81,9 @@ class ScopedTokenTest(ApiBase):
                                    ("GET", "/api/v1/packets", None), ("GET", f"/api/v1/packets/{pk['id']}", None),
                                    ("POST", "/api/v1/events", {"kind": "note", "summary": "x"}),
                                    ("DELETE", "/api/v1/tasks/1", None), ("POST", "/api/v1/sweep", {}),
-                                   ("GET", "/api/v1/nope/1/2", None), ("GET", "/api/v1/packets/1/prefilled", None)):
+                                   ("GET", "/api/v1/nope/1/2", None), ("GET", "/api/v1/packets/1/prefilled", None),
+                                   ("GET", f"/api/v1/packets/{pk['id']}/claim", None),
+                                   ("POST", f"/api/v1/packets/{pk['id']}/approve", {})):
             with self.subTest(path=path, method=method):
                 r = self.api(method, path, json=body, token=self.scoped)
                 self.assertEqual((r.status_code, r.get_json()), (401, UNAUTHORIZED))

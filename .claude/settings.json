@@ -2,7 +2,9 @@
   "permissions": {
     "deny": [
       "Read(./me/.autofill_token)",
-      "Read(./me/.api_token)"
+      "Read(./me/.api_token)",
+      "Bash(curl *approvals*)",
+      "Bash(wget *approvals*)"
     ]
   }
 }

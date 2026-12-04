@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% macro rows(packets, button=None) %}
+<div class="table-wrap">
+  <table class="stack">
+    <thead><tr>
+      <th scope="col">Employer</th><th scope="col">Role</th><th scope="col">ATS</th><th scope="col">Resume</th>
+      <th scope="col">JD</th><th scope="col" class="num">Answers</th><th scope="col">Last fill left unmatched</th>
+      {% if button %}<th scope="col"><span class="sr-only">Action</span></th>{% endif %}
+    </tr></thead>
+    <tbody>
+    {% for pk in packets %}
+      {% set jd_name = pk.jd_snapshot.rsplit('/', 1)[-1] if pk.jd_snapshot else None %}
+      <tr>
+        <td data-label="Employer">{{ pk.employer }}</td>
+        <td data-label="Role" class="cell-main"><a href="{{ url_for('ui.posting', posting_id=pk.posting_id) }}">{{ pk.title }}</a>
+          {% if pk.pressed_note %}<p class="small flash flash-error" role="note">{{ pk.pressed_note }}</p>{% endif %}</td>
+        <td data-label="ATS">{{ pk.ats|label }}</td>
+        <td data-label="Resume"><a href="{{ url_for('ui.files', area='packets', name=pk.id ~ '/' ~ pk.resume.filename) }}">{{ pk.resume.filename }}</a> <span class="muted">{{ pk.resume_sha256[:12] }}</span></td>
+        <td data-label="JD">{% if jd_name %}<a href="{{ url_for('ui.files', area='jd', name=jd_name) }}">snapshot</a>{% else %}<span class="muted">none</span>{% endif %}</td>
+        <td data-label="Answers" class="num">{{ (pk.answers.standard|length) + (pk.answers.custom|length) }}</td>
+        <td data-label="Last fill left unmatched">{% if pk.last_run %}{{ pk.last_run.unmatched|map(attribute='label')|join(', ') or 'none' }}{% else %}<span class="muted">not filled yet</span>{% endif %}</td>
+        {% if button %}
+        <td>
+          <form method="post" action="{{ url_for('ui.' ~ button.endpoint, packet_id=pk.id) }}">
+            {{ m.form_keys(next=url_for('ui.approvals')) }}
+            <button type="submit"{% if button.endpoint == 'approve' %} class="primary"{% endif %}>{{ button.label }}<span class="sr-only"> {{ pk.employer }}: {{ pk.title }}</span></button>
+          </form>
+        </td>
+        {% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endmacro %}
+{% block content %}
+<section class="panel" aria-labelledby="status-h">
+  <h2 id="status-h" class="sr-only">Auto-submit status</h2>
+  <p class="busy-status">{{ status_line }}</p>
+  <p>Logins: your password manager ({{ auto.password_manager }}) fills them; Mira never types a password.</p>
+</section>
+
+<section class="panel" aria-labelledby="approved-h">
+  <h2 id="approved-h">Approved <span class="count">{{ digest.approved|length }}</span></h2>
+  {% if digest.approved %}{{ rows(digest.approved, {'endpoint': 'revoke', 'label': 'Revoke'}) }}
+  {% else %}<p class="empty">Nothing approved. Mira fills these and you submit them yourself.</p>{% endif %}
+</section>
+
+<section class="panel" aria-labelledby="waiting-h">
+  <h2 id="waiting-h">Waiting for approval <span class="count">{{ digest.approvable|length }}</span></h2>
+  {% if digest.approvable %}{{ rows(digest.approvable, {'endpoint': 'approve', 'label': 'Approve'} if can_approve else None) }}
+  {% else %}<p class="empty">No packet is waiting.</p>{% endif %}
+</section>
+
+<section class="panel" aria-labelledby="fill-h">
+  <h2 id="fill-h">Fill only <span class="count">{{ digest.fill_only|length }}</span></h2>
+  <p class="small">Mira auto-submits only {{ ats_list|map('label')|join(', ') }} packets. Mira fills the rest and you submit these yourself.</p>
+  {% if digest.fill_only %}{{ rows(digest.fill_only) }}
+  {% else %}<p class="empty">None.</p>{% endif %}
+</section>
+{% endblock %}

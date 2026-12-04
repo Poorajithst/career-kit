@@ -17,7 +17,14 @@ import {
   resumeToFillValue,
   toMiraProfile,
 } from './to-fill';
-import type { Candidate, FillReport, PacketMatch, PacketSummary, TrackerError } from './types';
+import type {
+  Automation,
+  Candidate,
+  FillReport,
+  PacketMatch,
+  PacketSummary,
+  TrackerError,
+} from './types';
 
 export interface ExecInput {
   fillMap: Record<string, string>;
@@ -40,6 +47,8 @@ export interface ExecResult {
   error: string | null;
   /** FILL reached the page but no report came back; fields may be partly filled. */
   lostReply?: true;
+  /** The frame and document FILL was delivered to (set by the executor). */
+  frame?: { frameId: number; documentId: string };
 }
 
 export type BlockReason =
@@ -63,6 +72,8 @@ export type TrackerOutcome =
       report: FillReport;
       exec: ExecResult;
       reportSaved: boolean;
+      /** The match's `automation` block (kit-1.4), for the auto-submit decision. */
+      automation: Automation;
       /** The page never reported back; the run is recorded with a "fill report lost" item. */
       replyLost?: true;
     }
@@ -213,11 +224,26 @@ export async function runTrackerFill(deps: {
   if (exec.lostReply) {
     const report = lostReport(tabUrl);
     const ack = await client.postPrefilled(m.packet.id, report);
-    return { kind: 'filled', packet: m.packet, report, exec, reportSaved: ack.ok, replyLost: true };
+    return {
+      kind: 'filled',
+      packet: m.packet,
+      report,
+      exec,
+      reportSaved: ack.ok,
+      automation: m.automation,
+      replyLost: true,
+    };
   }
   if (exec.error) return failure(exec.error);
 
   const report = buildFillReport(exec.logs, tabUrl);
   const ack = await client.postPrefilled(m.packet.id, report);
-  return { kind: 'filled', packet: m.packet, report, exec, reportSaved: ack.ok };
+  return {
+    kind: 'filled',
+    packet: m.packet,
+    report,
+    exec,
+    reportSaved: ack.ok,
+    automation: m.automation,
+  };
 }

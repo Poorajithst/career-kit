@@ -79,3 +79,7 @@ mira:
   install: true
   browser: edge
   customize: "no"
+automation:
+  auto_submit: false
+  daily_cap: 5
+  password_manager: browser

@@ -4,8 +4,8 @@
   python3 engine/web.py               -> http://127.0.0.1:5057
   python3 engine/web.py --port 5060
 
-Database: $CT_DB, else me/tracker.db. API token: $CT_API_TOKEN_FILE, else me/.api_token (created on first
-run, permissions 0600; shown on the Settings page, never printed here).
+Database: $CT_DB, else me/tracker.db; brought up to date on start, like `ct.py init`. API token: $CT_API_TOKEN_FILE,
+else me/.api_token (created on first run, permissions 0600; shown on the Settings page, never printed here).
 """
 import argparse
 import os
@@ -16,6 +16,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import paths  # noqa: E402
+import repo  # noqa: E402
 from web import create_app  # noqa: E402  (the engine/web/ package, not this file)
 
 
@@ -28,6 +29,7 @@ def main(argv=None):
     db = pathlib.Path(os.environ.get("CT_DB") or paths.db())
     if not db.exists():
         raise SystemExit(f"{db} not found; run: python3 engine/ct.py init")
+    repo.Repo(db).init()        # a database made by an earlier version gets its new tables and columns first
     app = create_app(db_path=db, port=args.port)
     print(f"Career Campaign on http://127.0.0.1:{args.port}/  (database {db}; API token file "
           f"{app.config['TOKEN_FILE']})", flush=True)

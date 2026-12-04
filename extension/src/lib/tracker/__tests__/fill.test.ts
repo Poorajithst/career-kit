@@ -257,6 +257,7 @@ describe('runTrackerFill: fill', () => {
     expect(client.postPrefilled).toHaveBeenCalledWith(12, buildFillReport(LOGS, TAB_URL));
     expect(outcome).toMatchObject({ kind: 'filled', reportSaved: true, packet: { id: 12 } });
     if (outcome.kind === 'filled') {
+      expect(outcome.automation).toEqual(match200.automation);
       expect(outcome.report.unmatched.map((u) => u.reason)).toEqual(['no-value', 'hidden']);
     }
   });

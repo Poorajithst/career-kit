@@ -244,9 +244,9 @@ class SetupCommandTest(unittest.TestCase):
         order = start.split("Interview order:", 1)[1]
         self.assertLess(order.index("**forms**"), order.index("**mira**"))
         self.assertIn("`mira`", start)
-        tail = flat(text.split("## Not in this version yet", 1)[1])
-        self.assertNotIn("extension", tail)
-        self.assertIn("automation", tail)
+        self.assertLess(order.index("**mira**"), order.index("**automation**"))
+        self.assertIn("automation", meta["argument-hint"])
+        self.assertNotIn("## Not in this version yet", text)
 
     def test_token_files_are_never_read(self):
         """Claude never reads the token files; the user copies the token in their own terminal."""

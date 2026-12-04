@@ -3,7 +3,7 @@
   - Host check: only 127.0.0.1:<port> and localhost:<port> are served (blocks DNS rebinding).
   - API auth: every /api/ request needs "Authorization: Bearer <token>". Header-only, never a cookie, so a
     malicious page cannot ride on the browser's credentials (the API is CSRF-safe by construction). The scoped
-    token in me/.autofill_token (the extension's) opens only the five autofill endpoints (AUTOFILL_ENDPOINTS).
+    token in me/.autofill_token (the extension's) opens only the six autofill endpoints (AUTOFILL_ENDPOINTS).
   - CSRF: every UI write (POST/PUT/PATCH/DELETE outside /api/) needs the session's token, sent as the form field
     csrf_token or the X-CSRF-Token header; cross-site Origin / Sec-Fetch-Site requests are refused outright.
   - Security headers on every response.
@@ -78,9 +78,9 @@ def check_host():
     return None
 
 
-# The five autofill endpoints (contract 3.1-3.5): the only ones the scoped token me/.autofill_token opens.
+# The six autofill endpoints (contract 3.1-3.6): the only ones the scoped token me/.autofill_token opens.
 AUTOFILL_ENDPOINTS = frozenset({"api.profile", "api.match_packet", "api.packet_resume", "api.packet_prefilled",
-                                "api.packet_submitted"})
+                                "api.packet_submitted", "api.packet_claim"})
 
 
 def read_token(path) -> str | None:
@@ -90,7 +90,7 @@ def read_token(path) -> str | None:
 
 def token_kind(sent: str) -> str | None:
     """Constant-time check. "api" for the full API token (any endpoint); "autofill" for the scoped autofill token,
-    on the five autofill endpoints only; None otherwise."""
+    on the six autofill endpoints only; None otherwise."""
     sent_b = sent.encode()
     if hmac.compare_digest(sent_b, current_app.config["API_TOKEN"].encode()):
         return "api"

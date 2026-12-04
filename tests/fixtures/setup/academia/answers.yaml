@@ -70,3 +70,7 @@ forms:
   outbound: ask
 mira:
   install: false
+automation:
+  auto_submit: false
+  daily_cap: 5
+  password_manager: browser

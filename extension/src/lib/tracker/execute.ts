@@ -112,6 +112,12 @@ interface FillReply {
   notDelivered?: string;
 }
 
+/** FILL reached the content script and it did not refuse the payload. */
+function delivered(reply: FillReply | undefined): boolean {
+  if (reply?.notDelivered) return false;
+  return !(reply?.error && REFUSED_BEFORE_FILL.has(reply.error));
+}
+
 function toExecResult(
   reply: FillReply | undefined,
   pageUrl: string,
@@ -199,6 +205,10 @@ export function createTrackerExecutor(deps: ExecutorDeps): TrackerExecutor {
         const text = e instanceof Error ? e.message : String(e);
         return NOT_DELIVERED.test(text) ? { notDelivered: text } : { error: text };
       });
-    return toExecResult(reply as FillReply, pageUrl, choice.blockedOrigins);
+    const res = toExecResult(reply as FillReply, pageUrl, choice.blockedOrigins);
+    // The auto-submit messages go to this frame and document only (contract §9).
+    return delivered(reply as FillReply)
+      ? { ...res, frame: { frameId: choice.frameId, documentId: choice.documentId } }
+      : res;
   };
 }

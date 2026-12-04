@@ -6,6 +6,8 @@ import { prepareAndFillWorkdayExperience } from '@/lib/autofill/workday/experien
 import { dedupeLogs } from '@/lib/autofill/pipeline';
 import type { FillOverlay } from '@/lib/overlay/fill-overlay';
 import { countFormFields, frameIdentity } from '@/lib/tracker/frame-policy';
+import { checkPage } from '@/lib/submit/page-check';
+import { pressSubmit } from '@/lib/submit/press';
 
 export default defineContentScript({
   matches: ['<all_urls>'],
@@ -80,6 +82,18 @@ export default defineContentScript({
         );
         // Fork: report this frame's real origin; the SW vets frames on it.
         sendResponse({ hasForm, isTop: window === window.top, formElements, ...frameIdentity() });
+        return true;
+      }
+
+      // Fork (kit-1.4 auto-submit, contract §9): the page side of an approved submit.
+      // SUBMIT_CHECK only reads the page. SUBMIT_PRESS is the one approved press: the
+      // service worker sends it only after every stop passed and the claim succeeded.
+      if (message.type === 'SUBMIT_CHECK') {
+        sendResponse(checkPage(document));
+        return true;
+      }
+      if (message.type === 'SUBMIT_PRESS') {
+        sendResponse(pressSubmit(document));
         return true;
       }
 

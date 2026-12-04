@@ -20,7 +20,7 @@ const ats = z.enum([
   'amazon',
   'other',
 ]);
-const status = z.enum(['draft', 'ready', 'prefilled', 'submitted', 'abandoned']);
+const status = z.enum(['draft', 'ready', 'approved', 'prefilled', 'submitted', 'abandoned']);
 const id = z.number().int().positive();
 const month = z.number().int().min(1).max(12);
 const year = z.number().int().min(1950).max(2100);
@@ -118,6 +118,8 @@ const packetSchema = z.object({
   account_email: text(255).nullable(),
   prepared_at: text(40),
   prefilled_at: text(40).nullable(),
+  approved_at: text(40).nullable(),
+  pressed_at: text(40).nullable(),
   resume: z.object({
     filename: text(255),
     sha256: z.string().regex(/^[0-9a-f]{64}$/),
@@ -130,6 +132,12 @@ export const matchSchema = z.object({
   packet: packetSchema,
   profile: identitySchema,
   answers: z.object({ standard: standardSchema, custom: customSchema }),
+  automation: z.strictObject({
+    auto_submit: z.boolean(),
+    daily_cap: z.number().int().min(1).max(10),
+    used_today: z.number().int().nonnegative(),
+    eligible: z.boolean(),
+  }),
 });
 
 export const candidatesSchema = z
@@ -149,7 +157,7 @@ export const candidatesSchema = z
 
 export const prefilledAckSchema = z.object({
   packet_id: id,
-  status: z.literal('prefilled'),
+  status: z.enum(['prefilled', 'approved']),
   prefilled_at: text(40),
   runs: z.number().int().nonnegative(),
 });
@@ -163,6 +171,14 @@ export const submittedAckSchema = z.object({
   sha256: z.string().regex(/^[0-9a-f]{64}$/),
   sent_copy: text(1000),
   already_submitted: z.boolean(),
+});
+
+export const claimAckSchema = z.object({
+  packet_id: id,
+  claimed_at: text(40),
+  used_today: z.number().int().nonnegative(),
+  daily_cap: z.number().int().min(1).max(10),
+  already_claimed: z.boolean(),
 });
 
 export const envelopeSchema = z.object({

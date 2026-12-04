@@ -4,9 +4,12 @@
  * like a confirmation page. Session storage is not readable by content scripts
  * (default TRUSTED_CONTEXTS access) and is gone when the browser closes.
  */
-import type { PacketSummary, UnmatchedItem } from './types';
+import type { StopReason } from './auto-submit';
+import type { Automation, FillSource, PacketSummary, UnmatchedItem } from './types';
 
 export const TRACKER_TABS_KEY = 'mira_tracker_tabs';
+
+export type AutoState = 'running' | 'stopped' | 'clicked' | 'logged';
 
 export interface TabRecord {
   packet: PacketSummary;
@@ -18,6 +21,26 @@ export interface TabRecord {
   applicationId?: number;
   /** FILL was sent but the page never reported back. */
   replyLost?: boolean;
+  /** The frame and document FILL was delivered to; SUBMIT_CHECK / SUBMIT_PRESS go there only. */
+  frame?: { frameId: number; documentId: string };
+  /** When the fill finished (ms since the epoch). */
+  filledAt?: number;
+  /** The match's `automation` block at fill time. */
+  automation?: Automation;
+  /** The last report's filled items, never their values. */
+  filled?: Array<{ label: string; category: string | null; source: FillSource | null }>;
+  /** The fill was started from the side panel (fill button or packet pick), D3. */
+  fromPanel?: boolean;
+  /**
+   * The auto-submit run for this fill, persisted from its start (R13): `running` while it
+   * checks and claims, `clicked` before Submit is pressed, then `stopped` or `logged`.
+   */
+  auto?: {
+    state: AutoState;
+    stop?: StopReason;
+    message: string;
+    clickedAt?: number;
+  };
 }
 
 export interface TabStore {

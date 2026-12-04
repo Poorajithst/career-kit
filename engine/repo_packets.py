@@ -8,8 +8,11 @@ Import `repo` (not this module) first: repo.py imports this module just before i
   packet_for_posting / packets_view / match_packets                                              (contract 3.2)
   frozen_resume / verify_frozen                                                                  (contract 3.3)
   mark_prefilled     record a fill report; repeatable                                            (contract 3.4)
-  submit_packet      log the send from the frozen copy, once                                     (contract 3.5)
+  submit_packet      log the send from the frozen copy, once; mode manual or auto                (contract 3.5)
   abandon_packet
+  approve_packet / revoke_packet   the user's auto-submit approval (Approvals page only)        (contract 7)
+  claim_auto_submit  take one of today's auto-submit slots, under the daily cap; once per approval (contract 7)
+  auto_used_today / last_pressed_at / automation_for / approval_digest / finish_packets
 
 Every write runs in one BEGIN IMMEDIATE transaction with its event, and file copies come last inside it, so a failed
 copy rolls the database back and two clicks at once cannot both log a send.
@@ -17,6 +20,7 @@ copy rolls the database back and two clicks at once cannot both log a send.
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import datetime as dt
 import hashlib
 import json
@@ -28,23 +32,98 @@ import sqlite3
 import autofill
 import match_key as mk
 import repo
+from automation import AUTO_SUBMIT_ATS, Automation
 
 MAX_RESUME_BYTES = 5 * 1024 * 1024        # Mira's MAX_FILE_SIZE (contract 8)
 MAX_JD_BYTES = 2 * 1024 * 1024
 MAX_RUNS = 20                             # fill-report runs kept per packet (contract 3.4)
-OPEN_STATUSES = ("ready", "prefilled")
+OPEN_STATUSES = ("ready", "prefilled", "approved")
+APPROVABLE = ("ready", "prefilled")
 SAVE_STATUSES = ("draft", "ready")
-ABANDONABLE = ("draft", "ready", "prefilled")
+ABANDONABLE = ("draft", "ready", "prefilled", "approved")
+SUBMIT_MODES = ("manual", "auto")
 _KEEP_ON_UPDATE = ("answers_json", "account_email", "applicant_count", "source", "notes", "jd_snapshot")
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-_SELECT = ("SELECT pk.*, e.name AS employer, p.title FROM packets pk JOIN postings p ON p.id = pk.posting_id "
-           "JOIN employers e ON e.id = p.employer_id")
+# A posting with an applications row, or status applied / closed, is done: its packet is never approved, claimed or
+# auto-submitted again, whatever the packet's own status says (a send logged by hand leaves it open; contract 7).
+_POSTING_DONE = ("(p.status IN ('applied', 'closed') "
+                 "OR EXISTS (SELECT 1 FROM applications a WHERE a.posting_id = p.id))")
+# pressed_at: the latest auto_claims row of the packet. That log is append-only, so the press history outlives a revoke
+# or a rebuild (both clear auto_claimed_at).
+_PRESSED_AT = "SELECT MAX(c.claimed_at) FROM auto_claims c WHERE c.packet_id = pk.id"
+_SELECT = (f"SELECT pk.*, e.name AS employer, p.title, ({_PRESSED_AT}) AS pressed_at FROM packets pk "
+           "JOIN postings p ON p.id = pk.posting_id JOIN employers e ON e.id = p.employer_id")
 _ORDER = " ORDER BY pk.prepared_at DESC, pk.id DESC"
 
 
 def utc_now() -> str:
     """Now in UTC as 2026-11-29T21:04:05Z (contract 1)."""
     return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def local_day_bounds(now: dt.datetime) -> tuple[str, str]:
+    """UTC stamps of local midnight of `now`'s local date and of the next local midnight (a naive `now` is local).
+    Each midnight is converted with its own UTC offset, so a daylight-saving change is respected."""
+    day = now.astimezone().date()
+    midnight = dt.datetime.combine(day, dt.time())
+    return repo._utc_stamp(midnight), repo._utc_stamp(midnight + dt.timedelta(days=1))
+
+
+def local_stamp(stamp: str) -> str:
+    """'2026-12-03T15:04:05Z' (UTC) -> '2026-12-03 10:04' in local time; anything else is returned as given."""
+    try:
+        return dt.datetime.fromisoformat(str(stamp).replace("Z", "+00:00")).astimezone().strftime("%Y-%m-%d %H:%M")
+    except ValueError:
+        return str(stamp)
+
+
+def pressed_note(packet: dict) -> str | None:
+    """The warning for a packet Mira pressed Submit for that has no logged send (Approvals page, ct.py digest)."""
+    if packet.get("status") == "submitted" or not packet.get("pressed_at"):
+        return None
+    return (f"Mira pressed Submit on {local_stamp(packet['pressed_at'])}; no confirmation logged. "
+            "Check the employer's site before approving again.")
+
+
+def _now(now) -> dt.datetime:
+    return now if now is not None else dt.datetime.now().astimezone()
+
+
+def _check_auto_on(automation: Automation):
+    if not automation.auto_submit:
+        why = (f"settings.yaml has a problem: {automation.problem}" if automation.problem
+               else "turn it on in settings.yaml (automation.auto_submit: true)")
+        raise repo.ConflictError(f"auto-submit is off; {why}", code="auto_submit_off")
+
+
+def _check_auto_ats(row):
+    if row["ats"] not in AUTO_SUBMIT_ATS:
+        raise repo.ConflictError(f"packet #{row['id']} is on {row['ats']}; auto-submit works only on "
+                                 f"{', '.join(AUTO_SUBMIT_ATS)}", code="auto_submit_ats")
+
+
+def _not_approved(row) -> repo.ConflictError:
+    return repo.ConflictError(f"packet #{row['id']} is {row['status']}, not approved", code="not_approved")
+
+
+def _posting_done(con, posting_id) -> bool:
+    row = con.execute(f"SELECT {_POSTING_DONE} FROM postings p WHERE p.id = ?", (posting_id,)).fetchone()
+    return row is None or bool(row[0])
+
+
+def _check_posting_open(con, row):
+    """packet_closed when the packet's posting is done (_POSTING_DONE)."""
+    if _posting_done(con, row["posting_id"]):
+        raise repo.ConflictError(f"posting #{row['posting_id']} is already applied; Mira will not submit it again",
+                                 code="packet_closed")
+
+
+def _check_submit(row, mode):
+    if row["status"] not in OPEN_STATUSES:
+        raise _closed(row)
+    if mode == "auto" and (row["status"] != "approved" or not row["auto_claimed_at"]):
+        raise repo.ConflictError(f"packet #{row['id']} has no auto-submit claim ({row['status']}); "
+                                 "claim it first or submit it by hand", code="not_claimed")
 
 
 def _sha(data: bytes) -> str:
@@ -145,7 +224,8 @@ class PacketsMixin:
         values = {**self._packet_fields(apply_url, ats, answers, account_email, applicant_count, source, notes),
                   "resume_file": src.relative_to(self.out_dir.resolve().parent).as_posix(),
                   "resume_sha256": _sha(data), "status": status, "prepared_at": utc_now(),
-                  "jd_snapshot": f"jd/{jd_name}" if jd_bytes is not None else None}
+                  "jd_snapshot": f"jd/{jd_name}" if jd_bytes is not None else None,
+                  "approved_at": None, "auto_claimed_at": None}     # a rebuilt packet must be approved again
         try:
             with self.connect() as con:
                 con.execute("BEGIN IMMEDIATE")
@@ -274,16 +354,21 @@ class PacketsMixin:
 
     # ---- fill report, submit, abandon --------------------------------------------------------------------------
     @staticmethod
-    def _open_row(con, packet_id) -> dict:
+    def _row(con, packet_id) -> dict:
         row = con.execute("SELECT * FROM packets WHERE id = ?", (packet_id,)).fetchone()
         if row is None:
             raise repo.NotFoundError(f"packets #{packet_id} not found")
-        if row["status"] not in OPEN_STATUSES:
-            raise _closed(row)
         return dict(row)
 
+    def _open_row(self, con, packet_id) -> dict:
+        row = self._row(con, packet_id)
+        if row["status"] not in OPEN_STATUSES:
+            raise _closed(row)
+        return row
+
     def mark_prefilled(self, packet_id, report: dict, *, actor="extension") -> dict:
-        """Record one fill run (contract 3.4): status prefilled, first prefilled_at kept, last 20 runs kept."""
+        """Record one fill run (contract 3.4): status prefilled (an approved packet stays approved), first
+        prefilled_at kept, last 20 runs kept."""
         packet_id = self._id(packet_id)
         report = autofill.validate_report(report)
         now = utc_now()
@@ -292,43 +377,46 @@ class PacketsMixin:
             row = self._open_row(con, packet_id)
             runs = (_runs(row) + [{"at": now, **report}])[-MAX_RUNS:]
             first = row["prefilled_at"] or now
-            con.execute("UPDATE packets SET status = 'prefilled', prefilled_at = ?, fill_report_json = ? WHERE id = ?",
-                        (first, json.dumps({"runs": runs}), packet_id))
+            status = "approved" if row["status"] == "approved" else "prefilled"
+            con.execute("UPDATE packets SET status = ?, prefilled_at = ?, fill_report_json = ? WHERE id = ?",
+                        (status, first, json.dumps({"runs": runs}), packet_id))
             repo.insert_event(con, "prefilled", f"prefilled {len(report['filled'])} fields, "
                               f"{len(report['unmatched'])} left for you ({row['ats']})", actor,
                               posting_id=row["posting_id"])
-        return {"packet_id": packet_id, "status": "prefilled", "prefilled_at": first, "runs": len(runs)}
+        return {"packet_id": packet_id, "status": status, "prefilled_at": first, "runs": len(runs)}
 
-    def submit_packet(self, packet_id, *, actor="extension", url=None) -> dict:
+    def submit_packet(self, packet_id, *, actor="extension", url=None, mode="manual") -> dict:
         """Log the send from the frozen copy (contract 3.5). A second call returns the first result with
-        already_submitted true and writes nothing."""
+        already_submitted true and writes nothing. mode "auto" needs an approved packet with a claim (not_claimed);
+        "manual" works from every open status."""
         packet_id = self._id(packet_id)
+        if mode not in SUBMIT_MODES:
+            raise repo.ValidationError(f"mode must be one of: {', '.join(SUBMIT_MODES)} (got '{mode}')")
         if url is not None:
             autofill.check_http_url(url)
         pk = self.packet_view(packet_id)
         if pk["status"] == "submitted":
             return self._submitted(pk, already=True)
-        if pk["status"] not in OPEN_STATUSES:
-            raise _closed(pk)
+        _check_submit(pk, mode)
         path, sha = self.verify_frozen(pk)
         try:
             with self.connect() as con:
                 con.execute("BEGIN IMMEDIATE")
-                row = dict(con.execute("SELECT * FROM packets WHERE id = ?", (packet_id,)).fetchone())
+                row = self._row(con, packet_id)
                 if row["status"] != "submitted":           # a second click that raced the first one logs nothing
-                    self._submit_tx(con, row, path, sha, actor)
+                    self._submit_tx(con, row, path, sha, actor, mode)
         except sqlite3.IntegrityError as e:
             raise repo.ConflictError(f"rejected: {e} (already applied? fix by hand)") from None
         return self._submitted(self.packet_view(packet_id), already=row["status"] == "submitted")
 
-    def _submit_tx(self, con, row, path, sha, actor):
-        if row["status"] not in OPEN_STATUSES:
-            raise _closed(row)
+    def _submit_tx(self, con, row, path, sha, actor, mode):
+        _check_submit(row, mode)
         app = con.execute("SELECT id FROM applications WHERE posting_id = ?", (row["posting_id"],)).fetchone()
         if app is not None:
             raise repo.ConflictError(f"posting #{row['posting_id']} already has application #{app['id']}; fix by hand",
                                      code="conflict")
-        con.execute("UPDATE packets SET status = 'submitted', submitted_at = ? WHERE id = ?", (utc_now(), row["id"]))
+        con.execute("UPDATE packets SET status = 'submitted', submitted_at = ?, submit_mode = ? WHERE id = ?",
+                    (utc_now(), mode, row["id"]))
         self._log_send(con, row["posting_id"], path, actor, expect_sha=sha,
                        summary=f"submitted packet #{row['id']}: sent {path.name} (sha256 {sha[:12]})")
 
@@ -341,7 +429,7 @@ class PacketsMixin:
                 "sent_copy": f"sent/{sha[:12]}_{pk['resume']['filename']}", "already_submitted": already}
 
     def abandon_packet(self, posting_id, reason="", *, actor="claude") -> dict:
-        """draft | ready | prefilled -> abandoned (posting unchanged), with a `packet` event."""
+        """draft | ready | prefilled | approved -> abandoned (posting unchanged), with a `packet` event."""
         posting_id = self._id(posting_id)
         reason = " ".join(str(reason or "").split())[:500]
         with self.connect() as con:
@@ -356,3 +444,122 @@ class PacketsMixin:
             repo.insert_event(con, "packet", "packet abandoned" + (f": {reason}" if reason else ""), actor,
                               posting_id=posting_id)
         return self.packet_view(row["id"])
+
+    # ---- approval and auto-submit claims (Plan 5) ----------------------------------------------------------------
+    def auto_used_today(self, now: dt.datetime | None = None, con=None) -> int:
+        """Auto-submit slots claimed today (local day of `now`), counted from the append-only auto_claims table, so a
+        slot stays used whatever became of the packet since (revoked, rebuilt, abandoned)."""
+        if con is None:
+            with self.connect() as own:
+                return self.auto_used_today(now, own)
+        start, end = local_day_bounds(_now(now))
+        return con.execute("SELECT COUNT(*) FROM auto_claims WHERE claimed_at >= ? AND claimed_at < ?",
+                           (start, end)).fetchone()[0]
+
+    def last_pressed_at(self, packet_id) -> str | None:
+        """When Mira last pressed Submit for this packet (its latest auto_claims row), on any approval; else None."""
+        with self.connect() as con:
+            row = con.execute("SELECT MAX(claimed_at) FROM auto_claims WHERE packet_id = ?",
+                              (self._id(packet_id),)).fetchone()
+        return row[0]
+
+    def approve_packet(self, packet_id, *, automation: Automation, actor="user") -> dict:
+        """ready | prefilled -> approved for auto-submit. Only the Approvals page calls this (actor user)."""
+        packet_id = self._id(packet_id)
+        with self.connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            row = self._row(con, packet_id)
+            _check_auto_on(automation)
+            if row["status"] not in APPROVABLE:
+                raise _closed(row)
+            _check_posting_open(con, row)
+            _check_auto_ats(row)
+            self.verify_frozen(row)
+            con.execute("UPDATE packets SET status = 'approved', approved_at = ? WHERE id = ?", (utc_now(), packet_id))
+            repo.insert_event(con, "packet", "packet approved for auto-submit by the user", actor,
+                              posting_id=row["posting_id"])
+        return self.packet_view(packet_id)
+
+    def revoke_packet(self, packet_id, *, actor="user") -> dict:
+        """approved -> prefilled (when it was filled) or ready; the approval and any claim are cleared."""
+        packet_id = self._id(packet_id)
+        with self.connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            row = self._row(con, packet_id)
+            if row["status"] != "approved":
+                raise _not_approved(row)
+            back = "prefilled" if row["prefilled_at"] else "ready"
+            con.execute("UPDATE packets SET status = ?, approved_at = NULL, auto_claimed_at = NULL WHERE id = ?",
+                        (back, packet_id))
+            repo.insert_event(con, "packet", "packet approval revoked", actor, posting_id=row["posting_id"])
+        return self.packet_view(packet_id)
+
+    def claim_auto_submit(self, packet_id, *, automation: Automation, now=None, actor="extension") -> dict:
+        """Take one of today's auto-submit slots for an approved packet, in one transaction so two tabs cannot both
+        take the last slot. A packet is pressed at most once per approval: one already claimed (on any day) answers
+        `already_claimed`, writes nothing and uses no slot. Revoking or rebuilding clears the claim."""
+        packet_id = self._id(packet_id)
+        now = _now(now)
+        with self.connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            row = self._row(con, packet_id)
+            self._check_claimable(con, row, automation)
+            if row["auto_claimed_at"]:
+                return self._claim_result(row, row["auto_claimed_at"], self.auto_used_today(now, con), automation,
+                                          already=True)
+            used = self.auto_used_today(now, con)
+            if used >= automation.daily_cap:
+                raise repo.ConflictError(f"daily cap reached: {used} of {automation.daily_cap} used today",
+                                         code="daily_cap")
+            stamp = repo._utc_stamp(now)
+            con.execute("UPDATE packets SET auto_claimed_at = ? WHERE id = ?", (stamp, packet_id))
+            con.execute("INSERT INTO auto_claims (packet_id, claimed_at) VALUES (?, ?)", (packet_id, stamp))
+            repo.insert_event(con, "packet", f"auto-submit claimed: {used + 1} of {automation.daily_cap} today "
+                              f"({row['ats']})", actor, posting_id=row["posting_id"])
+        return self._claim_result(row, stamp, used + 1, automation, already=False)
+
+    def _check_claimable(self, con, row, automation):
+        _check_auto_on(automation)
+        if row["status"] != "approved":
+            raise _not_approved(row)
+        _check_posting_open(con, row)
+        _check_auto_ats(row)
+        self.verify_frozen(row)
+
+    @staticmethod
+    def _claim_result(row, claimed_at, used, automation, *, already) -> dict:
+        return {"packet_id": row["id"], "claimed_at": claimed_at, "used_today": used,
+                "daily_cap": automation.daily_cap, "already_claimed": already}
+
+    def automation_for(self, packet: dict, automation: Automation, now=None) -> dict:
+        """Whether the extension may auto-submit this packet now (it still has to claim). A packet already claimed
+        under this approval is never eligible again: Mira presses Submit at most once per approval. Nor is one whose
+        posting is done (a send logged by hand)."""
+        now = _now(now)
+        with self.connect() as con:
+            used = self.auto_used_today(now, con)
+            done = _posting_done(con, packet["posting_id"])
+        eligible = (automation.auto_submit and packet["status"] == "approved" and packet["ats"] in AUTO_SUBMIT_ATS
+                    and not packet.get("auto_claimed_at") and used < automation.daily_cap
+                    and not done)
+        return {"auto_submit": automation.auto_submit, "daily_cap": automation.daily_cap, "used_today": used,
+                "eligible": bool(eligible)}
+
+    def approval_digest(self, automation: Automation, now=None) -> dict:
+        """What the Approvals page shows: approved packets, open ones that could be approved, and fill-only ones.
+        A packet whose posting is done (a send logged by hand, or applied / closed) is listed nowhere. Each row has
+        `pressed_note`, the warning when Mira pressed Submit for it before (else None)."""
+        used = self.auto_used_today(now)
+        rows = [{**r, "pressed_note": pressed_note(r)} for r in self._packet_rows(
+            f"pk.status IN ({', '.join('?' * len(OPEN_STATUSES))}) AND NOT {_POSTING_DONE}", OPEN_STATUSES)]
+        waiting = [r for r in rows if r["status"] in APPROVABLE]
+        return {"automation": dataclasses.asdict(automation), "used_today": used,
+                "remaining": max(0, automation.daily_cap - used),
+                "approved": [r for r in rows if r["status"] == "approved"],
+                "approvable": [r for r in waiting if r["ats"] in AUTO_SUBMIT_ATS],
+                "fill_only": [r for r in waiting if r["ats"] not in AUTO_SUBMIT_ATS]}
+
+    def finish_packets(self) -> list[dict]:
+        """Packets filled in a tab but not yet sent: prefilled, or approved and already filled."""
+        return self._packet_rows("pk.status = 'prefilled' "
+                                 "OR (pk.status = 'approved' AND pk.prefilled_at IS NOT NULL)")

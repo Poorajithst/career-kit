@@ -150,10 +150,14 @@ CREATE TABLE IF NOT EXISTS packets (
   resume_sha256 TEXT NOT NULL,                           -- of the frozen copy packets/<id>/<name>
   answers_json TEXT NOT NULL DEFAULT '{"standard": {}, "custom": []}',
   account_email TEXT,
-  status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'ready', 'prefilled', 'submitted', 'abandoned')),
+  status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'ready', 'prefilled', 'approved', 'submitted',
+                                                         'abandoned')),
   prepared_at TEXT NOT NULL,                             -- UTC ISO-8601 ...Z
   prefilled_at TEXT,
   submitted_at TEXT,
+  approved_at TEXT,                                      -- UTC; set only on the Approvals page (actor user)
+  auto_claimed_at TEXT,                                  -- UTC; the auto-submit slot this packet took
+  submit_mode TEXT CHECK (submit_mode IN ('manual', 'auto')),
   jd_snapshot TEXT,
   applicant_count INTEGER,
   source TEXT CHECK (source IN ('linkedin', 'feed', 'referral', 'other')),
@@ -161,6 +165,15 @@ CREATE TABLE IF NOT EXISTS packets (
   notes TEXT
 );
 CREATE INDEX IF NOT EXISTS packets_match_key ON packets(match_key);
+
+-- Auto-submit slots taken (Plan 5, D4). Append-only, one row per new claim; the daily cap counts these rows, so a
+-- revoked or rebuilt packet never gives a used slot back. No foreign key: a packets rebuild must not trip it.
+CREATE TABLE IF NOT EXISTS auto_claims (
+  id INTEGER PRIMARY KEY,
+  packet_id INTEGER NOT NULL,
+  claimed_at TEXT NOT NULL                               -- UTC ISO-8601 ...Z
+);
+CREATE INDEX IF NOT EXISTS auto_claims_day ON auto_claims (claimed_at);
 
 -- Activity log (autofill-design.md 7.1). Append-only.
 CREATE TABLE IF NOT EXISTS events (

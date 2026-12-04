@@ -47,12 +47,15 @@ Claude never writes these files directly. It records your answers in `me/setup/a
 is copied to `me/setup/backups/` first. Setup never asks for a password. To see what is done, run
 `python3 engine/setup_write.py --status`; to redo one section, run `/setup <section>` (for example `/setup pack`).
 
-Not in this version yet: the automation choices (submitting approved packets, a daily cap, filling logins).
+Auto-submit (off by default): `/setup automation` sets whether Mira may submit packets you approved, a daily cap
+and your password manager. You approve each packet yourself on the tracker's Approvals page; Claude never does.
 
 ## Autofill (Mira)
 
 Mira is a browser extension that fills application forms from your `me/profile.yaml` and reports each fill to the
-tracker. It never presses Submit. It is a fork of [Mira](https://github.com/hyunwoo312/mira) by Hyunwoo Kim (MIT).
+tracker. It presses Submit only for packets you approved on the tracker's Approvals page, after a 10-second countdown
+you can cancel, within your daily cap; auto-submit is off by default. It is a fork of
+[Mira](https://github.com/hyunwoo312/mira) by Hyunwoo Kim (MIT).
 
 - Install: run `/setup mira`. You load the prebuilt extension unpacked from the kit's `extension/dist` folder in
   `chrome://extensions` (Edge: `edge://extensions`), so no Node is needed. Claude walks you through each click.
@@ -116,6 +119,8 @@ employer is listed in both lists.
 python3 engine/ct.py init          # create me/tracker.db and load your role tracks
 python3 engine/web.py              # http://127.0.0.1:5057
 ```
+
+Upgrading: `ct.py init` and the web app's start both bring an older `me/tracker.db` up to date, keeping every row.
 
 ## Run the tests
 
