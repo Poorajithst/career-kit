@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/readme-hero.png" width="480" alt="PURA">
+</p>
+
 # PURA for career-kit
 
 A Chrome extension that fills job applications on Ashby, Greenhouse, Lever, Workday and iCIMS.
