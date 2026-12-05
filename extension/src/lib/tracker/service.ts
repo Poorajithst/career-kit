@@ -52,7 +52,7 @@ import type { Candidate, PacketSummary, TrackerError, UnmatchedItem } from './ty
 export { TRACKER_PORT };
 
 export const AMBIGUOUS_FILL_MESSAGE =
-  'More than one packet matches this page. Pick one in the side panel; nothing was filled.';
+  'Pick the packet for this page in the side panel; nothing was filled.';
 
 export interface TrackerView {
   state: 'matched' | 'ambiguous' | 'blocked' | 'filled' | 'submitted';

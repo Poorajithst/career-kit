@@ -53,11 +53,30 @@ def _needs_pick(url, row) -> str | None:
     return tab_host if tab_host is not None and mk.host_of(row["apply_url"]) != tab_host else None
 
 
-def _matched(row):
-    """The 200 `data` for one packet, with the automation state read from settings.yaml on this request."""
+def _matched(row, *, site_only=False):
+    """The 200 `data` for one packet, with the automation state read from settings.yaml on this request. A packet
+    served by a site match (kit-1.5) is fill-only: never eligible for auto-submit."""
     data = autofill.merge_for_match(autofill.load_profile(current_app.config["PROFILE_PATH"]), row)
-    data["automation"] = _repo().automation_for(row, automation.load(current_app.config["SETTINGS_PATH"]))
+    state = _repo().automation_for(row, automation.load(current_app.config["SETTINGS_PATH"]))
+    data["automation"] = {**state, "eligible": False} if site_only else state
     return ok(data)
+
+
+def _site_match(url, picked):
+    """No packet has the page's key: offer the open packets on the same host as candidates, and serve one only
+    when the user picked it (contract 3.2, kit-1.5)."""
+    site = _repo().open_packets_on_site(url)
+    if picked is not None:
+        chosen = [r for r in site if str(r["id"]) == picked.strip()]
+        if not chosen:
+            return security.api_error(404, "no_packet", f"packet #{picked} is not an open packet on this site")
+        return _matched(chosen[0], site_only=True)
+    if not site:
+        return security.api_error(404, "no_packet", "no packet matches this page; prepare one with ct.py packet")
+    n = len(site)
+    msg = (f"no packet has this page's address; {n} open packet{'s' if n > 1 else ''} on {mk.host_of(url)}: "
+           "pick the one you are applying to")
+    return security.api_error(409, "ambiguous_match", msg, data={"candidates": [_candidate(r) for r in site]})
 
 
 @bp.get("/packets/match")
@@ -66,10 +85,10 @@ def match_packet():
     url = request.args.get("url", "")
     rows = _repo().match_packets(url)
     autofill.load_profile(current_app.config["PROFILE_PATH"])      # 409 profile_not_approved before any match
-    if not rows:
-        return security.api_error(404, "no_packet", "no packet matches this page; prepare one with ct.py packet")
-    open_rows = [r for r in rows if r["status"] in repo_packets.OPEN_STATUSES]
     picked = request.args.get("packet_id")
+    if not rows:
+        return _site_match(url, picked)
+    open_rows = [r for r in rows if r["status"] in repo_packets.OPEN_STATUSES]
     if picked is not None:
         chosen = [r for r in open_rows if str(r["id"]) == picked.strip()]
         if not chosen:

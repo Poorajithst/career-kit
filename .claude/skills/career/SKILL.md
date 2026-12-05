@@ -80,7 +80,7 @@ failure, not a warning.
 | `python3 engine/ct.py report` | Write the dashboard and the playbook page |
 | `python3 engine/ct.py ls claims` | The claims ledger (also `ls stories`, `ls postings status=found`) |
 | `python3 engine/ct.py add claims claim="<claim>" value="<value>" source="<source>" status=candidate_stated` | Record a fact the user stated |
-| `python3 engine/ct.py packet <posting id> me/out/pdf/<stem>.pdf --url <url> --jd <jd file>` | Application packet for the extension |
+| `python3 engine/ct.py packet <posting id> me/out/pdf/<stem>.pdf --url <url> --jd <jd file>` | Application packet for the extension. Use the application form's URL when you can see it; a packet saved with the job page is still offered as a pick on the same site's form, fill-only |
 | `python3 engine/ct.py note "<text>"` | Add a line to the activity log |
 | `python3 engine/ct.py resume-text <file>` | Read a PDF, DOCX or text resume as text |
 | `python3 engine/ct.py doctor` | Check Python, packages, Chrome or Edge, and poppler |

@@ -1,5 +1,5 @@
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { TrackerPanel } from '../tracker-panel';
+import { PICK_MANY, PICK_ONE, TrackerPanel } from '../tracker-panel';
 import match200 from '@/lib/tracker/__tests__/fixtures/match-200.json';
 import ambiguous409 from '@/lib/tracker/__tests__/fixtures/ambiguous-409.json';
 import { OFFLINE_MESSAGE } from '@/lib/tracker/client';
@@ -85,6 +85,33 @@ describe('TrackerPanel', () => {
     expect(await screen.findByText(message)).toBeInTheDocument();
   });
 
+  it('one candidate (site match, kit-1.5) asks to confirm the job, then picks it', async () => {
+    const c = setupChrome((m) =>
+      m.type === 'TRACKER_LOOKUP'
+        ? lookup({
+            state: 'ambiguous',
+            candidates: [ambiguous409.data.candidates[0]!],
+            unmatched: [],
+            submitHint: false,
+          })
+        : lookup(view({ state: 'filled' })),
+    );
+    render(<TrackerPanel />);
+    expect(await screen.findByText(PICK_ONE)).toBeInTheDocument();
+    expect(screen.queryByText(PICK_MANY)).toBeNull();
+    const only = ambiguous409.data.candidates[0]!;
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: `Use packet #${only.packet_id} (${only.employer}: ${only.title})`,
+      }),
+    );
+    await waitFor(() =>
+      expect(c.sent('TRACKER_PICK')).toEqual([
+        [{ type: 'TRACKER_PICK', packetId: only.packet_id }],
+      ]),
+    );
+  });
+
   it('ambiguous lists candidates and pick sends TRACKER_PICK with packetId 12', async () => {
     const c = setupChrome((m) =>
       m.type === 'TRACKER_LOOKUP'
@@ -97,9 +124,7 @@ describe('TrackerPanel', () => {
         : lookup(view({ state: 'filled' })),
     );
     render(<TrackerPanel />);
-    expect(
-      await screen.findByText('More than one packet matches this page. Pick one:'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(PICK_MANY)).toBeInTheDocument();
     expect(
       screen.getByRole('button', {
         name: 'Use packet #15 (Example Research Institute: Senior Data Analyst (Remote))',

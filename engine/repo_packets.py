@@ -151,6 +151,13 @@ def _runs(row) -> list[dict]:
     return json.loads(row["fill_report_json"])["runs"] if row.get("fill_report_json") else []
 
 
+
+def _same_host(apply_url: str, host: str) -> bool:
+    try:
+        return mk.host_of(apply_url) == host
+    except ValueError:
+        return False
+
 class PacketsMixin:
     """Packet methods of repo.Repo. Relies on Repo's connect, _id, _coerce and its out/packets/jd/sent folders."""
 
@@ -194,6 +201,19 @@ class PacketsMixin:
         except ValueError as e:
             raise repo.ValidationError(f"url: {e}") from None
         return self._packet_rows("pk.match_key = ?", (key,))
+
+    def open_packets_on_site(self, url: str) -> list[dict]:
+        """Open packets whose apply_url is on the tab's host, newest prepared first (contract 3.2, kit-1.5). Used only
+        when no packet has the page's key, and served only after the user picks one: many employer sites put the
+        application form on another address than the job page the packet was saved with (finding F2)."""
+        autofill.check_http_url(url)
+        try:
+            host = mk.host_of(url)
+        except ValueError as e:
+            raise repo.ValidationError(f"url: {e}") from None
+        marks = ", ".join("?" * len(OPEN_STATUSES))
+        rows = self._packet_rows(f"pk.status IN ({marks})", OPEN_STATUSES)
+        return [r for r in rows if _same_host(r["apply_url"], host)]
 
     def frozen_resume(self, packet: dict) -> pathlib.Path:
         name = (packet.get("resume") or {}).get("filename") or pathlib.PurePath(packet["resume_file"]).name

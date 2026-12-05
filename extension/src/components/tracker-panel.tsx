@@ -173,11 +173,18 @@ function SubmitControl({ t }: { t: UseTracker }) {
   );
 }
 
+/** One candidate: a page on the packet's site with another address (kit-1.5), or a job-id-only match. */
+export const PICK_ONE =
+  'No packet has this exact page. If this is the job you are applying to, pick it:';
+export const PICK_MANY =
+  'More than one packet could match this page. Pick the one you are applying to:';
+
 function Picker({ t }: { t: UseTracker }) {
+  const candidates = t.candidates ?? [];
   return (
     <div className="space-y-1">
-      <div>More than one packet matches this page. Pick one:</div>
-      {(t.candidates ?? []).map((c) => (
+      <div>{candidates.length === 1 ? PICK_ONE : PICK_MANY}</div>
+      {candidates.map((c) => (
         <Button
           key={c.packet_id}
           size="sm"

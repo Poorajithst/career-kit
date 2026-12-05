@@ -691,7 +691,7 @@ describe('tracker service: the fill record is scoped to the posting', () => {
       id: 5,
       url: 'https://jobs.lever.co/betacorp/9f9f9f9f-1111-2222-3333-444455556666/apply',
     });
-    expect(res.error).toMatch(/Pick one/);
+    expect(res.error).toMatch(/Pick the packet for this page/);
     expect(t.deps.execute).toHaveBeenCalledTimes(1);
   });
 });
