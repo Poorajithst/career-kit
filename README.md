@@ -1,10 +1,5 @@
 # career-kit
 
-A job-search kit for people who need an employer to sponsor an H-1B, in corporate, academic, healthcare or
-research roles. Claude Code runs it. You bring your resume and answer a short setup interview; the kit builds your own
-setup from your answers: a claims ledger, tailored resumes, a sponsor list, a job sweep and a local tracker web app.
-The kit ships with no one's data in it. Everything about you is created on your machine, in your own `me/` folder.
-
 ## Requirements
 
 - Python 3.11 or newer, with `pyyaml`, `jinja2`, `flask`, `python-docx`, `markdown` and `openpyxl`
