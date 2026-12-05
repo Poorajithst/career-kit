@@ -78,7 +78,7 @@ export default defineBackground(() => {
   const ML_IDLE_ALARM = 'mira-ml-idle';
 
   // Fork: tracker packets. With a token saved, every fill goes through
-  // the tracker and Mira's stored preset profile is never used.
+  // the tracker and PURA's stored preset profile is never used.
   const tracker = createWorkerTrackerService({
     ensureOffscreen,
     loadSettings,
@@ -544,7 +544,7 @@ export default defineBackground(() => {
     // Context menu
     chrome.contextMenus.create({
       id: 'mira-fill',
-      title: 'Mira: Auto-fill',
+      title: 'PURA: Auto-fill',
       contexts: ['page'],
     });
     // Add preset sub-items
@@ -582,7 +582,7 @@ export default defineBackground(() => {
       chrome.contextMenus.removeAll(() => {
         chrome.contextMenus.create({
           id: 'mira-fill',
-          title: 'Mira: Auto-fill',
+          title: 'PURA: Auto-fill',
           contexts: ['page'],
         });
         loadPresetStore().then((store) => {

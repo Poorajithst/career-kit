@@ -3,7 +3,7 @@ import { profileSchema, type Profile } from '@/lib/schema';
 // Indices match field-options.ts ordering (a stable contract enforced by
 // storage migrations).
 const DEMO_PROFILE_INPUT = {
-  firstName: 'Mira',
+  firstName: 'PURA',
   lastName: 'Lewandowski',
   preferredName: '',
   pronouns: 'She/her',

@@ -9,7 +9,7 @@
  * - the FILL message carries the packet's fill map, answer bank and profile data
  *   with `strict: true`, and nothing else (never the token);
  * - a content-script error reply is an error, not a partial success.
- * No preset, no stored files, no Mira defaults, no application history write.
+ * No preset, no stored files, no PURA defaults, no application history write.
  */
 import {
   createFailedFillResult,

@@ -389,7 +389,7 @@ def _packet_view(packet) -> dict:
         "account_email": packet.get("account_email"), "prepared_at": packet["prepared_at"],
         "prefilled_at": packet.get("prefilled_at"),
         "approved_at": packet.get("approved_at"),
-        "pressed_at": packet.get("pressed_at"),         # last time Mira pressed Submit for it (any approval), else None
+        "pressed_at": packet.get("pressed_at"),         # last time PURA pressed Submit for it (any approval), else None
         "resume": {"filename": resume["filename"], "sha256": resume["sha256"], "size": resume["size"],
                    "url": f"/api/v1/packets/{packet['id']}/resume"},
     }

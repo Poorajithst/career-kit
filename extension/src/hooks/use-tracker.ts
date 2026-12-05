@@ -25,6 +25,8 @@ export interface UseTracker {
   packet?: PacketSummary;
   candidates?: Candidate[];
   unmatched: UnmatchedItem[];
+  /** Fields filled from a classifier guess (F3): check them. */
+  guessed: string[];
   message?: string;
   submitHint: boolean;
   reportSaved?: boolean;
@@ -48,11 +50,11 @@ export interface UseTracker {
 
 /** Shown when the service worker answered a well-formed `{ok: false}`: nothing ran. */
 export const AUTO_NOT_STARTED =
-  'Mira did not start the submit. Check the form and submit it yourself.';
+  'PURA did not start the submit. Check the form and submit it yourself.';
 
 /** Shown when the countdown's end got no usable answer: the run may have pressed Submit (R14). */
 export const AUTO_UNKNOWN =
-  "Mira may have pressed Submit. Check the employer's page before you submit it yourself, so it is not sent twice.";
+  "PURA may have pressed Submit. Check the employer's page before you submit it yourself, so it is not sent twice.";
 
 const isRefusal = (reply: unknown): boolean =>
   !!reply &&
@@ -232,6 +234,7 @@ export function useTracker(): UseTracker {
     packet: view?.packet,
     candidates: view?.candidates,
     unmatched: view?.unmatched ?? [],
+    guessed: view?.guessed ?? [],
     message: view?.message,
     submitHint: view?.submitHint ?? false,
     reportSaved: view?.reportSaved,

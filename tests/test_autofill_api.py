@@ -186,6 +186,54 @@ class AutofillApiTest(ApiBase):
         self.assert_error(self.match(GH_URL, packet_id="x"), 404, "no_packet")
         self.assert_no_token()
 
+    # ---- site match (kit-1.5, finding F2): a packet saved with the job page, opened on the site's apply form ----
+    JOB_PAGE = "https://careers.example.com/us/en/job/R1001/Data-Analyst"
+    APPLY_STEP = "https://careers.example.com/us/en/apply?jobSeqNo=EXR1001EXTERNAL&step=1&stepname=personalInformation"
+
+    def test_site_match_offers_open_packet_on_same_host_as_a_pick(self):
+        pk = self.save(url=self.JOB_PAGE)
+        r = self.match(self.APPLY_STEP)
+        body = r.get_json()
+        self.assertEqual((r.status_code, body["ok"], body["error"]["code"]), (409, False, "ambiguous_match"))
+        cands = body["data"]["candidates"]
+        self.assertEqual(([c["packet_id"] for c in cands], set(cands[0])), ([pk["id"]], CANDIDATE_KEYS))
+        self.assertEqual(body["error"]["message"], "no packet has this page's address; 1 open packet on "
+                                                   "careers.example.com: pick the one you are applying to")
+        self.assert_no_token()
+
+    def test_site_match_pick_serves_packet_never_eligible_for_auto_submit(self):
+        pk = self.save(url=self.JOB_PAGE)
+        r = self.match(self.APPLY_STEP, packet_id=pk["id"])
+        data = r.get_json()["data"]
+        self.assertEqual((r.status_code, data["packet"]["id"]), (200, pk["id"]))
+        self.assertFalse(data["automation"]["eligible"])
+
+    def test_site_match_lists_every_open_packet_on_the_host_and_skips_closed_ones(self):
+        first = self.save(url=self.JOB_PAGE)
+        other = self.repo.create("postings", {"employer_id": self.emp["id"], "title": "Analyst, Ops"})
+        second = self.save(other["id"], url="https://careers.example.com/us/en/job/R1002/Ops-Analyst")
+        done_post = self.repo.create("postings", {"employer_id": self.emp["id"], "title": "Analyst, Old"})
+        done = self.save(done_post["id"], url="https://careers.example.com/us/en/job/R0999/Old")
+        self.repo.abandon_packet(done_post["id"], reason="test")
+        body = self.match(self.APPLY_STEP).get_json()
+        self.assertEqual(body["error"]["code"], "ambiguous_match")
+        self.assertEqual({c["packet_id"] for c in body["data"]["candidates"]}, {first["id"], second["id"]})
+        self.assertIn("2 open packets on careers.example.com", body["error"]["message"])
+        self.assert_error(self.match(self.APPLY_STEP, packet_id=done["id"]), 404, "no_packet")
+
+    def test_site_match_never_crosses_hosts(self):
+        pk = self.save(url=self.JOB_PAGE)
+        self.assert_error(self.match("https://careers.example.org/us/en/apply?jobSeqNo=EXR1001EXTERNAL"), 404,
+                          "no_packet")
+        self.assert_error(self.match("https://careers.example.org/apply", packet_id=pk["id"]), 404, "no_packet")
+
+    def test_site_match_not_used_when_a_packet_has_the_page_key(self):
+        closed = self.save()                                   # GH_URL, key greenhouse/1234500001
+        self.repo.abandon_packet(self.post["id"], reason="test")
+        other = self.repo.create("postings", {"employer_id": self.emp["id"], "title": "Analyst, Other"})
+        self.save(other["id"], url="https://job-boards.greenhouse.io/example-research/jobs/1234500077")
+        self.assert_error(self.match(GH_URL), 404, "no_open_packet")
+
     def test_resume_200_headers_and_409(self):
         pk = self.save()
         r = self.api("GET", f"/api/v1/packets/{pk['id']}/resume")

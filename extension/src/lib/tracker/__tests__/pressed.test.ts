@@ -15,7 +15,7 @@ describe('pressed', () => {
   it('pressedWarning names the time and never says whether the form went through', () => {
     const text = pressedWarning('2026-11-29T20:45:00Z');
     expect(text).toBe(
-      `Mira pressed Submit for this packet on ${localStamp('2026-11-29T20:45:00Z')}. Check the employer's site before you submit it again.`,
+      `PURA pressed Submit for this packet on ${localStamp('2026-11-29T20:45:00Z')}. Check the employer's site before you submit it again.`,
     );
   });
 });

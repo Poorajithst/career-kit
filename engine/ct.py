@@ -24,7 +24,7 @@
   python3 engine/ct.py pack show [PATH]              the pack's vocabulary, credentials, sites and visa notes
   python3 engine/ct.py autofill-token [--rotate | --show]  scoped token for the autofill extension (me/.autofill_token)
   python3 engine/ct.py doctor                        check Python, packages, Chrome or Edge, and poppler
-  python3 engine/ct.py mira check [--code]           check Mira: extension build, tracker, token, connection, profile
+  python3 engine/ct.py mira check [--code]           check PURA: extension build, tracker, token, connection, profile
   python3 engine/ct.py data check                    are the downloaded DOL files in me/data/ and loaded?
   python3 engine/ct.py resume-text FILE              print a PDF, DOCX or text resume as text
 
@@ -322,7 +322,7 @@ def digest(argv=()) -> str:
         head = "Auto-submit is off. Turn it on with /setup automation."
     else:
         head = f"Auto-submit is on: {d['used_today']} of {auto.daily_cap} used today"
-    lines = [head, f"Logins: your password manager ({auto.password_manager}) fills them; Mira never types a password."]
+    lines = [head, f"Logins: your password manager ({auto.password_manager}) fills them; PURA never types a password."]
     lines += _digest_group("Approved", d["approved"])
     lines += _digest_group("Waiting for approval", d["approvable"])
     lines += _digest_group("Fill only", d["fill_only"], " - you submit these yourself")

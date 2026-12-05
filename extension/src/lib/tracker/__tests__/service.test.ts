@@ -282,6 +282,38 @@ describe('tracker service: fill', () => {
     expect(t.area.data[TRACKER_TABS_KEY]).toMatchObject({ '5': { packet: { id: 12 } } });
   });
 
+  it('guessed: fills from the on-device classifier are listed for review (F3), labels only', async () => {
+    const t = setup();
+    t.service.connectPort(t.port as unknown as chrome.runtime.Port);
+    vi.mocked(t.deps.execute).mockResolvedValueOnce({
+      ...EXEC_OK,
+      logs: [
+        ...EXEC_OK.logs,
+        {
+          field: 'Legal name',
+          value: 'Jordan Example',
+          status: 'filled',
+          category: 'fullName',
+          source: 'ml',
+        },
+      ],
+    });
+    await t.service.fillTab(TAB, 12);
+    const pushed = t.port.postMessage.mock.calls.at(-1)![0];
+    expect(pushed).toMatchObject({ view: { state: 'filled', guessed: ['Legal name'] } });
+    expect(JSON.stringify(pushed)).not.toContain('Jordan Example');
+    expect(await t.send({ type: 'TRACKER_LOOKUP' })).toMatchObject({
+      view: { state: 'filled', guessed: ['Legal name'] },
+    });
+  });
+
+  it('guessed is empty when nothing came from the classifier', async () => {
+    const t = setup();
+    t.service.connectPort(t.port as unknown as chrome.runtime.Port);
+    await t.service.fillTab(TAB, 12);
+    expect(t.port.postMessage.mock.calls.at(-1)![0]).toMatchObject({ view: { guessed: [] } });
+  });
+
   it('TRACKER_PICK runs the fill with the picked packet and answers with the view', async () => {
     const t = setup();
     t.deps.runFill = vi.fn(async (packetId?: number) => {
@@ -691,7 +723,7 @@ describe('tracker service: the fill record is scoped to the posting', () => {
       id: 5,
       url: 'https://jobs.lever.co/betacorp/9f9f9f9f-1111-2222-3333-444455556666/apply',
     });
-    expect(res.error).toMatch(/Pick one/);
+    expect(res.error).toMatch(/Pick the packet for this page/);
     expect(t.deps.execute).toHaveBeenCalledTimes(1);
   });
 });
@@ -743,7 +775,7 @@ describe('tracker service: auto submit', () => {
     return m;
   }
 
-  const MAY_HAVE_PRESSED = 'Mira may have pressed Submit. Waiting for the confirmation page…';
+  const MAY_HAVE_PRESSED = 'PURA may have pressed Submit. Waiting for the confirmation page…';
 
   function auto(
     opts: {
@@ -849,7 +881,7 @@ describe('tracker service: auto submit', () => {
     expect(a.lastView().auto).toMatchObject({
       state: 'stopped',
       message:
-        'Mira already pressed Submit for this packet. Check the form and submit it yourself.',
+        'PURA already pressed Submit for this packet. Check the form and submit it yourself.',
     });
   });
 
@@ -865,7 +897,7 @@ describe('tracker service: auto submit', () => {
     expect(during).toMatchObject({
       view: {
         state: 'filled',
-        auto: { eligible: false, state: 'running', message: 'Mira is checking the page…' },
+        auto: { eligible: false, state: 'running', message: 'PURA is checking the page…' },
       },
     });
   });

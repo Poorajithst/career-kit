@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for Task 4 of the Mira kit: `ct.py mira check` (extension, web, token, connection, profile rows, plus
+"""Tests for Task 4 of the PURA kit: `ct.py mira check` (extension, web, token, connection, profile rows, plus
 Node and pnpm for code changes). Temp folders only; reach, which and run are injected. The one socket is a stub
 server on 127.0.0.1 with an ephemeral port."""
 import http.server
@@ -260,13 +260,13 @@ class SwitchTest(unittest.TestCase):
     def test_switch_lines(self):
         lines = mira.switch_lines({"switches": {"skipEeo": True, "overlayDismissMs": None,
                                                 "saveApplications": True}})
-        self.assertEqual(lines, ['In Mira → Settings, set "Skip EEO questions" to on',
-                                 'In Mira → Settings, set "Overlay dismiss timer" to Never'])
+        self.assertEqual(lines, ['In PURA → Settings, set "Skip EEO questions" to on',
+                                 'In PURA → Settings, set "Overlay dismiss timer" to Never'])
 
     def test_switch_lines_off_and_timer(self):
         lines = mira.switch_lines({"switches": {"saveApplications": False, "overlayDismissMs": 15000}})
-        self.assertEqual(lines, ['In Mira → Settings, set "Save applications to history" to off',
-                                 'In Mira → Settings, set "Overlay dismiss timer" to 15s'])
+        self.assertEqual(lines, ['In PURA → Settings, set "Save applications to history" to off',
+                                 'In PURA → Settings, set "Overlay dismiss timer" to 15s'])
 
     def test_switch_lines_unhashable_timer_does_not_crash(self):
         for bad in ([1, 2], {"a": 1}):

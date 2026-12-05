@@ -66,7 +66,7 @@ describe('auto-submit constants', () => {
 
   it('the already-claimed message (R12)', () => {
     expect(STOP_MESSAGES['already-claimed']).toBe(
-      'Mira already pressed Submit for this packet. Check the form and submit it yourself.',
+      'PURA already pressed Submit for this packet. Check the form and submit it yourself.',
     );
   });
 
@@ -212,7 +212,7 @@ describe('decide', () => {
     expect(run(r)).toEqual({ go: true });
   });
 
-  it("a required label longer than Mira's 120-character log label matches on the prefix", () => {
+  it("a required label longer than PURA's 120-character log label matches on the prefix", () => {
     const long =
       'Please describe in a few sentences why you are interested in this role at Example Research Institute and what you would bring to the team';
     expect(long.length).toBeGreaterThan(120);

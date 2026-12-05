@@ -151,7 +151,7 @@ class TrackerTest(unittest.TestCase):
             for word in ("1 of 5 used today", "Approved", "Waiting for approval", "Fill only", "Analyst, Data",
                          "Analyst, Ops", "Analyst, Risk", "http://127.0.0.1:5057/approvals"):
                 self.assertIn(word, text)
-            self.assertEqual(text.count("Mira pressed Submit on "), 1)      # R17: the claimed packet only
+            self.assertEqual(text.count("PURA pressed Submit on "), 1)      # R17: the claimed packet only
             self.assertIn("no confirmation logged. Check the employer's site before approving again.", text)
             import io
             from contextlib import redirect_stderr

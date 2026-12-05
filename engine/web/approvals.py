@@ -59,7 +59,7 @@ def _act(message: str, call):
 @bp.post("/approvals/<int:packet_id>/approve")
 def approve(packet_id: int):
     r = ui.the_repo()
-    return _act("Approved. Mira can submit it from the side panel, within your daily cap.",
+    return _act("Approved. PURA can submit it from the side panel, within your daily cap.",
                 lambda: r.approve_packet(packet_id, automation=_automation(), actor="user"))
 
 

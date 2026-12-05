@@ -14,8 +14,8 @@ export const ML_IDLE_TIMEOUT_MS = 5 * 60 * 1000;
 // Changelog entries keyed by version
 export const CHANGELOG: Record<string, string[]> = {
   '0.3.1': [
-    'Clearer fill failure messages — Mira now tells you when Chrome blocks a page, no application form is detected, a profile preset is missing, or another fill is already running.',
-    'Refreshed the floating overlay with the current Mira icon.',
+    'Clearer fill failure messages — PURA now tells you when Chrome blocks a page, no application form is detected, a profile preset is missing, or another fill is already running.',
+    'Refreshed the floating overlay with the current PURA icon.',
     'Added a local feedback/debug copy action so flagged fill rows can be reviewed without sending anything anywhere.',
   ],
   '0.3.0': [
@@ -23,7 +23,7 @@ export const CHANGELOG: Record<string, string[]> = {
     'Pre-fill from a resume PDF — drop your resume into a fresh preset or the Documents tab, review what was parsed, and save. One-click undo if anything looks off. Everything stays on your device.',
     'Sharper form-field detection across all supported platforms — fewer skipped fields and fewer wrong fills.',
     'New logo and a refreshed Chrome Web Store listing with better screenshots.',
-    "Liking Mira? There's now a little coffee-cup button in the side panel — feel free to buy me one.",
+    "Liking PURA? There's now a little coffee-cup button in the side panel — feel free to buy me one.",
   ],
   '0.2.2': [
     'Added iCIMS support — fills job applications on iCIMS-hosted career pages',

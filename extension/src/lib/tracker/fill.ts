@@ -2,8 +2,8 @@
  * Tracker fill orchestration (contract §3, §9). Service worker only.
  *
  * Fail closed: any tracker error, an ambiguous match, a resume SHA mismatch or data
- * Mira cannot use stops the run before anything reaches the page. There is no
- * fallback to Mira's stored profile.
+ * PURA cannot use stops the run before anything reaches the page. There is no
+ * fallback to PURA's stored profile.
  */
 import type { FillResultSummary } from '@/lib/fill-result';
 import type { FieldResult } from '@/lib/autofill/types';

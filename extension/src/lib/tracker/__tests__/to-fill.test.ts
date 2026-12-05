@@ -51,7 +51,7 @@ describe('TRACKER_FILL_KEYS', () => {
 });
 
 describe('buildTrackerFillMap', () => {
-  it('drops Mira defaults not backed by tracker data', () => {
+  it('drops PURA defaults not backed by tracker data', () => {
     const map = buildTrackerFillMap(MATCH);
     for (const k of [
       'hearAbout',
@@ -201,7 +201,7 @@ describe('buildTrackerFillMap', () => {
     });
   });
 
-  it('an option label that is not a Mira label is dropped', () => {
+  it('an option label that is not a PURA label is dropped', () => {
     const map = buildTrackerFillMap(withStandard({ visaType: 'Martian', noticePeriod: 'Never' }));
     expect(map).not.toHaveProperty('visaType');
     expect(map).not.toHaveProperty('noticePeriod');
@@ -272,7 +272,7 @@ describe('buildTrackerFillMap', () => {
 });
 
 describe('toMiraProfile', () => {
-  it('maps labels to Mira option indices and sets skipEeo', () => {
+  it('maps labels to PURA option indices and sets skipEeo', () => {
     const p = toMiraProfile(
       withStandard({ visaType: 'OPT', noticePeriod: '2 weeks', securityClearance: 'TS/SCI' }),
     );
@@ -343,7 +343,7 @@ describe('customToAnswerBank', () => {
 });
 
 describe('resumeToFillValue', () => {
-  it('builds Mira StoredFile JSON with a base64 data URL', () => {
+  it('builds PURA StoredFile JSON with a base64 data URL', () => {
     const bytes = new TextEncoder().encode('%PDF-1.4 test');
     expect(JSON.parse(resumeToFillValue(bytes, 'resume.pdf'))).toEqual({
       name: 'resume.pdf',
@@ -360,7 +360,7 @@ describe('resumeToFillValue', () => {
 });
 
 describe('work description (Workday Role Description)', () => {
-  it('survives the tracker schema and reaches the Mira profile per job', async () => {
+  it('survives the tracker schema and reaches the PURA profile per job', async () => {
     const { matchSchema } = await import('../schemas');
     const jobs = [
       { ...MATCH.profile.workExperience![0]!, description: 'Ran the program.\nGoverned vendors.' },
@@ -403,7 +403,7 @@ describe('phone device type and languages', () => {
     expect(buildTrackerFillMap(MATCH)).not.toHaveProperty('phoneDeviceType');
   });
 
-  it('languages survive the tracker schema and reach the Mira profile', async () => {
+  it('languages survive the tracker schema and reach the PURA profile', async () => {
     const { matchSchema } = await import('../schemas');
     const languages = [
       { language: 'English', proficiency: 'Fluent' },

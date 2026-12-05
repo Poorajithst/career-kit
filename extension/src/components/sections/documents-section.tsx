@@ -168,7 +168,7 @@ export function DocumentsSection({
         />
         {activeCategory === 'resume' && onResumePdf && (
           <p className="text-[10px] text-muted-foreground/60 leading-relaxed">
-            Drop a PDF and Mira can parse it to pre-fill your profile. DOCX files attach as-is.
+            Drop a PDF and PURA can parse it to pre-fill your profile. DOCX files attach as-is.
           </p>
         )}
       </div>

@@ -52,13 +52,15 @@ import type { Candidate, PacketSummary, TrackerError, UnmatchedItem } from './ty
 export { TRACKER_PORT };
 
 export const AMBIGUOUS_FILL_MESSAGE =
-  'More than one packet matches this page. Pick one in the side panel; nothing was filled.';
+  'Pick the packet for this page in the side panel; nothing was filled.';
 
 export interface TrackerView {
   state: 'matched' | 'ambiguous' | 'blocked' | 'filled' | 'submitted';
   packet?: PacketSummary;
   candidates?: Candidate[];
   unmatched: UnmatchedItem[];
+  /** Labels of fields filled from the on-device classifier's guess, for the user to check (F3). */
+  guessed?: string[];
   reason?: BlockReason;
   message?: string;
   submitHint: boolean;
@@ -140,13 +142,13 @@ const blockedView = (b: Blocked): TrackerView => ({
 const submittedText = (applicationId: number) =>
   `Logged as submitted (application #${applicationId}).`;
 
-const RUNNING = { state: 'running' as const, message: 'Mira is checking the page…' };
-const MAY_HAVE_PRESSED = 'Mira may have pressed Submit. Waiting for the confirmation page…';
+const RUNNING = { state: 'running' as const, message: 'PURA is checking the page…' };
+const MAY_HAVE_PRESSED = 'PURA may have pressed Submit. Waiting for the confirmation page…';
 /** A `clicked` run with no confirmation page after CONFIRM_WINDOW_MS (D5): the user decides. */
 export const NO_CONFIRMATION_MESSAGE =
   "No confirmation page within 30 s. Check the employer's site; if the application went through, press I submitted this.";
 const loggedText = (applicationId: number) =>
-  `Mira submitted this application and logged it (application #${applicationId}).`;
+  `PURA submitted this application and logged it (application #${applicationId}).`;
 
 /**
  * The countdown is offered for a fresh, saved, side-panel fill the tracker called
@@ -178,6 +180,13 @@ function autoView(record: TabRecord, now: number): NonNullable<TrackerView['auto
   return { eligible, delayMs };
 }
 
+/** Labels (never values) of fills whose field the on-device classifier guessed; each label once. */
+function guessedLabels(
+  items: ReadonlyArray<{ label: string; source: string | null }> = [],
+): string[] {
+  return [...new Set(items.filter((f) => f.source === 'ml').map((f) => f.label))];
+}
+
 function recordView(packet: PacketSummary, record: TabRecord | null, now: number): TrackerView {
   if (!record || record.packet.id !== packet.id) {
     return { state: 'matched', packet, unmatched: [], submitHint: false };
@@ -187,6 +196,7 @@ function recordView(packet: PacketSummary, record: TabRecord | null, now: number
     state: done ? 'submitted' : 'filled',
     packet,
     unmatched: record.unmatched,
+    guessed: record.replyLost ? [] : guessedLabels(record.filled),
     submitHint: record.submitHint,
     reportSaved: record.reportSaved,
     auto: autoView(record, now),
@@ -234,6 +244,7 @@ function outcomeView(outcome: TrackerOutcome): TrackerView {
       state: 'filled',
       packet: outcome.packet,
       unmatched: [],
+      guessed: [],
       submitHint: false,
       reportSaved: outcome.reportSaved,
       replyLost: true,
@@ -244,6 +255,7 @@ function outcomeView(outcome: TrackerOutcome): TrackerView {
     state: 'filled',
     packet: outcome.packet,
     unmatched: outcome.report.unmatched,
+    guessed: guessedLabels(outcome.report.filled),
     submitHint: false,
     reportSaved: outcome.reportSaved,
     ...(outcome.reportSaved
@@ -491,7 +503,7 @@ export function createTrackerService(deps: TrackerServiceDeps): TrackerService {
     const token = await deps.loadToken();
     if (!token) return { ok: false, message: BLOCKED_MESSAGES['no-token'] };
     const at = tab ?? (await deps.activeTab());
-    // D5: a send Mira pressed is logged as auto, by the confirmation page or by the user.
+    // D5: a send PURA pressed is logged as auto, by the confirmation page or by the user.
     const pressed = (await packetRecord(at?.id, packetId))?.auto?.state === 'clicked';
     const client = deps.makeClient(token);
     const post = (mode: 'auto' | 'manual') => client.postSubmitted(packetId, at?.url, mode);
@@ -706,7 +718,7 @@ export function createTrackerService(deps: TrackerServiceDeps): TrackerService {
       if (!next) return;
       views.set(tabId, recordView(next.packet, next, now()));
       push({ type: 'TRACKER_SUBMIT_HINT', tabId });
-      // D5: a confirmation page soon after Mira's press is the proof of sending.
+      // D5: a confirmation page soon after PURA's press is the proof of sending.
       const auto = next.auto;
       const recent = auto?.clickedAt !== undefined && now() - auto.clickedAt <= CONFIRM_WINDOW_MS;
       if (auto?.state === 'clicked' && recent) await submit(next.packet.id, { id: tabId, url });

@@ -89,7 +89,7 @@ class ClaimTest(AutoBase):
         self.assertFalse(self.match(GH_URL).get_json()["data"]["automation"]["eligible"])
         body = self.assert_error(self.claim(pk, token=self.scoped), 409, "packet_closed")
         self.assertEqual(body["error"]["message"],
-                         f"posting #{self.post['id']} is already applied; Mira will not submit it again")
+                         f"posting #{self.post['id']} is already applied; PURA will not submit it again")
         self.assertEqual(self.repo.auto_used_today(), 0)
 
     def test_claim_unknown_body_key(self):

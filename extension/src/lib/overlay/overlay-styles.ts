@@ -1,4 +1,4 @@
-/** Overlay Shadow DOM styles — matches Mira sidepanel theme. */
+/** Overlay Shadow DOM styles — matches PURA sidepanel theme. */
 
 export function buildStyles(): string {
   return `

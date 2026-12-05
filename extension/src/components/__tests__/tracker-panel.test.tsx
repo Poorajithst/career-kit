@@ -1,5 +1,5 @@
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { TrackerPanel } from '../tracker-panel';
+import { GUESSED_TITLE, PICK_MANY, PICK_ONE, TrackerPanel } from '../tracker-panel';
 import match200 from '@/lib/tracker/__tests__/fixtures/match-200.json';
 import ambiguous409 from '@/lib/tracker/__tests__/fixtures/ambiguous-409.json';
 import { OFFLINE_MESSAGE } from '@/lib/tracker/client';
@@ -85,6 +85,33 @@ describe('TrackerPanel', () => {
     expect(await screen.findByText(message)).toBeInTheDocument();
   });
 
+  it('one candidate (site match, kit-1.5) asks to confirm the job, then picks it', async () => {
+    const c = setupChrome((m) =>
+      m.type === 'TRACKER_LOOKUP'
+        ? lookup({
+            state: 'ambiguous',
+            candidates: [ambiguous409.data.candidates[0]!],
+            unmatched: [],
+            submitHint: false,
+          })
+        : lookup(view({ state: 'filled' })),
+    );
+    render(<TrackerPanel />);
+    expect(await screen.findByText(PICK_ONE)).toBeInTheDocument();
+    expect(screen.queryByText(PICK_MANY)).toBeNull();
+    const only = ambiguous409.data.candidates[0]!;
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: `Use packet #${only.packet_id} (${only.employer}: ${only.title})`,
+      }),
+    );
+    await waitFor(() =>
+      expect(c.sent('TRACKER_PICK')).toEqual([
+        [{ type: 'TRACKER_PICK', packetId: only.packet_id }],
+      ]),
+    );
+  });
+
   it('ambiguous lists candidates and pick sends TRACKER_PICK with packetId 12', async () => {
     const c = setupChrome((m) =>
       m.type === 'TRACKER_LOOKUP'
@@ -97,9 +124,7 @@ describe('TrackerPanel', () => {
         : lookup(view({ state: 'filled' })),
     );
     render(<TrackerPanel />);
-    expect(
-      await screen.findByText('More than one packet matches this page. Pick one:'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(PICK_MANY)).toBeInTheDocument();
     expect(
       screen.getByRole('button', {
         name: 'Use packet #15 (Example Research Institute: Senior Data Analyst (Remote))',
@@ -157,12 +182,31 @@ describe('TrackerPanel', () => {
     expect(screen.getByText('EEO questions are always yours to answer.')).toBeInTheDocument();
   });
 
-  it('R17: a filled view of a packet Mira pressed before warns the user', async () => {
+  it('after a fill: "Check these guesses" lists classifier fills (F3); hidden when there are none', async () => {
+    const c = setupChrome(() => lookup(view()));
+    render(<TrackerPanel />);
+    await screen.findByText('Example Research Institute: Senior Data Analyst');
+    c.push({
+      type: 'TRACKER_STATE',
+      tabId: 5,
+      view: view({ state: 'filled', reportSaved: true, guessed: [] }),
+    });
+    expect(screen.queryByText(GUESSED_TITLE)).toBeNull();
+    c.push({
+      type: 'TRACKER_STATE',
+      tabId: 5,
+      view: view({ state: 'filled', reportSaved: true, guessed: ['Legal name'] }),
+    });
+    expect(screen.getByText(GUESSED_TITLE)).toBeInTheDocument();
+    expect(screen.getByText('Legal name')).toBeInTheDocument();
+  });
+
+  it('R17: a filled view of a packet PURA pressed before warns the user', async () => {
     const pressedAt = '2026-11-29T20:45:00Z';
     const c = setupChrome(() => lookup(view({ packet: { ...PACKET, pressed_at: pressedAt } })));
     render(<TrackerPanel />);
     await screen.findByText('Example Research Institute: Senior Data Analyst');
-    expect(screen.queryByText(/Mira pressed Submit for this packet/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/PURA pressed Submit for this packet/)).not.toBeInTheDocument();
     c.push({
       type: 'TRACKER_STATE',
       tabId: 5,
@@ -174,7 +218,7 @@ describe('TrackerPanel', () => {
     });
     expect(
       screen.getByText(
-        `Mira pressed Submit for this packet on ${localStamp(pressedAt)}. Check the employer's site before you submit it again.`,
+        `PURA pressed Submit for this packet on ${localStamp(pressedAt)}. Check the employer's site before you submit it again.`,
       ),
     ).toBeInTheDocument();
     expect(pressedWarning(pressedAt)).toMatch(/ on \d{4}-\d\d-\d\d \d\d:\d\d\. /);
@@ -186,7 +230,7 @@ describe('TrackerPanel', () => {
     await screen.findByText('Example Research Institute: Senior Data Analyst');
     c.push({ type: 'TRACKER_STATE', tabId: 5, view: view({ state: 'filled', reportSaved: true }) });
     expect(screen.getByText('Fill these yourself')).toBeInTheDocument();
-    expect(screen.queryByText(/Mira pressed Submit for this packet/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/PURA pressed Submit for this packet/)).not.toBeInTheDocument();
   });
 
   it('a push for another tab is ignored', async () => {
@@ -324,9 +368,9 @@ describe('TrackerPanel: auto-submit countdown', () => {
     reportSaved: true,
     auto: { eligible: true, delayMs: 10_000 },
   });
-  const CLICKED = 'Mira pressed Submit. Waiting for the confirmation page…';
+  const CLICKED = 'PURA pressed Submit. Waiting for the confirmation page…';
   const CANCELLED =
-    'Auto-submit cancelled; Mira did not submit. Check the form and submit it yourself.';
+    'Auto-submit cancelled; PURA did not submit. Check the form and submit it yourself.';
 
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
@@ -363,10 +407,10 @@ describe('TrackerPanel: auto-submit countdown', () => {
     autoChrome();
     render(<TrackerPanel />);
     await advance(0);
-    expect(screen.getByText('Mira will submit this application in 10 s')).toBeInTheDocument();
+    expect(screen.getByText('PURA will submit this application in 10 s')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
     await advance(3_000);
-    expect(screen.getByText('Mira will submit this application in 7 s')).toBeInTheDocument();
+    expect(screen.getByText('PURA will submit this application in 7 s')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'I submitted this' })).toBeInTheDocument();
   });
 
@@ -381,7 +425,7 @@ describe('TrackerPanel: auto-submit countdown', () => {
     ]);
     expect(c.sent('TRACKER_AUTO_SUBMIT')).toEqual([]);
     expect(screen.getByText(CANCELLED)).toBeInTheDocument();
-    expect(screen.queryByText(/Mira will submit this application/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/PURA will submit this application/)).not.toBeInTheDocument();
   });
 
   it('at 0 it sends TRACKER_AUTO_SUBMIT once and shows the result', async () => {
@@ -404,13 +448,13 @@ describe('TrackerPanel: auto-submit countdown', () => {
     render(<TrackerPanel />);
     await advance(15_000);
     expect(screen.getByRole('button', { name: 'I submitted this' })).toBeInTheDocument();
-    expect(screen.queryByText(/Mira will submit this application/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/PURA will submit this application/)).not.toBeInTheDocument();
     expect(c.sent('TRACKER_AUTO_SUBMIT')).toEqual([]);
   });
 
   it('a stopped run shows its message and keeps "I submitted this"', async () => {
     const message =
-      'The page shows a CAPTCHA, and Mira never solves one; Mira did not submit. Check the form and submit it yourself.';
+      'The page shows a CAPTCHA, and PURA never solves one; PURA did not submit. Check the form and submit it yourself.';
     autoChrome({ auto: { eligible: false, delayMs: 10_000, state: 'stopped', message } });
     render(<TrackerPanel />);
     await advance(0);
@@ -424,21 +468,21 @@ describe('TrackerPanel: auto-submit countdown', () => {
         eligible: false,
         delayMs: 10_000,
         state: 'running',
-        message: 'Mira is checking the page…',
+        message: 'PURA is checking the page…',
       },
     });
     render(<TrackerPanel />);
     await advance(15_000);
-    expect(screen.getByText('Mira is checking the page…')).toBeInTheDocument();
-    expect(screen.queryByText(/Mira will submit this application/)).not.toBeInTheDocument();
+    expect(screen.getByText('PURA is checking the page…')).toBeInTheDocument();
+    expect(screen.queryByText(/PURA will submit this application/)).not.toBeInTheDocument();
     expect(c.sent('TRACKER_AUTO_SUBMIT')).toEqual([]);
   });
 
-  const NOT_STARTED = 'Mira did not start the submit. Check the form and submit it yourself.';
+  const NOT_STARTED = 'PURA did not start the submit. Check the form and submit it yourself.';
   const MAY_HAVE =
-    "Mira may have pressed Submit. Check the employer's page before you submit it yourself, so it is not sent twice.";
+    "PURA may have pressed Submit. Check the employer's page before you submit it yourself, so it is not sent twice.";
 
-  it('R14: a well-formed {ok: false} says Mira did not start', async () => {
+  it('R14: a well-formed {ok: false} says PURA did not start', async () => {
     setupChrome((m) => (m.type === 'TRACKER_AUTO_SUBMIT' ? { ok: false } : lookup(eligible)));
     render(<TrackerPanel />);
     await advance(0);
@@ -452,7 +496,7 @@ describe('TrackerPanel: auto-submit countdown', () => {
     ['a thrown sendMessage', 'throw'],
     ['{ok: true} without a view', { ok: true }],
     ['no answer', undefined],
-  ])('R14: %s says Mira may have pressed Submit', async (_name, answer) => {
+  ])('R14: %s says PURA may have pressed Submit', async (_name, answer) => {
     setupChrome((m) => {
       if (m.type !== 'TRACKER_AUTO_SUBMIT') return lookup(eligible);
       if (answer === 'throw')
@@ -468,7 +512,7 @@ describe('TrackerPanel: auto-submit countdown', () => {
   });
 
   it('a logged run shows its message and no "I submitted this"', async () => {
-    const message = 'Mira submitted this application and logged it (application #7).';
+    const message = 'PURA submitted this application and logged it (application #7).';
     autoChrome({
       state: 'submitted',
       message: 'Logged as submitted (application #7).',

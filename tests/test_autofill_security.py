@@ -88,7 +88,7 @@ class ScopedTokenTest(ApiBase):
                 r = self.api(method, path, json=body, token=self.scoped)
                 self.assertEqual((r.status_code, r.get_json()), (401, UNAUTHORIZED))
         notes = self.repo.list("events", {"kind": "note"})      # only the one connection note, no "x" from the 401 POST
-        self.assertEqual([(n["actor"], n["summary"].startswith("Mira connected")) for n in notes], [("extension", True)])
+        self.assertEqual([(n["actor"], n["summary"].startswith("PURA connected")) for n in notes], [("extension", True)])
         self.assertEqual(self.api("GET", "/api/v1/postings").status_code, 200)        # the full token still works
         self.assert_no_token()
 

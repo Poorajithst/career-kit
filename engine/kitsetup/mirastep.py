@@ -1,4 +1,4 @@
-"""The `mira` section: whether to install the Mira autofill extension, for which browser, and the switches the
+"""The `mira` section: whether to install the PURA autofill extension, for which browser, and the switches the
 user chose. Writes the `mira` key of me/settings.yaml and keeps every other key."""
 from __future__ import annotations
 

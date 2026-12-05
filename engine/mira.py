@@ -1,4 +1,4 @@
-"""Mira (the autofill extension): helpers shared by the tracker and the setup status check.
+"""PURA (the autofill extension): helpers shared by the tracker and the setup status check.
 
 Web-framework-free on purpose: it imports nothing from engine/web, so kitsetup/status.py can use it.
 """
@@ -24,7 +24,7 @@ TRACKER_URL = "http://127.0.0.1:5057/"
 STAMP_TREES = ("src", "public")
 STAMP_FILES = ("wxt.config.ts", "package.json", "pnpm-lock.yaml", "scripts/postbuild.cjs")
 
-# Mira's own defaults and labels (extension/src/lib/settings.ts, components/settings-modal.tsx).
+# PURA's own defaults and labels (extension/src/lib/settings.ts, components/settings-modal.tsx).
 MIRA_DEFAULTS = {"hideOverlay": False, "overlayDismissMs": 8000, "skipEeo": False, "skipSalary": False,
                  "saveApplications": True, "mlDisabled": False, "verboseLogging": False}
 SWITCH_LABELS = {"hideOverlay": "Hide overlay", "overlayDismissMs": "Overlay dismiss timer",
@@ -34,7 +34,7 @@ SWITCH_LABELS = {"hideOverlay": "Hide overlay", "overlayDismissMs": "Overlay dis
 DISMISS_LABELS = {4000: "4s", 8000: "8s", 15000: "15s", None: "Never"}
 _version = deps._version
 
-CONNECTED_PREFIX = "Mira connected to the tracker"
+CONNECTED_PREFIX = "PURA connected to the tracker"
 
 
 def read_token(path) -> str | None:
@@ -126,7 +126,7 @@ def _extension_row(ext_dir: pathlib.Path) -> deps.Check:
         recorded = None
     if recorded != source_hash(ext_dir)[0]:
         return deps.Check("extension", False, "dist/ does not match the source",
-                          "dist is older than the source: cd extension, then pnpm build, then reload Mira in "
+                          "dist is older than the source: cd extension, then pnpm build, then reload PURA in "
                           "chrome://extensions")
     return deps.Check("extension", True, "dist/ matches the source", "")
 
@@ -146,8 +146,8 @@ def check(home, *, ext_dir=EXT_DIR, reach=_reach, code: bool = False, which=shut
     if when:
         rows.append(deps.Check("connected", True, f"since {when}", ""))
     else:
-        fix = ("in Mira: Settings → Tracker, paste the token, Save token, then Test connection" if db.exists()
-               else "python3 engine/ct.py init first, then in Mira: Settings → Tracker, paste the token, "
+        fix = ("in PURA: Settings → Tracker, paste the token, Save token, then Test connection" if db.exists()
+               else "python3 engine/ct.py init first, then in PURA: Settings → Tracker, paste the token, "
                     "Save token, then Test connection")
         rows.append(deps.Check("connected", False, "no connection for the current token", fix))
     try:
@@ -161,7 +161,7 @@ def check(home, *, ext_dir=EXT_DIR, reach=_reach, code: bool = False, which=shut
 
 
 def switch_lines(choice: dict) -> list:
-    """One instruction per Mira switch that differs from Mira's default."""
+    """One instruction per PURA switch that differs from PURA's default."""
     lines = []
     for key, value in ((choice or {}).get("switches") or {}).items():
         if key not in MIRA_DEFAULTS or value == MIRA_DEFAULTS[key]:
@@ -170,5 +170,5 @@ def switch_lines(choice: dict) -> list:
             shown = str(value) if isinstance(value, (list, dict)) else DISMISS_LABELS.get(value, str(value))
         else:
             shown = "on" if value else "off"
-        lines.append(f'In Mira → Settings, set "{SWITCH_LABELS[key]}" to {shown}')
+        lines.append(f'In PURA → Settings, set "{SWITCH_LABELS[key]}" to {shown}')
     return lines

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for Task 3 of the Mira kit: the tracker logs the extension's first scoped call, the autofill token is shown
+"""Tests for Task 3 of the PURA kit: the tracker logs the extension's first scoped call, the autofill token is shown
 only in a terminal, and the start-year range rolls with the current year. Temp KIT_HOME files only."""
 import datetime as dt
 import io
@@ -19,7 +19,7 @@ import autofill  # noqa: E402
 import mira  # noqa: E402
 from web import security  # noqa: E402
 
-PREFIX = "Mira connected to the tracker (token "
+PREFIX = "PURA connected to the tracker (token "
 
 
 class ConnectTest(ApiBase):
@@ -35,7 +35,7 @@ class ConnectTest(ApiBase):
         self.assertTrue(rows[0]["summary"].startswith(PREFIX))
         self.assertIn(mira.token_fingerprint(self.scoped), rows[0]["summary"])
         page = self.client.get("/log?days=1", base_url="http://127.0.0.1:5057").get_data(as_text=True)
-        self.assertIn("Mira connected to the tracker", page)
+        self.assertIn("PURA connected to the tracker", page)
 
     def test_api_token_does_not_count(self):
         self.api("GET", "/api/v1/profile")

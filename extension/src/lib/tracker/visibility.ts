@@ -1,5 +1,5 @@
 /**
- * Strict visibility for tracker fills. Mira's scanner skips the
+ * Strict visibility for tracker fills. PURA's scanner skips the
  * visibility check for file inputs and multi-option selects, and treats opacity:0,
  * clipped and off-screen fields as visible, so a page could carry invisible EEO or
  * salary selects. A tracker fill only touches fields a person can see; anything

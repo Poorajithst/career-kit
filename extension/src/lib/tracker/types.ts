@@ -18,7 +18,7 @@ export type Ats =
 
 export type WorkArrangementLabel = 'Remote' | 'Hybrid' | 'On-site';
 
-/** Contract §5.1. Values in tracker form (booleans, digit strings, Mira option labels). */
+/** Contract §5.1. Values in tracker form (booleans, digit strings, PURA option labels). */
 export interface StandardAnswers {
   workAuthorization?: boolean;
   sponsorshipNeeded?: boolean;
@@ -116,7 +116,7 @@ export interface PacketSummary {
   prepared_at: string;
   prefilled_at: string | null;
   approved_at: string | null;
-  /** The last time Mira pressed Submit for this packet (any approval), else null (kit-1.4). */
+  /** The last time PURA pressed Submit for this packet (any approval), else null (kit-1.4). */
   pressed_at: string | null;
   resume: PacketResume;
 }

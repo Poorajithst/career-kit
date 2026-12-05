@@ -1,7 +1,7 @@
 /**
  * Strict (tracker) fills through the real pipeline (fork, contract §5): hidden fields
  * are never filled and are reported as `hidden`;
- * Mira's per-question defaults (`hearAbout: LinkedIn`, link gates answered "No",
+ * PURA's per-question defaults (`hearAbout: LinkedIn`, link gates answered "No",
  * `hasDegreeIn`) never apply; custom answers use the strict matcher without ML.
  */
 import { fillPage } from '../pipeline';
@@ -121,7 +121,7 @@ const value = (id: string) =>
 const byLabel = (logs: FieldResult[], text: string) => logs.filter((l) => l.field.includes(text));
 
 describe('fillPage strict (tracker fill)', () => {
-  it('fills visible fields, never hidden ones, and applies no Mira default', async () => {
+  it('fills visible fields, never hidden ones, and applies no PURA default', async () => {
     buildForm();
     const result = await fillPage(FILL_MAP, BANK, undefined, { mlDisabled: true, strict: true });
 

@@ -62,7 +62,7 @@ class ApprovalsPageTest(ApprovalsBase):
         approved, waiting, fill = self.three()
         html = self.page()
         self.assertIn("Auto-submit is on: 0 of 5 used today", html)
-        self.assertIn("your password manager (browser) fills them; Mira never types a password.", html)
+        self.assertIn("your password manager (browser) fills them; PURA never types a password.", html)
         for heading in ("Approved", "Waiting for approval", "Fill only"):
             self.assertIn(f">{heading} <span", html)
         self.assertIn("Analyst, Data", html)
@@ -139,7 +139,7 @@ class ApprovalsPageTest(ApprovalsBase):
         html = r.get_data(as_text=True)
         self.assertEqual(r.status_code, 200)
         self.assertEqual(self.status(pk), "ready")
-        self.assertIn(f"posting #{self.post['id']} is already applied; Mira will not submit it again", html)
+        self.assertIn(f"posting #{self.post['id']} is already applied; PURA will not submit it again", html)
         self.assertNotIn(f'action="/approvals/{pk["id"]}/approve"', html)
 
     def test_page_warns_about_an_earlier_press(self):
@@ -148,7 +148,7 @@ class ApprovalsPageTest(ApprovalsBase):
         self.repo.claim_auto_submit(pk["id"], automation=self.automation)
         self.repo.revoke_packet(pk["id"], actor="user")
         html = self.page()
-        self.assertIn("Mira pressed Submit on ", html)
+        self.assertIn("PURA pressed Submit on ", html)
         self.assertIn("no confirmation logged. Check the employer&#39;s site before approving again.", html)
 
     def test_approval_posts_need_a_browser_click(self):

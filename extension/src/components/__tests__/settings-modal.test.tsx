@@ -84,7 +84,9 @@ describe('SettingsModal', () => {
   it('ends with an About row that credits upstream Mira and links to it', () => {
     render(<SettingsModal open={true} onClose={vi.fn()} />);
     expect(
-      screen.getByText('Mira by Hyunwoo Kim, MIT licence. This copy is modified for career-kit.'),
+      screen.getByText(
+        'PURA, a fork of Mira by Hyunwoo Kim (MIT licence), modified for career-kit.',
+      ),
     ).toBeInTheDocument();
     const link = screen.getByRole('link', { name: 'Mira on GitHub' });
     expect(link).toHaveAttribute('href', 'https://github.com/hyunwoo312/mira');

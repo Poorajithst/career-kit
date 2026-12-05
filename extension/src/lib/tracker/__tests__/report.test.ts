@@ -142,7 +142,7 @@ describe('buildFillReport', () => {
     expect(r.filled).toEqual([]);
   });
 
-  it('dedupes like Mira (filled wins over skipped for the same element)', () => {
+  it('dedupes like PURA (filled wins over skipped for the same element)', () => {
     const r = buildFillReport(
       [
         {

@@ -93,7 +93,7 @@ export function EmptyStatePrompt({
               <span className="font-medium text-foreground">profile.</span>
             </h2>
             <p className="mt-2.5 text-[12px] leading-relaxed text-muted-foreground">
-              Drop in a resume PDF and Mira will pre-fill it for you, or start from scratch.
+              Drop in a resume PDF and PURA will pre-fill it for you, or start from scratch.
             </p>
 
             <div className="mt-5 flex flex-col items-stretch gap-2">

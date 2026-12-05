@@ -236,7 +236,7 @@ function upstreamChoice(candidates: readonly FrameInfo[]): FrameInfo | null {
 const ATS_QUERY_ID = /[?&](?:gh_jid|ashby_jid)=/i;
 
 /**
- * No packet (a non-tracker Mira fill): upstream's order, unchanged. With
+ * No packet (a non-tracker PURA fill): upstream's order, unchanged. With
  * a packet, the packet says where the application lives:
  * - when the top page is not the packet's apply_url origin, or the apply_url is an
  *   employer page that embeds the ATS (`gh_jid` / `ashby_jid`), the packet's frames

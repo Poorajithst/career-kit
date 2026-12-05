@@ -52,6 +52,6 @@ The extension fills only from the packet and the profile, and submits only packe
 
 After packets are ready, run `python3 engine/ct.py digest`. Tell the user how many packets wait for approval and send them to http://127.0.0.1:5057/approvals. Only the user approves there; Claude never approves a packet (`ct.py packet <id> approve` refuses and exits 2), and never runs anything that would.
 
-- Mira submits approved Greenhouse, Lever and Ashby packets from the side panel, within the daily cap. Every other ATS stays fill-only: the user submits it.
+- PURA submits approved Greenhouse, Lever and Ashby packets from the side panel, within the daily cap. Every other ATS stays fill-only: the user submits it.
 - Logins are filled by the user's password manager (`automation.password_manager` in `me/settings.yaml`). Claude never types a password.
 - The user can revoke an approval on the same page, or with `python3 engine/ct.py packet <posting id> revoke`.

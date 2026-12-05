@@ -34,7 +34,7 @@ import match_key as mk
 import repo
 from automation import AUTO_SUBMIT_ATS, Automation
 
-MAX_RESUME_BYTES = 5 * 1024 * 1024        # Mira's MAX_FILE_SIZE (contract 8)
+MAX_RESUME_BYTES = 5 * 1024 * 1024        # PURA's MAX_FILE_SIZE (contract 8)
 MAX_JD_BYTES = 2 * 1024 * 1024
 MAX_RUNS = 20                             # fill-report runs kept per packet (contract 3.4)
 OPEN_STATUSES = ("ready", "prefilled", "approved")
@@ -78,10 +78,10 @@ def local_stamp(stamp: str) -> str:
 
 
 def pressed_note(packet: dict) -> str | None:
-    """The warning for a packet Mira pressed Submit for that has no logged send (Approvals page, ct.py digest)."""
+    """The warning for a packet PURA pressed Submit for that has no logged send (Approvals page, ct.py digest)."""
     if packet.get("status") == "submitted" or not packet.get("pressed_at"):
         return None
-    return (f"Mira pressed Submit on {local_stamp(packet['pressed_at'])}; no confirmation logged. "
+    return (f"PURA pressed Submit on {local_stamp(packet['pressed_at'])}; no confirmation logged. "
             "Check the employer's site before approving again.")
 
 
@@ -114,7 +114,7 @@ def _posting_done(con, posting_id) -> bool:
 def _check_posting_open(con, row):
     """packet_closed when the packet's posting is done (_POSTING_DONE)."""
     if _posting_done(con, row["posting_id"]):
-        raise repo.ConflictError(f"posting #{row['posting_id']} is already applied; Mira will not submit it again",
+        raise repo.ConflictError(f"posting #{row['posting_id']} is already applied; PURA will not submit it again",
                                  code="packet_closed")
 
 
@@ -150,6 +150,13 @@ def _write_private(path: pathlib.Path, data: bytes):
 def _runs(row) -> list[dict]:
     return json.loads(row["fill_report_json"])["runs"] if row.get("fill_report_json") else []
 
+
+
+def _same_host(apply_url: str, host: str) -> bool:
+    try:
+        return mk.host_of(apply_url) == host
+    except ValueError:
+        return False
 
 class PacketsMixin:
     """Packet methods of repo.Repo. Relies on Repo's connect, _id, _coerce and its out/packets/jd/sent folders."""
@@ -194,6 +201,19 @@ class PacketsMixin:
         except ValueError as e:
             raise repo.ValidationError(f"url: {e}") from None
         return self._packet_rows("pk.match_key = ?", (key,))
+
+    def open_packets_on_site(self, url: str) -> list[dict]:
+        """Open packets whose apply_url is on the tab's host, newest prepared first (contract 3.2, kit-1.5). Used only
+        when no packet has the page's key, and served only after the user picks one: many employer sites put the
+        application form on another address than the job page the packet was saved with (finding F2)."""
+        autofill.check_http_url(url)
+        try:
+            host = mk.host_of(url)
+        except ValueError as e:
+            raise repo.ValidationError(f"url: {e}") from None
+        marks = ", ".join("?" * len(OPEN_STATUSES))
+        rows = self._packet_rows(f"pk.status IN ({marks})", OPEN_STATUSES)
+        return [r for r in rows if _same_host(r["apply_url"], host)]
 
     def frozen_resume(self, packet: dict) -> pathlib.Path:
         name = (packet.get("resume") or {}).get("filename") or pathlib.PurePath(packet["resume_file"]).name
@@ -457,7 +477,7 @@ class PacketsMixin:
                            (start, end)).fetchone()[0]
 
     def last_pressed_at(self, packet_id) -> str | None:
-        """When Mira last pressed Submit for this packet (its latest auto_claims row), on any approval; else None."""
+        """When PURA last pressed Submit for this packet (its latest auto_claims row), on any approval; else None."""
         with self.connect() as con:
             row = con.execute("SELECT MAX(claimed_at) FROM auto_claims WHERE packet_id = ?",
                               (self._id(packet_id),)).fetchone()
@@ -533,7 +553,7 @@ class PacketsMixin:
 
     def automation_for(self, packet: dict, automation: Automation, now=None) -> dict:
         """Whether the extension may auto-submit this packet now (it still has to claim). A packet already claimed
-        under this approval is never eligible again: Mira presses Submit at most once per approval. Nor is one whose
+        under this approval is never eligible again: PURA presses Submit at most once per approval. Nor is one whose
         posting is done (a send logged by hand)."""
         now = _now(now)
         with self.connect() as con:
@@ -548,7 +568,7 @@ class PacketsMixin:
     def approval_digest(self, automation: Automation, now=None) -> dict:
         """What the Approvals page shows: approved packets, open ones that could be approved, and fill-only ones.
         A packet whose posting is done (a send logged by hand, or applied / closed) is listed nowhere. Each row has
-        `pressed_note`, the warning when Mira pressed Submit for it before (else None)."""
+        `pressed_note`, the warning when PURA pressed Submit for it before (else None)."""
         used = self.auto_used_today(now)
         rows = [{**r, "pressed_note": pressed_note(r)} for r in self._packet_rows(
             f"pk.status IN ({', '.join('?' * len(OPEN_STATUSES))}) AND NOT {_POSTING_DONE}", OPEN_STATUSES)]

@@ -26,7 +26,7 @@ export function ProfileTour({ onNext }: { onNext: () => void; onBack: () => void
           className="text-[13px] leading-relaxed text-muted-foreground max-w-[520px]"
         >
           Build it once, in a few minutes. Each section below maps to fields on real applications —
-          the more complete your profile, the more Mira can fill.
+          the more complete your profile, the more PURA can fill.
         </motion.p>
       </div>
 
@@ -73,7 +73,7 @@ export function ProfileTour({ onNext }: { onNext: () => void; onBack: () => void
         <motion.div {...stagger(7)}>
           <SectionCard
             label="Answers"
-            description="Custom Q&A pairs for open-ended prompts. Mira uses ML to match them to similar questions."
+            description="Custom Q&A pairs for open-ended prompts. PURA uses ML to match them to similar questions."
             preview={[
               [
                 DEMO_PROFILE.answerBank[0]?.question ?? 'Why this role?',
@@ -88,7 +88,7 @@ export function ProfileTour({ onNext }: { onNext: () => void; onBack: () => void
         {...stagger(8)}
         className="text-[11px] leading-relaxed text-muted-foreground/60 max-w-[520px] -mt-2"
       >
-        Skip the typing later — when you set up your real preset, Mira can pre-fill it from a resume
+        Skip the typing later — when you set up your real preset, PURA can pre-fill it from a resume
         PDF in one step.
       </motion.p>
 
@@ -141,7 +141,7 @@ function DocumentsCard() {
           Documents
         </span>
         <p className="text-[12px] leading-relaxed text-muted-foreground/80">
-          Drop a resume PDF in your real profile and Mira can pre-fill the whole thing — or just
+          Drop a resume PDF in your real profile and PURA can pre-fill the whole thing — or just
           attach it as-is. Cover letters attach as-is.
         </p>
       </div>
@@ -174,7 +174,7 @@ function DocumentsSectionPreview() {
         <span className="text-[10px] text-muted-foreground/60 mt-0.5">PDF, DOCX up to 5MB</span>
       </div>
       <p className="text-[10px] text-muted-foreground/60 leading-relaxed">
-        Drop a PDF and Mira can parse it to pre-fill your profile.
+        Drop a PDF and PURA can parse it to pre-fill your profile.
       </p>
     </div>
   );

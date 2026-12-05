@@ -148,7 +148,7 @@ class PersonaSetupTest(unittest.TestCase):
                 code, out = run(answers_for(sector, home))
                 self.assertEqual(code, 0, out)
 
-                if answers["mira"]["install"]:  # an installing persona is done only once Mira has connected
+                if answers["mira"]["install"]:  # an installing persona is done only once PURA has connected
                     self.assertEqual({r.section: r for r in status.status(home)}["mira"].state, "missing")
                     (home / ".autofill_token").write_text("t" * 40, encoding="utf-8")
                     repo.Repo(home / "tracker.db").record_extension_connected(mira.token_fingerprint("t" * 40))

@@ -9,7 +9,7 @@ describe('DEMO_PROFILE', () => {
   });
 
   it('has a fictional name so the demo persona reads as a complete profile', () => {
-    expect(DEMO_PROFILE.firstName).toBe('Mira');
+    expect(DEMO_PROFILE.firstName).toBe('PURA');
     expect(DEMO_PROFILE.lastName).toBe('Lewandowski');
   });
 

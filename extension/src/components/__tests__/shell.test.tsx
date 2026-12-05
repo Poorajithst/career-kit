@@ -110,7 +110,7 @@ describe('Shell', () => {
     });
   });
 
-  it('tracker mode shows the packet panel and enables Fill without a Mira profile', async () => {
+  it('tracker mode shows the packet panel and enables Fill without a PURA profile', async () => {
     // The fill bar's main button is the full-width primary one.
     const fillButton = () =>
       document.querySelector('button.w-full.bg-primary') as HTMLButtonElement;

@@ -12,7 +12,7 @@ const SECTION_HINTS: Record<SectionId, string> = {
   preferences: 'Start date, work arrangement, and salary range fill when applications ask.',
   eeo: 'Equal employment opportunity fields. These are always optional — skip if you prefer.',
   documents: 'Upload your resume to auto-attach it on supported platforms.',
-  answers: 'Add Q&A pairs for open-ended questions. Mira matches them to similar fields using ML.',
+  answers: 'Add Q&A pairs for open-ended questions. PURA matches them to similar fields using ML.',
 };
 
 interface SectionProps {

@@ -1,6 +1,6 @@
 # Tracker ↔ extension contract (career-kit)
 
-**kit-1.4, copied from the upstream fork's v1.2 (changes in §12). Changes need a kit maintainer's sign-off** (record them in §12 with date and reason; the tracker and the extension are both updated to match).
+**kit-1.5, copied from the upstream fork's v1.2 (changes in §12). Changes need a kit maintainer's sign-off** (record them in §12 with date and reason; the tracker and the extension are both updated to match).
 
 The tracker serves exactly this; the extension builds against it, and its tests use a mock made from §11's fixtures.
 
@@ -13,7 +13,7 @@ The tracker serves exactly this; the extension builds against it, and its tests 
 | Base URL                    | `http://127.0.0.1:5057/api/v1` (hard-coded in the extension; not configurable)                                                                                                                                                                                                                                             |
 | Auth                        | `Authorization: Bearer <token>`. The extension stores the scoped token `me/.autofill_token` (0600, created by `engine/ct.py autofill-token`), accepted ONLY on the six endpoints §3.1–§3.6; the full API token `me/.api_token` is also accepted there (CLI). Any other endpoint with the scoped token → 401 `unauthorized` |
 | Caller                      | the extension's **background service worker only** (never a content script or page)                                                                                                                                                                                                                                        |
-| Connection log              | **kit-1.3:** the tracker logs the first authenticated call per scoped token as an `events` note (actor `extension`, summary `Mira connected to the tracker (token <12 hex of sha256>)`); the token is shown only in a terminal (`engine/ct.py autofill-token --show`)                                                      |
+| Connection log              | **kit-1.3:** the tracker logs the first authenticated call per scoped token as an `events` note (actor `extension`, summary `PURA connected to the tracker (token <12 hex of sha256>)`); the token is shown only in a terminal (`engine/ct.py autofill-token --show`)                                                      |
 | Host header                 | must be `127.0.0.1:5057` or `localhost:5057`, otherwise 400 `bad_host` (existing guard)                                                                                                                                                                                                                                    |
 | CSRF                        | not applied to `/api/` (existing; header-only token makes the API CSRF-safe)                                                                                                                                                                                                                                               |
 | Request bodies              | `Content-Type: application/json`, a JSON object; otherwise 400 `validation` (existing `_body()`)                                                                                                                                                                                                                           |
@@ -56,7 +56,7 @@ The tracker serves exactly this; the extension builds against it, and its tests 
 | 404  | `resume_missing`       | the frozen resume file is gone from disk                                                                                                                                              |
 | 409  | `profile_not_approved` | `me/profile.yaml` has `approved: false` (or no `approved` key)                                                                                                                        |
 | 409  | `profile_invalid`      | `profile.yaml` missing, unparsable, or fails §4 validation (message says which key)                                                                                                   |
-| 409  | `ambiguous_match`      | more than one open packet has this `match_key`; `data.candidates` is filled                                                                                                           |
+| 409  | `ambiguous_match`      | ≥2 open packets have this `match_key`, or none has it and ≥1 open packet is on the tab's host (kit-1.5); `data.candidates` is filled                                                  |
 | 409  | `resume_sha_mismatch`  | frozen file's current SHA-256 ≠ `resume_sha256`                                                                                                                                       |
 | 409  | `packet_closed`        | write to a packet whose status is `submitted`, `abandoned` or `draft` (message gives status); approve or `/claim` when the posting is already applied (§7)                            |
 | 409  | `conflict`             | `/submitted` when the posting already has an `applications` row the packet did not create                                                                                             |
@@ -101,18 +101,22 @@ No query, no body. Reads `me/profile.yaml` on every request (no cache; approving
 ### 3.2 `GET /api/v1/packets/match?url=<tab url>[&packet_id=<id>]`
 
 `url`: required, the raw tab URL, URL-encoded, ≤ 2048 chars, scheme `http` or `https`.
-`packet_id`: optional; used only to pick one of the `ambiguous_match` candidates.
+`packet_id`: optional; used only to pick one of the `ambiguous_match` candidates (including site candidates, kit-1.5).
 
 Check order: 401 → 400 (`url`) → 409 profile (`profile_not_approved` / `profile_invalid`) → match.
 
 Match: `key = match_key(url)` (§6). Open = status `ready`, `prefilled` or `approved`.
 
-- 0 packets with `key` → 404 `no_packet`.
+- 0 packets with `key`, and no open packet whose `apply_url` has the tab's host (§6 rule 0) → 404 `no_packet`.
+- 0 packets with `key`, ≥1 open packet on the tab's host, no `packet_id` → 409 `ambiguous_match` with those packets
+  as candidates, message `"no packet has this page's address; N open packet(s) on <host>: pick the one you are
+applying to"` (kit-1.5: employer sites often put the form on another address than the saved job page).
 - ≥1 with `key`, 0 open → 404 `no_open_packet`, message e.g. `"packet #12 for this page is submitted"`.
 - 1 open → 200.
 - ≥2 open, no `packet_id` → 409 `ambiguous_match` with candidates.
-- `packet_id` given → 200 if that packet is open **and** has `key`; otherwise 404 `no_packet`
-  (never serves a packet that does not match the page).
+- `packet_id` given → 200 if that packet is open **and** has `key`; or, when no packet has `key`, if it is open and
+  its `apply_url` has the tab's host (a site pick, kit-1.5: `automation.eligible` is always `false`, so a site pick is
+  fill-only). Otherwise 404 `no_packet` (never serves a packet from another host, nor one the user did not pick).
 
 **200 `data`** (merged packet + profile; §11.2 is the full fixture):
 
@@ -139,10 +143,10 @@ Match: `key = match_key(url)` (§6). Open = status `ready`, `prefilled` or `appr
 (false when the section is absent or invalid). `daily_cap` is 1–10 (default 5). `used_today` counts today's claims (local
 day; a slot stays used even if the page then fails, and revoking or rebuilding does not return it). `eligible` is true
 only when `auto_submit` is on, the packet is `approved`, its ATS is `greenhouse`, `lever` or `ashby`, the packet has not
-been claimed under this approval (`auto_claimed_at` unset; Mira presses Submit at most once per approval), and a slot is
+been claimed under this approval (`auto_claimed_at` unset; PURA presses Submit at most once per approval), and a slot is
 free, and the posting is not done (no `applications` row, status not `applied` or `closed`; §7).
 `packet.approved_at` is the UTC time the user approved it, else null. `packet.pressed_at` (kit-1.4, always present) is the
-UTC time Mira last pressed Submit for this packet, under any approval, else null: the latest row of the append-only
+UTC time PURA last pressed Submit for this packet, under any approval, else null: the latest row of the append-only
 claims log, so a revoke or a rebuild does not clear it.
 An `approved` packet is served like any open packet; approval does not change what is filled.
 
@@ -232,7 +236,7 @@ Element shapes (all keys required; `null` allowed where shown):
 | List      | Key        | Type           | Limit                                                                         |
 | --------- | ---------- | -------------- | ----------------------------------------------------------------------------- |
 | filled    | `label`    | string         | 1–300 chars                                                                   |
-| filled    | `category` | string or null | ≤ 60 (Mira category / fill-map key)                                           |
+| filled    | `category` | string or null | ≤ 60 (PURA category / fill-map key)                                           |
 | filled    | `value`    | string         | ≤ 2000; for a file field the **file name only**, never bytes                  |
 | filled    | `source`   | string or null | one of `static-map` `options` `heuristic` `ml` `answer-bank` `rescan` or null |
 | unmatched | `label`    | string         | 1–300                                                                         |
@@ -258,8 +262,8 @@ removes the user's approval); `prefilled_at` set **only if null** (first fill ti
 ### 3.5 `POST /api/v1/packets/<id>/submitted`
 
 The **only** HTTP path that marks an application submitted. Triggered by the side-panel "I submitted this" button
-after a confirm dialog, or, for an auto-submit only, by a confirmation page within 30 s of Mira's own press (§9, D5,
-`mode: "auto"`). Submit detection alone never logs a send the user made. After Mira's press, "I submitted this" sends
+after a confirm dialog, or, for an auto-submit only, by a confirmation page within 30 s of PURA's own press (§9, D5,
+`mode: "auto"`). Submit detection alone never logs a send the user made. After PURA's press, "I submitted this" sends
 `mode: "auto"`; if the tracker answers 409 `not_claimed` (the approval was revoked or the packet rebuilt since), the
 extension sends it once more with `mode: "manual"`.
 
@@ -296,7 +300,7 @@ Request body: `{}` or `{"url": "<tab url>"}`. `url` must be a string; it is vali
 
 Check order: 401 → 404 `not_found` → 409 `auto_submit_off` (settings say off, or `automation` is invalid) → 409
 `not_approved` → 409 `packet_closed` (the posting already has an `applications` row or is `applied` / `closed`, e.g. a
-send logged by hand; message `"posting #36 is already applied; Mira will not submit it again"`) → 409 `auto_submit_ats`
+send logged by hand; message `"posting #36 is already applied; PURA will not submit it again"`) → 409 `auto_submit_ats`
 → resume check (409 `resume_sha_mismatch` / 404 `resume_missing`) → (a packet already claimed under this approval, on
 any day, returns 200 `already_claimed: true` with its original `claimed_at`; it writes nothing and uses no slot) → 409
 `daily_cap` → claim.
@@ -328,7 +332,7 @@ the packet endpoints only"). `events`: generic POST allowed (a note), PATCH/DELE
 
 ## 4. Profile (`me/profile.yaml` → `GET /profile`)
 
-Field names are Mira's `Profile` names from `src/lib/schema.ts` (`types/profile.ts` holds only section ids). Unknown top-level keys → `profile_invalid`, so EEO keys cannot
+Field names are PURA's `Profile` names from `src/lib/schema.ts` (`types/profile.ts` holds only section ids). Unknown top-level keys → `profile_invalid`, so EEO keys cannot
 creep in.
 
 | Key               | Type                                                                                                                                                                                 | Required | Notes                                                                    |
@@ -347,7 +351,7 @@ creep in.
 | `zipCode`         | string                                                                                                                                                                               | no       |                                                                          |
 | `phoneDeviceType` | `Mobile` or `Landline`                                                                                                                                                               | no       | the extension fills Workday's Phone Device Type only for `Mobile`        |
 | `country`         | string                                                                                                                                                                               | yes      | `United States`                                                          |
-| `linkedin`        | URL string                                                                                                                                                                           | no       | absolute `https://` URL (Mira validates URLs)                            |
+| `linkedin`        | URL string                                                                                                                                                                           | no       | absolute `https://` URL (PURA validates URLs)                            |
 | `portfolio`       | URL string                                                                                                                                                                           | no       | the website                                                              |
 | `github`          | URL string                                                                                                                                                                           | no       | absolute `https://` URL; shown in the tracker's Links panel              |
 | `medium`          | URL string                                                                                                                                                                           | no       | absolute `https://` URL; shown in the tracker's Links panel              |
@@ -369,9 +373,9 @@ creep in.
 Stored on the packet as text; shape `{"standard": {...}, "custom": [...]}`, both keys required (may be empty).
 Validated by the tracker on packet create/update (`engine/ct.py packet --answers file.json`) → errors are CLI errors.
 
-### 5.1 `standard` (allow-list; Mira `Profile` key names verbatim, values in tracker form)
+### 5.1 `standard` (allow-list; PURA `Profile` key names verbatim, values in tracker form)
 
-| Key                         | Type / allowed values                                                                                         | Mira fill-map keys it feeds       |
+| Key                         | Type / allowed values                                                                                         | PURA fill-map keys it feeds       |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------- |
 | `workAuthorization`         | bool                                                                                                          | `workAuth`                        |
 | `sponsorshipNeeded`         | bool                                                                                                          | `sponsorship`                     |
@@ -387,8 +391,8 @@ Validated by the tracker on packet create/update (`engine/ct.py packet --answers
 | `visaType`                  | label: `US Citizen` `Green Card / Permanent Resident` `H-1B` `L-1` `O-1` `TN` `E-2` `OPT` `CPT` `F-1` `Other` | `visaType`                        |
 | `securityClearance`         | label: `None` `Confidential` `Secret` `Top Secret` `TS/SCI`                                                   | `securityClearance`               |
 
-Labels are the exact strings of Mira's `field-options.ts`; the extension maps a label to Mira's 0-based index.
-A key that is absent stays absent: **the extension never substitutes Mira's default** (e.g. absent
+Labels are the exact strings of PURA's `field-options.ts`; the extension maps a label to PURA's 0-based index.
+A key that is absent stays absent: **the extension never substitutes PURA's default** (e.g. absent
 `needsRelocationAssistance` must not become "No"). Unknown key, wrong type or EEO key → validation error.
 
 ### 5.2 `custom`
@@ -489,7 +493,7 @@ returns a used slot. Approving is refused while auto-submit is off.
 
 A packet whose posting is done (it has an `applications` row, or posting status `applied` or `closed`, for example a send
 logged by hand with `ct.py sent` or the Resumes page, which leave the packet's own status alone) is closed for
-auto-submit: approving it and claiming it answer 409 `packet_closed` ("posting #36 is already applied; Mira will not
+auto-submit: approving it and claiming it answer 409 `packet_closed` ("posting #36 is already applied; PURA will not
 submit it again"), `automation.eligible` is false, and the Approvals page and `ct.py digest` do not list it.
 
 Packet create/update refused (409 `conflict` / CLI error) when the posting already has an `applications` row, or
@@ -506,7 +510,7 @@ change through any path (`stage`, only when the value changes), sweep with `dry_
 ## 8. Resume freezing
 
 - `engine/ct.py packet` takes a PDF that must resolve inside `me/out/`, end `.pdf`, start with `%PDF-`, ≤ 5 MB
-  (Mira's `MAX_FILE_SIZE`).
+  (PURA's `MAX_FILE_SIZE`).
 - On create/update the tracker copies it to `me/packets/<packet_id>/<filename>` (directory created 0700, any
   older PDF in it removed first) and stores the copy's SHA-256 in `resume_sha256`. `resume_file` stores the source
   path relative to `me/` (e.g. `out/Jordan_Example_Resume.pdf`) for provenance only.
@@ -519,19 +523,19 @@ change through any path (`stage`, only when the value changes), sweep with `dry_
 ## 9. Extension rules that depend on this contract
 
 - Tracker mode is on when a token is saved in settings (`chrome.storage.local` key `mira_tracker_token`). In tracker
-  mode every fill (side-panel button, shortcut, context menu) goes through §3.2; Mira's stored preset profile is never
+  mode every fill (side-panel button, shortcut, context menu) goes through §3.2; PURA's stored preset profile is never
   used. 404 / 409 / network failure → message, **no fill**.
-- Fill map = Mira's `profileToFillMap` on a profile built from the match response, then **filtered to this allow-list**
+- Fill map = PURA's `profileToFillMap` on a profile built from the match response, then **filtered to this allow-list**
   (a key survives only if the tracker data behind it is present):
   `firstName lastName fullName preferredName email phone phoneDigits phoneCountryCode phoneDeviceType address1 address2 city state zipCode
 country location locatedInUS linkedin portfolio profileLinks websiteUrl company jobTitle workLocation workStartDate
 workStartMonth workStartYear currentRole school degree fieldOfStudy eduGradMonth eduGradYear graduationDate workAuth
 sponsorship relocate canWorkFromLocation relocationAssistance willingToTravel workArrangement salaryMin salaryMax
 salaryRange noticePeriod startDate visaType securityClearance resume`.
-  Everything else Mira derives (`hearAbout`, `referral`, `consent`, `isOver18`, `exportControl`, `communities`, all EEO
+  Everything else PURA derives (`hearAbout`, `referral`, `consent`, `isOver18`, `exportControl`, `communities`, all EEO
   keys, ...) is dropped.
-- Resume blob handed to Mira: `fillMap.resume = JSON.stringify({name, type: "application/pdf", data:
-"data:application/pdf;base64,<b64>"})` (same format as Mira's `StoredFile.data`).
+- Resume blob handed to PURA: `fillMap.resume = JSON.stringify({name, type: "application/pdf", data:
+"data:application/pdf;base64,<b64>"})` (same format as PURA's `StoredFile.data`).
 - Network: the extension's only network destination is `http://127.0.0.1:5057`.
 
 ### Auto-submit (kit-1.4)
@@ -547,17 +551,17 @@ report was saved. Every other ATS stays fill-only.
 context menu never submits, and the panel shows the filled form for the whole countdown.
 
 **Sequence:** page check, then claim (§3.6), then press Submit, then a confirmation page within 30 s, then `/submitted`
-(§3.5) with `mode: "auto"`. If no confirmation page follows within 30 s, Mira logs nothing and the panel asks the user to
+(§3.5) with `mode: "auto"`. If no confirmation page follows within 30 s, PURA logs nothing and the panel asks the user to
 confirm: a `clicked` run older than 30 s reads "No confirmation page within 30 s. Check the employer's site; if the
 application went through, press I submitted this." A click is not proof that the employer received the form.
 
-**Earlier press.** A filled view whose `packet.pressed_at` is set shows "Mira pressed Submit for this packet on <local date
+**Earlier press.** A filled view whose `packet.pressed_at` is set shows "PURA pressed Submit for this packet on <local date
 and time>. Check the employer's site before you submit it again." (eligibility is unchanged: `automation.eligible`
-decides). The Approvals page and `ct.py digest` show "Mira pressed Submit on <local date and time>; no confirmation
+decides). The Approvals page and `ct.py digest` show "PURA pressed Submit on <local date and time>; no confirmation
 logged. Check the employer's site before approving again." on every listed packet with a press.
 
 **Run state** (kept in the tab's session record, so a reload of the panel or a service-worker restart leaves a trace):
-`running` from the start of the run; `clicked` ("Mira may have pressed Submit. Waiting for the confirmation page…") is
+`running` from the start of the run; `clicked` ("PURA may have pressed Submit. Waiting for the confirmation page…") is
 written **before** Submit is pressed; `stopped` replaces it only when the page answers that it did not press. A press
 whose answer is lost or malformed keeps `clicked`. `logged` after the auto log. Any of these states ends the countdown
 offer for that fill; a new fill starts a new offer. A packet is pressed at most once per approval.
@@ -580,7 +584,7 @@ stops before the claim use no slot; a stop after the claim keeps the slot used.
 | `attestation`     | the page has a legal attestation the profile does not answer                                                                        |
 | `resume`          | the last report has no filled item with category `resume`                                                                           |
 | `submit-control`  | the page does not have exactly one Submit control                                                                                   |
-| `already-claimed` | `/claim` answers `already_claimed: true`: Mira already pressed Submit for this packet under this approval                           |
+| `already-claimed` | `/claim` answers `already_claimed: true`: PURA already pressed Submit for this packet under this approval                           |
 | `cancelled`       | the user pressed Cancel                                                                                                             |
 | `tracker`         | the claim failed for any other reason                                                                                               |
 
@@ -903,3 +907,4 @@ The fixture files in `src/lib/tracker/__tests__/fixtures/` are the source of tru
 | 2026-12-03 | **kit-1.2**. Copied into career-kit: paths under `me/` and `engine/`, actor `user`, persona fixtures (§11) and synthetic §6 examples. No behaviour change.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | kit maintainer  |
 | 2026-12-03 | **kit-1.3**. §1: the tracker logs the first authenticated call per scoped token as an `events` note (actor `extension`); the token is shown only in a terminal. §5.1: `earliestStartYear` is this year to this year + 4 (was fixed 2026–2030).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | 2026-12-03 | **kit-1.4**. Auto-submit (Plan 5). §1: the scoped token also opens `POST /packets/<id>/claim` (six endpoints); new 409 codes `auto_submit_off`, `not_approved`, `auto_submit_ats`, `daily_cap`, `not_claimed`. §2: `packets.status` gains `approved`; `packets.submit_mode`. §3.2: open includes `approved`; 200 `data.automation`; `packet.approved_at`. §3.4: an approved packet stays approved. §3.5: body `mode` (`manual` default, `auto`). New §3.6 `/claim`. §7: approval, revoke, claim and rebuild rules; no CLI command, API endpoint or token approves. §3.6/§7: a packet is pressed at most once per approval (`already_claimed` for a claim on any day; not `eligible` once claimed). §9: auto-submit rules, run state, stop list (incl. `already-claimed`), page-check rules. §11: fixtures 11.6–11.8. Final review: §3.5 auto log and the `not_claimed` → `manual` retry; the Approvals page POSTs need a user-clicked form's `Sec-Fetch-*` headers (§7); `packet.pressed_at` (§3.2, §11.2, §11.6) and the earlier-press warnings; the 30 s no-confirmation message (§9); a packet whose posting is already applied or closed (e.g. a send logged by hand) is never approved, claimed (409 `packet_closed`, §3.6 check order) or `eligible`, and is not listed for approval (§3.2, §7). Reason: let the user turn on auto-submit for packets they approved, within a daily cap, without letting Claude approve or press Submit unchecked. | kit maintainer  |
+| 2026-12-05 | **kit-1.5**. §3.2: when no packet has the tab's `match_key`, the open packets whose `apply_url` is on the tab's host are offered as `ambiguous_match` candidates; a picked one is served with `automation.eligible: false`. Reason: finding F2 (5 Dec 2026), an employer site whose apply form lives at another address than the job page the packet was saved with never matched. The extension already reuses a pick on the same tab, so later form steps fill without a new pick. No schema change.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |

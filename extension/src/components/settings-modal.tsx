@@ -47,7 +47,7 @@ const CONFIRM_COPY: Record<
     button: 'Reset settings',
   },
   'delete-all': {
-    title: 'Delete all Mira data?',
+    title: 'Delete all PURA data?',
     body: "Profiles, answer bank, files, applications history, and settings will be permanently removed. This can't be undone.",
     button: 'Delete all',
   },
@@ -217,7 +217,7 @@ export function SettingsModal({ open, onClose, onClearAnswerBank, onDeleteAllDat
         </Section>
 
         <Section title="About">
-          <Row label="Mira by Hyunwoo Kim, MIT licence. This copy is modified for career-kit.">
+          <Row label="PURA, a fork of Mira by Hyunwoo Kim (MIT licence), modified for career-kit.">
             <a
               href="https://github.com/hyunwoo312/mira"
               target="_blank"
