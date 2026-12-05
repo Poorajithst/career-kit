@@ -9,9 +9,13 @@ answer bank, on-device ML field classifier) are still here.
 
 - **Fills from tracker packets.** With a token saved, PURA asks the local tracker
   (`http://127.0.0.1:5057`) for the packet that matches the page and fills from it. When no
-  packet matches, nothing is filled.
+  packet matches, nothing is filled. If the packet was saved with the job page and the form lives at
+  another address on the same site, the side panel offers that packet to pick; a picked packet is
+  filled but never auto-submitted.
 - **Fill report.** After each fill, PURA tells the tracker what it filled and what it left for
-  you, and lists the unfilled fields in the side panel.
+  you, and lists the unfilled fields in the side panel. Fields it filled from its on-device
+  classifier's guess are listed under "Check these guesses". A field labelled "middle" is never
+  filled with a full, first or last name.
 - **Scoped token.** PURA uses its own token from `me/.autofill_token`. It works only on the
   autofill endpoints, not on the rest of the tracker's API.
 - **Submit-log button.** After you submit an application, "I submitted this" logs it in the

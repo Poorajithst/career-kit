@@ -33,6 +33,23 @@ function PacketCard({ packet }: { packet: PacketSummary }) {
   );
 }
 
+export const GUESSED_TITLE = 'Check these guesses';
+
+/** Fields PURA filled from its on-device classifier's guess (F3): right field, maybe wrong value. */
+function Guesses({ labels }: { labels: string[] }) {
+  if (labels.length === 0) return null;
+  return (
+    <div className="pt-1">
+      <div className="font-medium text-amber-700 dark:text-amber-300">{GUESSED_TITLE}</div>
+      <ul className="list-disc pl-4 text-foreground/70">
+        {labels.map((label, i) => (
+          <li key={`${i}-${label}`}>{label}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function Leftovers({ items, replyLost }: { items: UnmatchedItem[]; replyLost: boolean }) {
   if (replyLost) {
     // The page never said what it filled, so there is no list to trust.
@@ -226,6 +243,7 @@ export function TrackerPanel({ onModeChange }: TrackerPanelProps = {}) {
       )}
       {t.state === 'filled' && t.message && <div className="text-foreground/70">{t.message}</div>}
       {afterFill && <AutoSubmit t={t} />}
+      {afterFill && !t.replyLost && <Guesses labels={t.guessed} />}
       {afterFill && <Leftovers items={t.unmatched} replyLost={t.replyLost} />}
       {t.packet && <SubmitControl t={t} />}
     </section>

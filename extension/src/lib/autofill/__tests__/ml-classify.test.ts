@@ -439,3 +439,42 @@ describe('classifyFields (three-tier flow)', () => {
     expect(fields[0]!.classifiedBy).toBe('heuristic');
   });
 });
+
+// ── Middle-name guard (finding F3, 5 Dec 2026) ──
+
+describe('classifyFields: a middle-name field never takes a whole-name part', () => {
+  function mlSays(category: string) {
+    globalThis.chrome.runtime.sendMessage = vi.fn().mockResolvedValue({
+      classifications: [{ label: 'x', category, confidence: 0.9 }],
+    });
+  }
+
+  it.each(['Middle Name', 'Middle name (optional)', 'Middle Initial'])(
+    'ML fullName on "%s" is dropped, so nothing is filled there',
+    async (label) => {
+      mlSays('fullName');
+      const fields = [makeScanResult(label)];
+      await classifyFields(fields);
+      expect(fields[0]!.category).toBeNull();
+      expect(fields[0]!.classifiedBy).toBeUndefined();
+    },
+  );
+
+  it.each(['firstName', 'lastName', 'preferredName'])(
+    'ML %s on "Middle Name" is dropped too',
+    async (category) => {
+      mlSays(category);
+      const fields = [makeScanResult('Middle Name')];
+      await classifyFields(fields);
+      expect(fields[0]!.category).toBeNull();
+    },
+  );
+
+  it('a field that is not a middle name keeps its ML category', async () => {
+    mlSays('fullName');
+    const fields = [makeScanResult('Legal name as on passport')];
+    await classifyFields(fields);
+    expect(fields[0]!.category).toBe('fullName');
+    expect(fields[0]!.classifiedBy).toBe('ml');
+  });
+});

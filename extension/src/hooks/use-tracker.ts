@@ -25,6 +25,8 @@ export interface UseTracker {
   packet?: PacketSummary;
   candidates?: Candidate[];
   unmatched: UnmatchedItem[];
+  /** Fields filled from a classifier guess (F3): check them. */
+  guessed: string[];
   message?: string;
   submitHint: boolean;
   reportSaved?: boolean;
@@ -232,6 +234,7 @@ export function useTracker(): UseTracker {
     packet: view?.packet,
     candidates: view?.candidates,
     unmatched: view?.unmatched ?? [],
+    guessed: view?.guessed ?? [],
     message: view?.message,
     submitHint: view?.submitHint ?? false,
     reportSaved: view?.reportSaved,

@@ -282,6 +282,38 @@ describe('tracker service: fill', () => {
     expect(t.area.data[TRACKER_TABS_KEY]).toMatchObject({ '5': { packet: { id: 12 } } });
   });
 
+  it('guessed: fills from the on-device classifier are listed for review (F3), labels only', async () => {
+    const t = setup();
+    t.service.connectPort(t.port as unknown as chrome.runtime.Port);
+    vi.mocked(t.deps.execute).mockResolvedValueOnce({
+      ...EXEC_OK,
+      logs: [
+        ...EXEC_OK.logs,
+        {
+          field: 'Legal name',
+          value: 'Jordan Example',
+          status: 'filled',
+          category: 'fullName',
+          source: 'ml',
+        },
+      ],
+    });
+    await t.service.fillTab(TAB, 12);
+    const pushed = t.port.postMessage.mock.calls.at(-1)![0];
+    expect(pushed).toMatchObject({ view: { state: 'filled', guessed: ['Legal name'] } });
+    expect(JSON.stringify(pushed)).not.toContain('Jordan Example');
+    expect(await t.send({ type: 'TRACKER_LOOKUP' })).toMatchObject({
+      view: { state: 'filled', guessed: ['Legal name'] },
+    });
+  });
+
+  it('guessed is empty when nothing came from the classifier', async () => {
+    const t = setup();
+    t.service.connectPort(t.port as unknown as chrome.runtime.Port);
+    await t.service.fillTab(TAB, 12);
+    expect(t.port.postMessage.mock.calls.at(-1)![0]).toMatchObject({ view: { guessed: [] } });
+  });
+
   it('TRACKER_PICK runs the fill with the picked packet and answers with the view', async () => {
     const t = setup();
     t.deps.runFill = vi.fn(async (packetId?: number) => {

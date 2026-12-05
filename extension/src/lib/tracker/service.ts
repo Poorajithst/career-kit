@@ -59,6 +59,8 @@ export interface TrackerView {
   packet?: PacketSummary;
   candidates?: Candidate[];
   unmatched: UnmatchedItem[];
+  /** Labels of fields filled from the on-device classifier's guess, for the user to check (F3). */
+  guessed?: string[];
   reason?: BlockReason;
   message?: string;
   submitHint: boolean;
@@ -178,6 +180,13 @@ function autoView(record: TabRecord, now: number): NonNullable<TrackerView['auto
   return { eligible, delayMs };
 }
 
+/** Labels (never values) of fills whose field the on-device classifier guessed; each label once. */
+function guessedLabels(
+  items: ReadonlyArray<{ label: string; source: string | null }> = [],
+): string[] {
+  return [...new Set(items.filter((f) => f.source === 'ml').map((f) => f.label))];
+}
+
 function recordView(packet: PacketSummary, record: TabRecord | null, now: number): TrackerView {
   if (!record || record.packet.id !== packet.id) {
     return { state: 'matched', packet, unmatched: [], submitHint: false };
@@ -187,6 +196,7 @@ function recordView(packet: PacketSummary, record: TabRecord | null, now: number
     state: done ? 'submitted' : 'filled',
     packet,
     unmatched: record.unmatched,
+    guessed: record.replyLost ? [] : guessedLabels(record.filled),
     submitHint: record.submitHint,
     reportSaved: record.reportSaved,
     auto: autoView(record, now),
@@ -234,6 +244,7 @@ function outcomeView(outcome: TrackerOutcome): TrackerView {
       state: 'filled',
       packet: outcome.packet,
       unmatched: [],
+      guessed: [],
       submitHint: false,
       reportSaved: outcome.reportSaved,
       replyLost: true,
@@ -244,6 +255,7 @@ function outcomeView(outcome: TrackerOutcome): TrackerView {
     state: 'filled',
     packet: outcome.packet,
     unmatched: outcome.report.unmatched,
+    guessed: guessedLabels(outcome.report.filled),
     submitHint: false,
     reportSaved: outcome.reportSaved,
     ...(outcome.reportSaved

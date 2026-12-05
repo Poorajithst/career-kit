@@ -51,6 +51,9 @@ export interface ClassifyOptions {
  * Mutates fields in place (sets category, classifiedBy, mlConfidence).
  * Returns whether the ML model was available.
  */
+const WHOLE_NAME_PARTS = new Set(['fullName', 'firstName', 'lastName', 'preferredName']);
+const MIDDLE_NAME = /\bmiddle\b/i;
+
 export async function classifyFields(
   fields: ScanResult[],
   opts: ClassifyOptions = {},
@@ -159,6 +162,16 @@ export async function classifyFields(
       field.element instanceof HTMLTextAreaElement &&
       !TEXTAREA_ALLOWED_CATEGORIES.has(field.category)
     ) {
+      field.category = null;
+      field.classifiedBy = undefined;
+      field.mlConfidence = undefined;
+    }
+  }
+
+  // A middle-name field never takes a whole-name part (finding F3, 5 Dec 2026: the ML tier put the
+  // full name into "Middle Name"). Applied to every classifier; the field is left for the user.
+  for (const field of fields) {
+    if (field.category && WHOLE_NAME_PARTS.has(field.category) && MIDDLE_NAME.test(field.label)) {
       field.category = null;
       field.classifiedBy = undefined;
       field.mlConfidence = undefined;

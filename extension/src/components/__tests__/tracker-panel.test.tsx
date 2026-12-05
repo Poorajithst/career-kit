@@ -1,5 +1,5 @@
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { PICK_MANY, PICK_ONE, TrackerPanel } from '../tracker-panel';
+import { GUESSED_TITLE, PICK_MANY, PICK_ONE, TrackerPanel } from '../tracker-panel';
 import match200 from '@/lib/tracker/__tests__/fixtures/match-200.json';
 import ambiguous409 from '@/lib/tracker/__tests__/fixtures/ambiguous-409.json';
 import { OFFLINE_MESSAGE } from '@/lib/tracker/client';
@@ -180,6 +180,25 @@ describe('TrackerPanel', () => {
     expect(screen.getByText('Why Example Research Institute?')).toBeInTheDocument();
     expect(screen.getByText(/Secret field/)).toBeInTheDocument();
     expect(screen.getByText('EEO questions are always yours to answer.')).toBeInTheDocument();
+  });
+
+  it('after a fill: "Check these guesses" lists classifier fills (F3); hidden when there are none', async () => {
+    const c = setupChrome(() => lookup(view()));
+    render(<TrackerPanel />);
+    await screen.findByText('Example Research Institute: Senior Data Analyst');
+    c.push({
+      type: 'TRACKER_STATE',
+      tabId: 5,
+      view: view({ state: 'filled', reportSaved: true, guessed: [] }),
+    });
+    expect(screen.queryByText(GUESSED_TITLE)).toBeNull();
+    c.push({
+      type: 'TRACKER_STATE',
+      tabId: 5,
+      view: view({ state: 'filled', reportSaved: true, guessed: ['Legal name'] }),
+    });
+    expect(screen.getByText(GUESSED_TITLE)).toBeInTheDocument();
+    expect(screen.getByText('Legal name')).toBeInTheDocument();
   });
 
   it('R17: a filled view of a packet PURA pressed before warns the user', async () => {
