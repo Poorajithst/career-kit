@@ -195,7 +195,7 @@ function Header({
         className="max-w-[920px] mx-auto px-6 h-12 flex items-center justify-between"
       >
         <div className="flex items-center gap-3 text-[10px] uppercase tracking-[0.12em] font-medium text-muted-foreground">
-          <span className="text-foreground">Mira</span>
+          <span className="text-foreground">PURA</span>
           <span className="text-muted-foreground/40">/</span>
           <NumeralTicker numeral={numeral} />
           <span>—</span>

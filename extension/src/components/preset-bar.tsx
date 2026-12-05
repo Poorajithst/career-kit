@@ -127,7 +127,7 @@ export function PresetBar({
 
   return (
     <div className="relative flex items-center gap-2 px-5 py-4 border-b border-border bg-background">
-      <span className="text-sm font-medium tracking-tight shrink-0">Mira</span>
+      <span className="text-sm font-medium tracking-tight shrink-0">PURA</span>
       <div className="w-px h-4 bg-border mx-1" />
       <div className="relative flex-1 min-w-0" ref={menuRef}>
         <button

@@ -6,7 +6,7 @@ const STEPS = [
   {
     n: '01',
     title: 'Scan',
-    body: 'Mira reads the form on the page — every input, label, and section.',
+    body: 'PURA reads the form on the page — every input, label, and section.',
   },
   {
     n: '02',

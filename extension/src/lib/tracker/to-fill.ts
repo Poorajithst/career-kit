@@ -1,9 +1,9 @@
 /**
- * Tracker match → Mira fill map (contract §5, §9).
+ * Tracker match → PURA fill map (contract §5, §9).
  *
- * The fill map is Mira's own `profileToFillMap` on a profile built from the match,
+ * The fill map is PURA's own `profileToFillMap` on a profile built from the match,
  * then filtered twice: a key must be on the contract §9 allow-list AND the tracker
- * data behind it must be present. So Mira's guessed defaults (`hearAbout: LinkedIn`,
+ * data behind it must be present. So PURA's guessed defaults (`hearAbout: LinkedIn`,
  * `consent: Yes`, `startDate: Immediately`, `relocationAssistance: No`, EEO keys, ...)
  * never reach a tracker fill.
  */
@@ -83,7 +83,7 @@ const std =
   (...keys: (keyof StandardAnswers)[]): Source =>
   (m) =>
     keys.some((k) => filled(m.answers.standard[k]));
-/** A label-valued answer counts only when it is an exact Mira option label. */
+/** A label-valued answer counts only when it is an exact PURA option label. */
 const option =
   (key: 'noticePeriod' | 'visaType' | 'securityClearance', options: FieldOption[]): Source =>
   (m) =>
@@ -101,7 +101,7 @@ const KEY_SOURCES: Readonly<Record<string, Source>> = {
   phone: id('phone'),
   phoneDigits: id('phone'),
   phoneCountryCode: id('country'),
-  // Mira's own value is the constant 'Mobile' (profile-map), so only a tracker 'Mobile' may fill it.
+  // PURA's own value is the constant 'Mobile' (profile-map), so only a tracker 'Mobile' may fill it.
   phoneDeviceType: (m) => m.profile.phoneDeviceType === 'Mobile',
   address1: id('address1'),
   address2: id('address2'),
@@ -144,7 +144,7 @@ const KEY_SOURCES: Readonly<Record<string, Source>> = {
   securityClearance: option('securityClearance', SECURITY_CLEARANCE_OPTIONS),
 };
 
-/** Exact Mira option label → 0-based index (contract §5.1); anything else is "not set". */
+/** Exact PURA option label → 0-based index (contract §5.1); anything else is "not set". */
 function optionIndex(options: FieldOption[], label: string | undefined): number {
   return label === undefined ? -1 : options.findIndex((o) => o.label === label);
 }
@@ -189,9 +189,9 @@ function standardFields(s: StandardAnswers) {
 }
 
 /**
- * A Mira profile from the match: identity and standard keys picked one by one (no
+ * A PURA profile from the match: identity and standard keys picked one by one (no
  * spread, so nothing else rides along), EEO left at "not set" and skipped. Throws a
- * ZodError when the data does not fit Mira's schema (the caller blocks the fill).
+ * ZodError when the data does not fit PURA's schema (the caller blocks the fill).
  */
 export function toMiraProfile(m: PacketMatch): Profile {
   return profileSchema.parse({
@@ -212,7 +212,7 @@ export function buildTrackerFillMap(m: PacketMatch): Record<string, string> {
 }
 
 /**
- * Custom answers → Mira answer bank, order kept (packet entries first, contract §3.2).
+ * Custom answers → PURA answer bank, order kept (packet entries first, contract §3.2).
  * Entries whose match normalizes to fewer than 3 characters (would match every field)
  * or names an EEO topic are ignored, mirroring the tracker's own validation.
  */
@@ -233,7 +233,7 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-/** Contract §9: the resume as Mira's StoredFile JSON. */
+/** Contract §9: the resume as PURA's StoredFile JSON. */
 export function resumeToFillValue(bytes: Uint8Array, filename: string): string {
   return JSON.stringify({
     name: filename,

@@ -14,7 +14,7 @@ export default defineConfig({
     plugins: [tailwindcss()],
   }),
   manifest: {
-    name: 'Mira',
+    name: 'PURA',
     description:
       'Fills job applications from your career-kit tracker. Fork of Mira by Hyunwoo Kim (MIT).',
     version_name: `${pkg.version}-kit`,
@@ -33,7 +33,7 @@ export default defineConfig({
     commands: {
       _execute_action: {
         suggested_key: { default: 'Ctrl+Shift+E', mac: 'Command+Shift+E' },
-        description: 'Open Mira side panel',
+        description: 'Open PURA side panel',
       },
       'trigger-fill': {
         suggested_key: { default: 'Ctrl+Shift+F', mac: 'Command+Shift+F' },
@@ -41,7 +41,7 @@ export default defineConfig({
       },
     },
     action: {
-      default_title: 'Mira',
+      default_title: 'PURA',
     },
     icons: {
       16: 'icon-16.png',

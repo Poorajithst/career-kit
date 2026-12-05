@@ -140,13 +140,13 @@ const blockedView = (b: Blocked): TrackerView => ({
 const submittedText = (applicationId: number) =>
   `Logged as submitted (application #${applicationId}).`;
 
-const RUNNING = { state: 'running' as const, message: 'Mira is checking the page…' };
-const MAY_HAVE_PRESSED = 'Mira may have pressed Submit. Waiting for the confirmation page…';
+const RUNNING = { state: 'running' as const, message: 'PURA is checking the page…' };
+const MAY_HAVE_PRESSED = 'PURA may have pressed Submit. Waiting for the confirmation page…';
 /** A `clicked` run with no confirmation page after CONFIRM_WINDOW_MS (D5): the user decides. */
 export const NO_CONFIRMATION_MESSAGE =
   "No confirmation page within 30 s. Check the employer's site; if the application went through, press I submitted this.";
 const loggedText = (applicationId: number) =>
-  `Mira submitted this application and logged it (application #${applicationId}).`;
+  `PURA submitted this application and logged it (application #${applicationId}).`;
 
 /**
  * The countdown is offered for a fresh, saved, side-panel fill the tracker called
@@ -491,7 +491,7 @@ export function createTrackerService(deps: TrackerServiceDeps): TrackerService {
     const token = await deps.loadToken();
     if (!token) return { ok: false, message: BLOCKED_MESSAGES['no-token'] };
     const at = tab ?? (await deps.activeTab());
-    // D5: a send Mira pressed is logged as auto, by the confirmation page or by the user.
+    // D5: a send PURA pressed is logged as auto, by the confirmation page or by the user.
     const pressed = (await packetRecord(at?.id, packetId))?.auto?.state === 'clicked';
     const client = deps.makeClient(token);
     const post = (mode: 'auto' | 'manual') => client.postSubmitted(packetId, at?.url, mode);
@@ -706,7 +706,7 @@ export function createTrackerService(deps: TrackerServiceDeps): TrackerService {
       if (!next) return;
       views.set(tabId, recordView(next.packet, next, now()));
       push({ type: 'TRACKER_SUBMIT_HINT', tabId });
-      // D5: a confirmation page soon after Mira's press is the proof of sending.
+      // D5: a confirmation page soon after PURA's press is the proof of sending.
       const auto = next.auto;
       const recent = auto?.clickedAt !== undefined && now() - auto.clickedAt <= CONFIRM_WINDOW_MS;
       if (auto?.state === 'clicked' && recent) await submit(next.packet.id, { id: tabId, url });

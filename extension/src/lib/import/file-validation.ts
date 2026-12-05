@@ -30,7 +30,7 @@ export async function validatePdfFile(file: File): Promise<ValidationError | nul
 export function describeValidationError(err: ValidationError): string {
   switch (err.kind) {
     case 'too-large':
-      return `File is ${(err.sizeBytes / (1024 * 1024)).toFixed(1)} MB. Mira accepts resume PDFs up to 5 MB.`;
+      return `File is ${(err.sizeBytes / (1024 * 1024)).toFixed(1)} MB. PURA accepts resume PDFs up to 5 MB.`;
     case 'wrong-type':
       return "This doesn't look like a PDF file.";
     case 'unreadable':

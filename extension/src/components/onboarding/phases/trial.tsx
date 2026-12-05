@@ -19,7 +19,7 @@ export function Trial({ onSubmit }: { onBack: () => void; onSubmit: () => void }
           {...stagger(1)}
           className="text-[34px] leading-[1.15] tracking-tight font-light text-foreground/45"
         >
-          Try Mira on
+          Try PURA on
           <br />
           <span className="font-medium text-foreground">this form.</span>
         </motion.h2>
@@ -27,7 +27,7 @@ export function Trial({ onSubmit }: { onBack: () => void; onSubmit: () => void }
           {...stagger(2)}
           className="text-[13px] leading-relaxed text-muted-foreground max-w-[520px]"
         >
-          Open the Mira side panel, then click <span className="text-foreground">Fill</span>. The
+          Open the PURA side panel, then click <span className="text-foreground">Fill</span>. The
           form below will populate with a sample candidate so you can see how it feels in practice.
           When you're ready, hit Submit to wrap up the walkthrough.
         </motion.p>
@@ -37,10 +37,10 @@ export function Trial({ onSubmit }: { onBack: () => void; onSubmit: () => void }
         <div className="flex items-center gap-3 text-[12px]">
           <span className="text-muted-foreground">Press</span>
           <Kbd keys={SHORTCUT_KEYS} />
-          <span className="text-muted-foreground">or click the Mira icon in your toolbar.</span>
+          <span className="text-muted-foreground">or click the PURA icon in your toolbar.</span>
         </div>
         <p className="text-[11px] text-muted-foreground/60 leading-relaxed">
-          Don't see the icon? Click the puzzle piece in your browser bar and pin Mira.
+          Don't see the icon? Click the puzzle piece in your browser bar and pin PURA.
         </p>
       </motion.div>
 

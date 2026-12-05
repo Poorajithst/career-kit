@@ -97,7 +97,7 @@ export function Shell() {
   const firstName = form.watch('firstName');
   const lastName = form.watch('lastName');
   const email = form.watch('email');
-  // Fork: tracker mode fills from packets and needs no Mira profile.
+  // Fork: tracker mode fills from packets and needs no PURA profile.
   const [trackerMode, setTrackerMode] = useState<'off' | 'on'>('off');
   // Demo preset has blank name fields by design — keep Fill enabled so the
   // walkthrough's autofill can still be triggered without forcing setup.

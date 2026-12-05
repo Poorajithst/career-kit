@@ -3,7 +3,7 @@ import { Check, Upload } from 'lucide-react';
 
 // Mimics a Greenhouse / Ashby application form. The inputs use real
 // `name`/`id` attributes (`first_name`, `email`, `school--0`, etc.) so
-// Mira's scanner classifies them the same way it would on a live ATS.
+// PURA's scanner classifies them the same way it would on a live ATS.
 
 interface DummyFormProps {
   onSubmit: () => void;

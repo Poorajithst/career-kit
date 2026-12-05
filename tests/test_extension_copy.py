@@ -1,4 +1,4 @@
-"""Pins the copy of the Mira extension that lives in extension/: licence and credit, the prebuilt dist/, the build
+"""Pins the copy of the PURA extension that lives in extension/: licence and credit, the prebuilt dist/, the build
 stamp, no builder paths, no nested git or hooks, portable scripts, and a contract fixture that is a valid profile.
 Reads files only; no Node, no network."""
 import json

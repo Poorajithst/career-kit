@@ -194,7 +194,7 @@ describe('checkPage: required fields', () => {
         <label><input type="checkbox" value="ny">New York</label>
         <label><input type="checkbox" value="sf" checked>San Francisco</label></fieldset>`);
     const req = checkPage(document).required;
-    // Mira's resolveLabel names a lone checkbox in a fieldset by the legend (as the fill report does).
+    // PURA's resolveLabel names a lone checkbox in a fieldset by the legend (as the fill report does).
     expect(req.filter((r) => r.label === 'consents')).toEqual([
       { label: 'consents', empty: false },
       { label: 'consents', empty: true },

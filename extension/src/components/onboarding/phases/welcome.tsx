@@ -25,7 +25,7 @@ export function Welcome({ onNext }: { onNext: () => void }) {
         {...stagger(2)}
         className="text-[15px] leading-relaxed text-muted-foreground max-w-[460px]"
       >
-        You build a profile once. Mira fills it into Greenhouse, Ashby, Lever, Workday, and iCIMS
+        You build a profile once. PURA fills it into Greenhouse, Ashby, Lever, Workday, and iCIMS
         forms — on your machine, in one click.
       </motion.p>
 

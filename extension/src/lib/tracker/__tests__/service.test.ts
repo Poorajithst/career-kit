@@ -743,7 +743,7 @@ describe('tracker service: auto submit', () => {
     return m;
   }
 
-  const MAY_HAVE_PRESSED = 'Mira may have pressed Submit. Waiting for the confirmation page…';
+  const MAY_HAVE_PRESSED = 'PURA may have pressed Submit. Waiting for the confirmation page…';
 
   function auto(
     opts: {
@@ -849,7 +849,7 @@ describe('tracker service: auto submit', () => {
     expect(a.lastView().auto).toMatchObject({
       state: 'stopped',
       message:
-        'Mira already pressed Submit for this packet. Check the form and submit it yourself.',
+        'PURA already pressed Submit for this packet. Check the form and submit it yourself.',
     });
   });
 
@@ -865,7 +865,7 @@ describe('tracker service: auto submit', () => {
     expect(during).toMatchObject({
       view: {
         state: 'filled',
-        auto: { eligible: false, state: 'running', message: 'Mira is checking the page…' },
+        auto: { eligible: false, state: 'running', message: 'PURA is checking the page…' },
       },
     });
   });

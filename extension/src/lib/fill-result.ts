@@ -32,13 +32,13 @@ export interface FillResultSummary {
 const FAILURE_COPY: Record<FillFailureCode, Omit<FillFailure, 'code' | 'detail'>> = {
   'already-running': {
     title: 'Fill already running',
-    message: 'Mira is still filling this application. Wait for the current fill to finish.',
+    message: 'PURA is still filling this application. Wait for the current fill to finish.',
     retryable: true,
   },
   'content-script-unavailable': {
     title: 'Page did not respond',
     message:
-      'Mira injected the fill script, but the page did not respond. Reload the page and try again.',
+      'PURA injected the fill script, but the page did not respond. Reload the page and try again.',
     retryable: true,
   },
   'demo-fill-failed': {
@@ -48,18 +48,18 @@ const FAILURE_COPY: Record<FillFailureCode, Omit<FillFailure, 'code' | 'detail'>
   },
   'injection-failed': {
     title: 'Could not access this page',
-    message: 'Chrome blocked Mira from injecting the fill script on this page.',
+    message: 'Chrome blocked PURA from injecting the fill script on this page.',
     retryable: false,
   },
   'no-active-tab': {
     title: 'No active tab',
-    message: 'Open a job application tab, then run Mira again.',
+    message: 'Open a job application tab, then run PURA again.',
     retryable: true,
   },
   'no-form-detected': {
     title: 'No application form found',
     message:
-      'Mira could not find an application form on this page. Open the application form, not just the job description page.',
+      'PURA could not find an application form on this page. Open the application form, not just the job description page.',
     retryable: true,
   },
   'preset-not-found': {
@@ -74,7 +74,7 @@ const FAILURE_COPY: Record<FillFailureCode, Omit<FillFailure, 'code' | 'detail'>
   },
   unexpected: {
     title: 'Fill failed',
-    message: 'Mira hit an unexpected error while filling this page.',
+    message: 'PURA hit an unexpected error while filling this page.',
     retryable: true,
   },
 };

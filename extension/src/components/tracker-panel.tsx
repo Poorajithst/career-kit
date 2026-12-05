@@ -86,7 +86,7 @@ function Countdown({ delayMs, onEnd }: { delayMs: number; onEnd: () => void }) {
     end.current();
   }, [left]);
   return (
-    <div className="font-medium text-foreground">{`Mira will submit this application in ${left} s`}</div>
+    <div className="font-medium text-foreground">{`PURA will submit this application in ${left} s`}</div>
   );
 }
 
@@ -110,7 +110,7 @@ function AutoSubmit({ t }: { t: UseTracker }) {
     );
   }
   if (t.autoLocal === 'running') {
-    return <div role="status">Mira is checking the page before it submits…</div>;
+    return <div role="status">PURA is checking the page before it submits…</div>;
   }
   if (t.autoLocal === 'cancelling') return null;
   return (
@@ -130,7 +130,7 @@ function AutoSubmit({ t }: { t: UseTracker }) {
 function SubmitControl({ t }: { t: UseTracker }) {
   const [confirming, setConfirming] = useState(false);
   if (!t.packet) return null;
-  // A send Mira logged from the confirmation page needs no button (D5).
+  // A send PURA logged from the confirmation page needs no button (D5).
   if (t.auto?.state === 'logged') return null;
   if (t.state === 'submitted') return <div role="status">{t.message}</div>;
   return (
@@ -193,7 +193,7 @@ function Picker({ t }: { t: UseTracker }) {
 }
 
 interface TrackerPanelProps {
-  /** Tracker mode needs no Mira profile, so the fill button is enabled while it is on. */
+  /** Tracker mode needs no PURA profile, so the fill button is enabled while it is on. */
   onModeChange?: (mode: 'off' | 'on') => void;
 }
 

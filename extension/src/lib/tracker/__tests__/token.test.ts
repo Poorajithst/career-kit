@@ -59,7 +59,7 @@ describe('tracker token storage', () => {
     await expect(loadTrackerToken()).rejects.toThrow(/service worker/);
   });
 
-  it('tracker mode stays on for a stored but tampered token (fail closed, no Mira fallback)', async () => {
+  it('tracker mode stays on for a stored but tampered token (fail closed, no PURA fallback)', async () => {
     expect(await hasTrackerTokenEntry()).toBe(false);
     await chrome.storage.local.set({ [TOKEN_KEY]: 'short' });
     expect(await hasTrackerTokenEntry()).toBe(true);

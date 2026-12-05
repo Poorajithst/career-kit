@@ -42,22 +42,22 @@ export type StopReason =
 const YOURS = 'Check the form and submit it yourself.';
 
 export const STOP_MESSAGES: Record<StopReason, string> = {
-  off: `Auto-submit is off in your settings; Mira did not submit. ${YOURS}`,
-  'not-approved': `This packet is not approved for auto-submit (or it was rebuilt); Mira did not submit. ${YOURS}`,
-  ats: `Auto-submit works only on Greenhouse, Lever and Ashby forms; Mira did not submit. ${YOURS}`,
-  cap: `Today's auto-submit cap is used up; Mira did not submit. ${YOURS}`,
-  report: `The tracker did not save this fill's report; Mira did not submit. ${YOURS}`,
-  'page-changed': `The page changed or reloaded after the fill; Mira did not submit. ${YOURS}`,
-  stale: `The fill is more than two minutes old; Mira did not submit. ${YOURS}`,
-  captcha: `The page shows a CAPTCHA, and Mira never solves one; Mira did not submit. ${YOURS}`,
-  'required-empty': `A required field is empty; Mira did not submit. ${YOURS}`,
-  'not-from-packet': `A required field was not filled from your packet or profile; Mira did not submit. ${YOURS}`,
-  attestation: `The page asks for a legal attestation your profile does not answer; Mira did not submit. ${YOURS}`,
-  resume: `The fill did not attach the packet's resume; Mira did not submit. ${YOURS}`,
-  'submit-control': `Mira could not find exactly one Submit button; it did not submit. ${YOURS}`,
-  'already-claimed': `Mira already pressed Submit for this packet. ${YOURS}`,
-  cancelled: `Auto-submit cancelled; Mira did not submit. ${YOURS}`,
-  tracker: `The tracker did not grant the submit; Mira did not submit. ${YOURS}`,
+  off: `Auto-submit is off in your settings; PURA did not submit. ${YOURS}`,
+  'not-approved': `This packet is not approved for auto-submit (or it was rebuilt); PURA did not submit. ${YOURS}`,
+  ats: `Auto-submit works only on Greenhouse, Lever and Ashby forms; PURA did not submit. ${YOURS}`,
+  cap: `Today's auto-submit cap is used up; PURA did not submit. ${YOURS}`,
+  report: `The tracker did not save this fill's report; PURA did not submit. ${YOURS}`,
+  'page-changed': `The page changed or reloaded after the fill; PURA did not submit. ${YOURS}`,
+  stale: `The fill is more than two minutes old; PURA did not submit. ${YOURS}`,
+  captcha: `The page shows a CAPTCHA, and PURA never solves one; PURA did not submit. ${YOURS}`,
+  'required-empty': `A required field is empty; PURA did not submit. ${YOURS}`,
+  'not-from-packet': `A required field was not filled from your packet or profile; PURA did not submit. ${YOURS}`,
+  attestation: `The page asks for a legal attestation your profile does not answer; PURA did not submit. ${YOURS}`,
+  resume: `The fill did not attach the packet's resume; PURA did not submit. ${YOURS}`,
+  'submit-control': `PURA could not find exactly one Submit button; it did not submit. ${YOURS}`,
+  'already-claimed': `PURA already pressed Submit for this packet. ${YOURS}`,
+  cancelled: `Auto-submit cancelled; PURA did not submit. ${YOURS}`,
+  tracker: `The tracker did not grant the submit; PURA did not submit. ${YOURS}`,
 };
 
 export type Decision = { go: true } | { go: false; stop: StopReason };
@@ -71,7 +71,7 @@ export interface DecideInput {
   check: PageCheck;
 }
 
-/** Mira's fill log cuts a label longer than 120 characters to 117 plus "...". */
+/** PURA's fill log cuts a label longer than 120 characters to 117 plus "...". */
 const LOG_LABEL_MAX = 120;
 const LOG_ELLIPSIS = '...';
 
@@ -82,7 +82,7 @@ function reportLabel(raw: string): { norm: string; truncated: boolean } {
   return { norm: normalizeMatch(body.trim().replace(/[*✱]\s*$/u, '')), truncated };
 }
 
-/** Same label, or the page label starts with a label Mira's log truncated. */
+/** Same label, or the page label starts with a label PURA's log truncated. */
 function sameLabel(page: string, report: { norm: string; truncated: boolean }): boolean {
   if (!report.norm) return false;
   return report.truncated ? page.startsWith(report.norm) : page === report.norm;

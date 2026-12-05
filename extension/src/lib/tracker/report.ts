@@ -61,7 +61,7 @@ function cleanCategory(category: string | undefined): string | null {
   return c || null;
 }
 
-/** A Mira StoredFile JSON (resume blob) becomes its file name. */
+/** A PURA StoredFile JSON (resume blob) becomes its file name. */
 function fileName(value: string): string | null {
   if (!value.startsWith('{') || !value.includes('"data":')) return null;
   try {

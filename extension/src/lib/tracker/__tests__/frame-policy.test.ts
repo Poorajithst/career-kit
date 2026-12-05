@@ -675,7 +675,7 @@ describe('frame policy: ancestors, packet binding and preference', () => {
 /**
  * With a packet bound, the packet's frame (its ATS hosts, or its apply_url
  * origin when that is not the top) comes before any top form, unless the packet's
- * apply_url is the top page itself. With no packet (a non-tracker Mira fill), upstream's
+ * apply_url is the top page itself. With no packet (a non-tracker PURA fill), upstream's
  * order is kept exactly: the first non-top frame with a form wins, else the top frame.
  */
 describe('frame policy: frame choice order', () => {

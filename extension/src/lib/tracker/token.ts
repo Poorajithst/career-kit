@@ -26,7 +26,7 @@ export async function loadTrackerToken(): Promise<string | null> {
 
 /**
  * Tracker mode is on while ANY value sits under TOKEN_KEY, even one that fails the
- * token check, so a damaged token blocks fills instead of falling back to Mira's
+ * token check, so a damaged token blocks fills instead of falling back to PURA's
  * stored profile (contract §9).
  */
 export async function hasTrackerTokenEntry(): Promise<boolean> {

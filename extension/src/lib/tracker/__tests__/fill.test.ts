@@ -285,7 +285,7 @@ describe('runTrackerFill: fill', () => {
     expect(client.postPrefilled).not.toHaveBeenCalled();
   });
 
-  it('match data Mira cannot use blocks as profile-invalid', async () => {
+  it('match data PURA cannot use blocks as profile-invalid', async () => {
     const m = matchFixture();
     (m.profile as { workExperience: unknown }).workExperience = 'not a list';
     const client = fakeClient({ matchPacket: { ok: true, data: m } });

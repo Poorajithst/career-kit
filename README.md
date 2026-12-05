@@ -38,7 +38,7 @@ Claude interviews you one question at a time, in this order:
 | pack | Claude drafts your profession pack from public sources, each fact dated; you review it | `pack.yaml` |
 | data | You download the DOL files by hand; setup checks and loads them | `data/`, wage table, sponsor list |
 | forms | Work authorization, sponsorship, visa type, relocation, travel, what may leave `me/` | `profile.yaml`, `settings.yaml` |
-| mira | Installs the Mira autofill extension, connects it to the tracker, and asks whether to customize it | `settings.yaml` |
+| mira | Installs the PURA autofill extension, connects it to the tracker, and asks whether to customize it | `settings.yaml` |
 
 Then it builds your first resume, tailors one for a sample posting, previews the job sweep and starts the tracker.
 
@@ -47,12 +47,12 @@ Claude never writes these files directly. It records your answers in `me/setup/a
 is copied to `me/setup/backups/` first. Setup never asks for a password. To see what is done, run
 `python3 engine/setup_write.py --status`; to redo one section, run `/setup <section>` (for example `/setup pack`).
 
-Auto-submit (off by default): `/setup automation` sets whether Mira may submit packets you approved, a daily cap
+Auto-submit (off by default): `/setup automation` sets whether PURA may submit packets you approved, a daily cap
 and your password manager. You approve each packet yourself on the tracker's Approvals page; Claude never does.
 
-## Autofill (Mira)
+## Autofill (PURA)
 
-Mira is a browser extension that fills application forms from your `me/profile.yaml` and reports each fill to the
+PURA is a browser extension that fills application forms from your `me/profile.yaml` and reports each fill to the
 tracker. It presses Submit only for packets you approved on the tracker's Approvals page, after a 10-second countdown
 you can cancel, within your daily cap; auto-submit is off by default. It is a fork of
 [Mira](https://github.com/hyunwoo312/mira) by Hyunwoo Kim (MIT).
@@ -60,7 +60,7 @@ you can cancel, within your daily cap; auto-submit is off by default. It is a fo
 - Install: run `/setup mira`. You load the prebuilt extension unpacked from the kit's `extension/dist` folder in
   `chrome://extensions` (Edge: `edge://extensions`), so no Node is needed. Claude walks you through each click.
 - Check it any time with `python3 engine/ct.py mira check`; it lists what is missing and how to fix it.
-- To change Mira's code you need Node and pnpm (`python3 engine/ct.py mira check --code` checks them). Edit only
+- To change PURA's code you need Node and pnpm (`python3 engine/ct.py mira check --code` checks them). Edit only
   `extension/`, then run `pnpm install --frozen-lockfile`, `pnpm test` and `pnpm build` in that folder.
 
 ## Where your data lives

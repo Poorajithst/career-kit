@@ -220,7 +220,7 @@ class SetupCommandTest(unittest.TestCase):
         mira = flat(section(read(SETUP), "### mira", "## 5. First build"))
         for phrase in ("chrome://extensions", "edge://extensions", "Developer mode", "Load unpacked",
                        "extension/dist", "autofill-token --show", "in their own terminal window", "Test connection",
-                       "ct.py mira check", "ct.py doctor", "Do you want to customize Mira?", "--code", "pnpm build",
+                       "ct.py mira check", "ct.py doctor", "Do you want to customize PURA?", "--code", "pnpm build",
                        "pnpm install --frozen-lockfile", "install: false", "/setup mira", "switch lines",
                        "autofill-token --rotate", "Claude does not click"):
             self.assertIn(phrase, mira)
@@ -261,8 +261,8 @@ class SetupCommandTest(unittest.TestCase):
     def test_mira_in_claude_md_readme_and_campaign(self):
         self.assertIn("ct.py mira check", read(CLAUDE).split("## Commands", 1)[1])
         readme = read(README)
-        self.assertIn("## Autofill (Mira)", readme)
-        auto = flat(section(readme, "## Autofill (Mira)", "\n## "))
+        self.assertIn("## Autofill (PURA)", readme)
+        auto = flat(section(readme, "## Autofill (PURA)", "\n## "))
         for phrase in ("extension/dist", "/setup mira", "ct.py mira check", "pnpm", "github.com/hyunwoo312/mira"):
             self.assertIn(phrase, auto)
         self.assertNotIn("Not in this version yet: installing", readme)

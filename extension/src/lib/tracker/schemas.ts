@@ -61,7 +61,7 @@ const workSchema = z.object({
   current: z.boolean(),
   endMonth: month.optional(),
   endYear: year.optional(),
-  // Workday "Role Description"; same limit as the tracker and Mira's workEntrySchema.
+  // Workday "Role Description"; same limit as the tracker and PURA's workEntrySchema.
   description: text(2000).optional(),
 });
 

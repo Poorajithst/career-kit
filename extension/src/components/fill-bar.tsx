@@ -388,7 +388,7 @@ export function FillBar({
                 <span className="text-foreground/60">
                   <Check size={11} className="inline -mt-0.5 mr-1 text-primary" />
                   <span className="text-foreground font-medium">First fill done.</span>
-                  <span className="ml-1">Mira keeps everything local — keep filling.</span>
+                  <span className="ml-1">PURA keeps everything local — keep filling.</span>
                 </span>
                 <button
                   type="button"
@@ -413,7 +413,7 @@ export function FillBar({
             >
               <div className="flex items-center justify-between gap-2 p-2 rounded-md bg-primary/5 text-[11px]">
                 <span className="text-foreground/60">
-                  Enjoying Mira?{' '}
+                  Enjoying PURA?{' '}
                   <a
                     href={CWS_URL}
                     target="_blank"

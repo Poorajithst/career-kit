@@ -48,7 +48,7 @@ export function Submitted({ onClose }: { onClose: () => void }) {
           {...stagger(2)}
           className="text-[13px] leading-relaxed text-muted-foreground max-w-[520px]"
         >
-          On a real form, that's the moment your application lands in someone's queue. Mira didn't
+          On a real form, that's the moment your application lands in someone's queue. PURA didn't
           actually send anything — this whole flow ran on your machine. Now you're set up to use it
           for the real thing.
         </motion.p>
@@ -178,7 +178,7 @@ function CloseAction({ onClick }: { onClick: () => void }) {
       onClick={onClick}
       className="group relative inline-flex items-center gap-2 py-1.5 text-[13px] font-medium text-foreground transition-colors cursor-pointer"
     >
-      <span>Open Mira and start</span>
+      <span>Open PURA and start</span>
       <ArrowRight
         size={14}
         className="transition-transform duration-200 ease-out group-hover:translate-x-1"

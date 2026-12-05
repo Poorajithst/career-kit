@@ -8,7 +8,7 @@ describe('formatDebugLog', () => {
     const text = formatDebugLog(result, [], 'https://example.com/jobs');
 
     expect(text).toContain('Failure: No application form found (no-form-detected)');
-    expect(text).toContain('Message: Mira could not find an application form on this page');
+    expect(text).toContain('Message: PURA could not find an application form on this page');
     expect(text).toContain('Open the application form, not just the job description page');
     expect(text).toContain('Retryable: yes');
     expect(text).toContain('Detail: 0 candidate fields');

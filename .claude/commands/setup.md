@@ -160,7 +160,7 @@ mira:
   install: true                            # false: not now; nothing else allowed
   browser: chrome                          # chrome or edge
   customize: settings                      # no, settings or code
-  switches:                                # only with settings or code; only keys Mira has
+  switches:                                # only with settings or code; only keys PURA has
     skipEeo: true
     overlayDismissMs: 15000                # 4000, 8000, 15000 or null
 automation:
@@ -279,14 +279,14 @@ ORCID. For healthcare, ask for the public license lookup page that shows their l
 
 ### mira
 
-Mira is the browser extension that fills application forms from `me/profile.yaml` and reports each fill to the
+PURA is the browser extension that fills application forms from `me/profile.yaml` and reports each fill to the
 tracker. Nothing is typed twice. Claude does not click in the browser: give the user each step, one at a time, and
 wait for them to say it is done.
 
 **8a. Install.**
 
 1. Run `python3 engine/ct.py doctor`. Its `chrome` row must be ok (Chrome or Edge). Ask which of the two the user
-   will install Mira in; that is the `browser` value (chrome | edge).
+   will install PURA in; that is the `browser` value (chrome | edge).
 2. The web app refuses to start without `tracker.db`. Run `python3 engine/setup_write.py --status`; if its
    `tracker` row is missing, run `python3 engine/ct.py init` first. Then start the tracker with
    `python3 engine/web.py` and leave it running in the background. Run `python3 engine/ct.py mira check` and
@@ -296,20 +296,20 @@ wait for them to say it is done.
    `edge://extensions`); turn on Developer mode; choose Load unpacked; pick this kit's `extension/dist` folder.
 4. Run `python3 engine/ct.py autofill-token` to create the token. Ask the user to run
    `python3 engine/ct.py autofill-token --show` in their own terminal window (not through Claude, not with `!`),
-   copy the token, and in Mira open Settings, then Tracker, paste it, press Save token, then Test connection. Never
+   copy the token, and in PURA open Settings, then Tracker, paste it, press Save token, then Test connection. Never
    ask for the token in the chat. If they share it anyway, tell them to run `python3 engine/ct.py autofill-token
    --rotate` and repeat this step with the new token. Never read, open or print `me/.autofill_token` or
    `me/.api_token` yourself.
 5. Run `python3 engine/ct.py mira check` until the `connected` row is ok; on any `MISSING` row give its `fix:`
    text. When it is ok, report success with the connection time it shows.
 
-**8b. Customize.** Ask: "Do you want to customize Mira?" and offer three levels:
+**8b. Customize.** Ask: "Do you want to customize PURA?" and offer three levels:
 
 | Level | Meaning |
 |---|---|
 | **no** | Kit defaults. |
 | **settings** | Switches only, no code. |
-| **code** | Changes to Mira itself, in the user's own copy. |
+| **code** | Changes to PURA itself, in the user's own copy. |
 
 - **settings:** propose switches from earlier answers and ask about one switch at a time. For example `skipEeo:
   true` when the user wants to answer EEO questions by hand, and `skipSalary: true` when `forms.standard` has no
@@ -317,10 +317,10 @@ wait for them to say it is done.
   `mlDisabled` and `verboseLogging`. Form answers come from `me/profile.yaml`. Fill `customize: settings` and
   `switches`, then write the section as in **Record the choice** below. Then run
   `python3 engine/ct.py mira check`, show the switch lines it prints (for example set "Skip EEO questions" to on),
-  and ask the user to set each one in Mira, Settings.
+  and ask the user to set each one in PURA, Settings.
 - **code:** run `python3 engine/ct.py mira check --code`; for a `node` or `pnpm` row that is not ok, give the line it
   prints. Claude edits only files under `extension/`. From `extension/`, run `pnpm install --frozen-lockfile`,
-  `pnpm test` and `pnpm build`. Then ask the user to press reload on Mira in `chrome://extensions`, and run
+  `pnpm test` and `pnpm build`. Then ask the user to press reload on PURA in `chrome://extensions`, and run
   `python3 engine/ct.py mira check` again. Changes stay in the user's copy; never push them. Sites without a
   dedicated scanner (Taleo, PeopleAdmin, Interfolio) are filled on a best-effort basis, and the fill report lists
   what it left.
@@ -337,24 +337,24 @@ for settings only, `switches`:
 | install, customize **code** | `install: true`, `browser`, `customize: code` |
 | not now | `install: false` |
 
-**Not now.** If the user does not want Mira yet, write `install: false` as above and say they can come back with
+**Not now.** If the user does not want PURA yet, write `install: false` as above and say they can come back with
 `/setup mira`.
 
 ### automation
 
-Step 9: whether Mira may press Submit for packets the user approved, how many a day, and which password manager
+Step 9: whether PURA may press Submit for packets the user approved, how many a day, and which password manager
 fills logins. One question at a time. Auto-submit is **off** unless the user turns it on.
 
 Before the first question, say in plain words:
 
 - Claude never presses Submit and never approves a packet. The user approves each packet on the tracker's
   Approvals page.
-- Mira submits only Greenhouse, Lever and Ashby forms.
-- Mira stops for a CAPTCHA, an empty required field, a legal attestation, or anything it did not fill from the
+- PURA submits only Greenhouse, Lever and Ashby forms.
+- PURA stops for a CAPTCHA, an empty required field, a legal attestation, or anything it did not fill from the
   packet or the profile.
 - A 10-second countdown in the side panel can be cancelled.
 
-1. "Do you want Mira to press Submit for packets you approve? It is off unless you turn it on." Record
+1. "Do you want PURA to press Submit for packets you approve? It is off unless you turn it on." Record
    `auto_submit` as true or false.
 2. Only if yes: "How many applications at most per day?" Default 5; the answer is a whole number from 1 to 10.
    Record `daily_cap`. If no, leave `daily_cap` out.

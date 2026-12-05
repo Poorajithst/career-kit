@@ -35,7 +35,7 @@ export class ErrorBoundary extends Component<Props, State> {
           </div>
           <h2 className="text-sm font-medium text-foreground mb-1">Something went wrong</h2>
           <p className="text-xs text-muted-foreground mb-4 leading-relaxed">
-            Mira encountered an unexpected error. Your data is safe.
+            PURA encountered an unexpected error. Your data is safe.
           </p>
           <button
             onClick={this.handleReset}

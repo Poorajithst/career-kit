@@ -350,7 +350,7 @@ class DigestTest(ApprovalBase):
 class AppliedPostingTest(ApprovalBase):
     """R15 (final review C1): a posting with an applications row, or status applied / closed, closes its packet for
     approval, claim and auto-submit, even when the packet itself still says approved."""
-    CLOSED = "posting #{} is already applied; Mira will not submit it again"
+    CLOSED = "posting #{} is already applied; PURA will not submit it again"
 
     def log_by_hand(self, pk):
         self.repo.log_send(pk["posting_id"], self.pdf, actor="user")       # Resumes page / ct.py sent
@@ -423,9 +423,9 @@ class PressHistoryTest(ApprovalBase):
         self.repo.claim_auto_submit(approved_pressed["id"], automation=ON)
         digest = self.repo.approval_digest(ON)
         notes = {p["id"]: p["pressed_note"] for k in ("approved", "approvable") for p in digest[k]}
-        self.assertEqual(notes[pressed["id"]], f"Mira pressed Submit on {self.local(stamp)}; no confirmation logged. "
+        self.assertEqual(notes[pressed["id"]], f"PURA pressed Submit on {self.local(stamp)}; no confirmation logged. "
                                                "Check the employer's site before approving again.")
-        self.assertTrue(notes[approved_pressed["id"]].startswith("Mira pressed Submit on "))
+        self.assertTrue(notes[approved_pressed["id"]].startswith("PURA pressed Submit on "))
         self.assertIsNone(notes[fresh["id"]])
 
 if __name__ == "__main__":
